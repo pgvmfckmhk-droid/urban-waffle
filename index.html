@@ -5800,7 +5800,7 @@ body.sp-off #v-spot { display: none !important; }
       loadRealStoriesFor(window.authUser.id, function (stories) {
         myStories = stories.map(function (s) { return { type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
         if (!myStories.length) { toast('ما فيه حكايات لك بالسيرفر (0)'); return; }
-        openStory(queueFromCover(), 0);
+        openStory([{ me: true, name: 'حكايتك', seed: 1001 }], 0);
       });
       return;
     }
