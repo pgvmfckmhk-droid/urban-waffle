@@ -6628,6 +6628,7 @@ body.sp-off #v-spot { display: none !important; }
     var c = zajItem; zajItem = null;
     var base = c.base || c, md = c.zq && c.zq[0];
     if (md) { md.opened = true; if (md.msg) md.msg.opened = true; if (md.paint) md.paint(); }
+    if (md && md.real && md.doveId) deleteRealDove(md.doveId);
     if (!c.out) receivedFrom(base);
     if (base.zq && md) { var qi = base.zq.indexOf(md); if (qi > -1) base.zq.splice(qi, 1); }
     if (base.zq && base.zq.length) { base.k = base.zq[0].type; base.zn = base.zq.length; } else base.k = null;
@@ -6890,6 +6891,7 @@ body.sp-off #v-spot { display: none !important; }
             CHATS.push(c);
           });
           if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+          loadPendingDoves();
         });
       }).catch(function () {});
   }
@@ -6947,6 +6949,68 @@ body.sp-off #v-spot { display: none !important; }
         });
       });
     }).catch(function () { toast('تعذر رفع الصورة'); });
+  }
+  function sendRealDove(c, dataUrl, kind) {
+    if (!sb || !window.authUser || !c.convId) return;
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var ext = kind === 'video' ? 'mp4' : 'jpg';
+      var path = window.authUser.id + '/' + Date.now() + '-dove.' + ext;
+      return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الزاجلة: ' + up.error.message); return; }
+        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        return sb.from('doves').insert({ conversation_id: c.convId, sender_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).then(function (r) {
+          if (r.error) toast('تعذر إرسال الزاجلة: ' + r.error.message);
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الزاجلة'); });
+  }
+  function deleteRealDove(id) {
+    if (!sb || !id) return;
+    sb.from('doves').delete().eq('id', id).then(function () {});
+  }
+  function addIncomingDove(c, row) {
+    var t = fmtMsgTime(row.created_at), media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
+    var msg = ['in', row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t, null, media];
+    media.msg = msg; c.zq = c.zq || []; c.zq.push(media); c.m.push(msg);
+    c.k = c.zq[0].type; c.zn = c.zq.length; c.t = t; toTop(c);
+    updateBadges();
+    if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+  }
+  function loadPendingDoves() {
+    if (!sb || !window.authUser) return;
+    var convIds = CHATS.filter(function (c) { return c.real; }).map(function (c) { return c.convId; });
+    if (!convIds.length) return;
+    sb.from('doves').select('id,conversation_id,sender_id,kind,media_url,created_at').in('conversation_id', convIds).neq('sender_id', window.authUser.id).order('created_at', { ascending: true }).then(function (r) {
+      if (!r.data || !r.data.length) return;
+      r.data.forEach(function (row) {
+        var c = null;
+        CHATS.forEach(function (x) { if (x.real && x.convId === row.conversation_id) c = x; });
+        if (c) addIncomingDove(c, row);
+      });
+    }).catch(function () {});
+  }
+  var __rtDoveSub = false;
+  function setupRealtimeDoves() {
+    if (__rtDoveSub || !sb || !window.authUser) return;
+    __rtDoveSub = true;
+    sb.channel('doves-' + window.authUser.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'doves' }, function (payload) {
+      var row = payload.new;
+      if (!row || row.sender_id === window.authUser.id) return;
+      var c = null;
+      for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === row.conversation_id) { c = CHATS[i]; break; } }
+      if (c) { addIncomingDove(c, row); return; }
+      sb.from('conversations').select('id,user1,user2,streak,streak_credited_date').eq('id', row.conversation_id).maybeSingle().then(function (r) {
+        if (!r.data) return;
+        var crow = r.data, otherId = crow.user1 === window.authUser.id ? crow.user2 : crow.user1;
+        sb.from('profiles').select('id,name,username').eq('id', otherId).maybeSingle().then(function (pr) {
+          var prof = pr.data || { name: 'مستخدم', username: '' };
+          var nc = null;
+          CHATS.forEach(function (x) { if (x.real && x.convId === crow.id) nc = x; });
+          if (!nc) { nc = { real: true, convId: crow.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, u: 0, t: '', m: [], streak: crow.streak || 0, litDay: crow.streak_credited_date ? dateToDayNo(crow.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() }; CHATS.unshift(nc); }
+          addIncomingDove(nc, row);
+        });
+      });
+    }).subscribe();
   }
   function startRealChat(x) {
     if (x.chat) { renderItems(); loadConvMessages(x.chat, function () { openThread(x.chat); }); return; }
@@ -8545,6 +8609,7 @@ body.sp-off #v-spot { display: none !important; }
       c.m.push(['out', kind, t, null, { type: m.type, url: m.url, ms: zms() }]); c.last = kind; c.t = t;
       sentTo(c);
       if (c.me) { c.zq.push({ type: m.type, url: m.url, ms: zms() }); c.k = c.zq[0].type; c.zn = c.zq.length; }
+      if (c.real) sendRealDove(c, m.url, m.type);
       var i = CHATS.indexOf(c); if (i > -1) { CHATS.splice(i, 1); CHATS.unshift(c); }
       toast('انرسلت ' + kind + ' لـ ' + c.n);
     }
@@ -12092,7 +12157,7 @@ body.sp-off #v-spot { display: none !important; }
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
           au.hidden = true; $('login').hidden = true;
-          loadRealPeople(); loadRealChats(); setupRealtimeMessages();
+          loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
         } else {
           dbgShow('else-branch: no profile row -> step(profile)');
           $('au-art').innerHTML = storyArt(8800, 4, 8);
