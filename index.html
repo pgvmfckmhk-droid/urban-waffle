@@ -7201,10 +7201,8 @@ body.sp-off #v-spot { display: none !important; }
   })();
   function ncPeople() {
     var seen = {}, out = [];
-    var hOf = {}; POOL.forEach(function (q) { hOf[q[0]] = q[1]; });
-    CHATS.forEach(function (c) { if (c.me || c.g || c.seed) return; out.push({ n: c.n, h: c.h || hOf[c.n] || '', ai: c.ai || 0, chat: c, real: c.real, id: c.otherId }); seen[c.n] = 1; });
+    CHATS.forEach(function (c) { if (c.me || c.g || c.seed) return; out.push({ n: c.n, h: c.h || '', ai: c.ai || 0, chat: c, real: c.real, id: c.otherId }); seen[c.n] = 1; });
     REAL_PEOPLE.forEach(function (p) { if (!seen[p.n]) { out.push(p); seen[p.n] = 1; } });
-    POOL.forEach(function (q) { if (!seen[q[0]]) { out.push({ n: q[0], h: q[1], ai: q[2], chat: null }); seen[q[0]] = 1; } });
     return out;
   }
   function ncStart(x) {
