@@ -13250,8 +13250,10 @@ body.sp-off #v-spot { display: none !important; }
     window.__auth = { show: showAuth };
     $('lg-btn').addEventListener('click', function () { showAuth('login'); });
     $('lg-new').addEventListener('click', function () { pic = ''; $('au-pv').innerHTML = SILHOUETTE; ['au-em','au-code','au-nm','au-us'].forEach(function (i) { $(i).value = ''; }); window.__bdReset(); $('au-ag').checked = false; syncC(); syncP(); showAuth('new'); });
-    function showWelcome() { $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
+    function showWelcome() { authResolved = true; $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
+    var authResolved = false;
     function handleSession(session, isFresh) {
+      authResolved = true;
       if (!session || !session.user) { showWelcome(); return; }
       authUser = session.user; window.authUser = authUser;
       sb.from('profiles').select('name,username').eq('id', authUser.id).maybeSingle().then(function (r) {
@@ -13287,6 +13289,7 @@ body.sp-off #v-spot { display: none !important; }
         if (event === 'INITIAL_SESSION') handleSession(session, false);
         else if (event === 'SIGNED_IN') handleSession(session, true);
       });
+      setTimeout(function () { if (!authResolved) { dbgShow('auth timeout -> showWelcome'); showWelcome(); } }, 4000);
     } else { dbgShow('sb is NULL -> showWelcome'); showWelcome(); }
   })();
   /* ---------- حذف الحساب ---------- */
