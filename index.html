@@ -5473,7 +5473,7 @@ body.sp-off #v-spot { display: none !important; }
         var pub = sb.storage.from('chat-images').getPublicUrl(path);
         return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).then(function (r) {
           if (r.error) toast('تعذر نشر الحكاية: ' + r.error.message);
-          else toast('✓ انضافت الحكاية للسيرفر');
+          else { toast('✓ انضافت الحكاية للسيرفر'); syncMyStoriesFromServer(); }
         });
       });
     }).catch(function () { toast('تعذر رفع الحكاية'); });
@@ -5485,6 +5485,12 @@ body.sp-off #v-spot { display: none !important; }
       if (r.error) { toast('تعذر جلب الحكاية: ' + r.error.message); cb([]); return; }
       cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, t: Date.parse(row.created_at) }; }));
     }).catch(function (er) { toast('تعذر جلب الحكاية'); cb([]); });
+  }
+  function syncMyStoriesFromServer() {
+    if (!sb || !window.authUser) return;
+    loadRealStoriesFor(window.authUser.id, function (stories) {
+      myStories = stories.map(function (s) { return { type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
+    });
   }
   /* ---------- الأوسمة الحقيقية: إهداء وعرض حقيقي بين المستخدمين ---------- */
   function giftRealBadge(toUid, toName, badge, note, cert) {
@@ -5790,6 +5796,14 @@ body.sp-off #v-spot { display: none !important; }
   /* الضغط على علامة «حكاية» يفتح اختيار صورة أو فيديو للحكاية، والضغط على بقية الغلاف يعرضها */
   $('story-open').addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('.story-chip')) { $('f-story').value = ''; $('f-story').click(); return; }
+    if (sb && window.authUser) {
+      loadRealStoriesFor(window.authUser.id, function (stories) {
+        myStories = stories.map(function (s) { return { type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
+        if (!myStories.length) return;
+        openStory(queueFromCover(), 0);
+      });
+      return;
+    }
     if (!myStories.length) return;
     openStory(queueFromCover(), 0);
   });
@@ -12552,6 +12566,7 @@ body.sp-off #v-spot { display: none !important; }
           loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
           if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); }
           loadRealLiveSet(); setupRealtimeLive();
+          syncMyStoriesFromServer();
         } else {
           dbgShow('else-branch: no profile row -> step(profile)');
           $('au-art').innerHTML = storyArt(8800, 4, 8);
