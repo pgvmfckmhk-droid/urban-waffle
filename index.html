@@ -5463,7 +5463,7 @@ body.sp-off #v-spot { display: none !important; }
     else sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر إنهاء البث الحقيقي: ' + r.error.message); });
   }
   /* ---------- الحكاية الحقيقية (قصة 24 ساعة) ---------- */
-  function syncRealStory(kind, dataUrl) {
+  function syncRealStory(kind, dataUrl, audience) {
     if (!sb || !window.authUser || !dataUrl) { if (!dataUrl) toast('تعذر رفع الحكاية: ما فيه ملف'); return; }
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
       var ext = kind === 'video' ? 'mp4' : 'jpg';
@@ -5471,7 +5471,7 @@ body.sp-off #v-spot { display: none !important; }
       return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الحكاية: ' + up.error.message); return; }
         var pub = sb.storage.from('chat-images').getPublicUrl(path);
-        return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, created_at: new Date().toISOString() }).then(function (r) {
+        return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, created_at: new Date().toISOString(), audience: audience === 'followers' ? 'followers' : 'all' }).then(function (r) {
           if (r.error) toast('تعذر نشر الحكاية: ' + r.error.message);
           else { toast('✓ انضافت الحكاية للسيرفر'); syncMyStoriesFromServer(); }
         });
@@ -5481,15 +5481,15 @@ body.sp-off #v-spot { display: none !important; }
   function loadRealStoriesFor(userId, cb) {
     if (!sb || !userId) { cb([]); return; }
     var cutoff = Date.now() - 24 * 3600 * 1000;
-    sb.from('stories').select('id,kind,media_url,created_at').eq('user_id', userId).order('created_at', { ascending: true }).then(function (r) {
+    sb.from('stories').select('id,kind,media_url,created_at,audience').eq('user_id', userId).order('created_at', { ascending: true }).then(function (r) {
       if (r.error) { toast('تعذر جلب الحكاية: ' + r.error.message); cb([]); return; }
-      cb((r.data || []).filter(function (row) { var t = Date.parse(row.created_at); return isNaN(t) || t > cutoff; }).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, t: Date.parse(row.created_at) }; }));
+      cb((r.data || []).filter(function (row) { var t = Date.parse(row.created_at); return isNaN(t) || t > cutoff; }).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, t: Date.parse(row.created_at), audience: row.audience || 'all' }; }));
     }).catch(function (er) { toast('تعذر جلب الحكاية'); cb([]); });
   }
   function syncMyStoriesFromServer() {
     if (!sb || !window.authUser) return;
     loadRealStoriesFor(window.authUser.id, function (stories) {
-      myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
+      myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: s.audience === 'followers' ? 'some' : 'all', groups: s.audience === 'followers' ? ['المتابعين فقط'] : [] }, realAud: s.audience, t: s.t }; });
     });
   }
   function deleteRealStory(id, cb) {
@@ -5498,6 +5498,13 @@ body.sp-off #v-spot { display: none !important; }
       if (r.error) { toast('تعذر حذف الحكاية: ' + r.error.message); if (cb) cb(false); return; }
       if (cb) cb(true);
     }).catch(function () { toast('تعذر حذف الحكاية'); if (cb) cb(false); });
+  }
+  function setRealStoryAudience(id, audience, cb) {
+    if (!sb || !window.authUser || !id) { if (cb) cb(false); return; }
+    sb.from('stories').update({ audience: audience === 'followers' ? 'followers' : 'all' }).eq('id', id).eq('user_id', window.authUser.id).then(function (r) {
+      if (r.error) { toast('تعذر تحديث الجمهور: ' + r.error.message); if (cb) cb(false); return; }
+      if (cb) cb(true);
+    }).catch(function () { toast('تعذر تحديث الجمهور'); if (cb) cb(false); });
   }
   /* ---------- الأوسمة الحقيقية: إهداء وعرض حقيقي بين المستخدمين ---------- */
   function giftRealBadge(toUid, toName, badge, note, cert) {
@@ -5805,7 +5812,7 @@ body.sp-off #v-spot { display: none !important; }
     if (e.target.closest && e.target.closest('.story-chip')) { $('f-story').value = ''; $('f-story').click(); return; }
     if (sb && window.authUser) {
       loadRealStoriesFor(window.authUser.id, function (stories) {
-        myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
+        myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: s.audience === 'followers' ? 'some' : 'all', groups: s.audience === 'followers' ? ['المتابعين فقط'] : [] }, realAud: s.audience, t: s.t }; });
         if (!myStories.length) { toast('ما فيه حكايات لك بالسيرفر (0)'); return; }
         openStory([{ me: true, name: 'حكايتك', seed: 1001 }], 0);
       });
@@ -9231,7 +9238,7 @@ body.sp-off #v-spot { display: none !important; }
         var aud = audMake(A);
         if (opt.done) { close(); opt.done(aud); return; }
         myStories.push({ type: media.type, url: media.url, aud: aud });
-        if (sb && window.authUser) syncRealStory(media.type, media.url);
+        if (sb && window.authUser) syncRealStory(media.type, media.url, A.mode === 'all' ? 'all' : 'followers');
         close(); toast('انضافت لحكايتك · ' + audText(aud));
       }, 480);
     });
@@ -11624,8 +11631,19 @@ body.sp-off #v-spot { display: none !important; }
         };
         fi.click();
       }));
-      if (o.audience) mngSheet.appendChild(mrow('من يشوف ' + (o.audience.noun || 'حكايتي') + ' · ' + audText(o.audience.get()), DI.some, '', editAud));
+      if (o.audience) mngSheet.appendChild(mrow('من يشوف ' + (o.audience.noun || 'حكايتي') + ' · ' + (o.audience.simple ? (o.audience.get() === 'followers' ? 'المتابعين فقط' : 'الكل') : audText(o.audience.get())), DI.some, '', o.audience.simple ? editAudSimple : editAud));
       mngSheet.appendChild(mrow(o.removeLabel || 'حذف', MI.del, 'danger', confirmDel));
+    }
+    function editAudSimple() {
+      mngSheet.innerHTML = '<span class="mng-grip"></span>';
+      mngSheet.appendChild(el('h3')).textContent = 'من يشوف ' + (o.audience.noun || 'حكايتي');
+      var cur = o.audience.get();
+      var CK = '<i class="ck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></i>';
+      var r1 = mrow('الكل', DI.all, 'aud-r' + (cur !== 'followers' ? ' on' : ''), function () { o.audience.set('all'); closeMng(); toast('تم تعديل الجمهور · للكل'); });
+      r1.insertAdjacentHTML('beforeend', '<span class="agrp"></span>' + CK);
+      var r2 = mrow('المتابعين فقط', DI.some, 'aud-r' + (cur === 'followers' ? ' on' : ''), function () { o.audience.set('followers'); closeMng(); toast('تم تعديل الجمهور · المتابعين فقط'); });
+      r2.insertAdjacentHTML('beforeend', '<span class="agrp"></span>' + CK);
+      mngSheet.appendChild(r1); mngSheet.appendChild(r2);
     }
     function editAud() {
       var cur0 = o.audience.get(), gs = (cur0.groups || []).slice();
@@ -11713,9 +11731,22 @@ body.sp-off #v-spot { display: none !important; }
     }
     if (!queue[qa] || !queue[qa].me || qs >= myStories.length) return;
     var idx = qs, wasPaused = paused; paused = true;
+    var isRealStory = sb && window.authUser && myStories[idx] && myStories[idx].id;
     openMng({
       title: 'إعدادات الحكاية',
-      audience: { get: function () { return myStories[idx].aud || { mode: 'all', ids: [] }; }, set: function (a) { myStories[idx].aud = a; showSlide(false); } },
+      audience: isRealStory ? {
+        simple: true,
+        get: function () { return myStories[idx].realAud === 'followers' ? 'followers' : 'all'; },
+        set: function (v) {
+          setRealStoryAudience(myStories[idx].id, v, function (ok) {
+            if (ok) {
+              myStories[idx].realAud = v;
+              myStories[idx].aud = { mode: v === 'followers' ? 'some' : 'all', groups: v === 'followers' ? ['المتابعين فقط'] : [] };
+              showSlide(false);
+            }
+          });
+        }
+      } : { get: function () { return myStories[idx].aud || { mode: 'all', ids: [] }; }, set: function (a) { myStories[idx].aud = a; showSlide(false); } },
       removeLabel: 'حذف هذه الحكاية',
       remove: function () {
         var st = myStories[idx];
