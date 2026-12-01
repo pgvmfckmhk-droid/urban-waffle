@@ -1,4 +1,6 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your World</title>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Your World</title>
+<link rel="icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3942,7 +3944,7 @@ body.sp-off #v-spot { display: none !important; }
 .cm-x { appearance: none; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13.5px; font-weight: 600; padding: 15px 8px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; } .cm-x + .cm-x { border-inline-start: 1px solid var(--hair); }
 .cm-x.pri { background: var(--orange); color: #fff; } .cm-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .cm-x:not(.pri) svg { stroke: var(--orange); }
 .cm-n { margin: 0 4px 6px; font-size: 12.5px; color: var(--muted); line-height: 1.7; text-align: center; }
-</style><body>
+</style></head><body>
 
 <div class="shell" dir="rtl" lang="ar">
   <div class="pbird" id="pbird" aria-hidden="true">
@@ -4659,8 +4661,21 @@ body.sp-off #v-spot { display: none !important; }
       document.body.appendChild(__errBanner);
     } catch (e) {}
   }
-  /* لوحة التشخيص اتشالت بعد ما تأكدنا إن كل شي يشتغل صح؛ خليت الدالة بدون واجهة حتى ما نحتاج نعدل أماكن استدعائها */
-  function dbgShow(msg) { try { console.log('[dbg]', msg); } catch (e) {} }
+  /* لوحة تشخيص - معطّلة بالإصدار النهائي (تطبع بالـ console فقط) */
+  var __dbgPanel = null, __dbgLines = [], __dbgOn = false;
+  function dbgShow(msg) {
+    try { console.log('[dbg]', msg); } catch (e) {}
+    if (!__dbgOn) return;
+    try {
+      __dbgLines.push(msg);
+      if (!__dbgPanel) {
+        __dbgPanel = document.createElement('div');
+        __dbgPanel.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:999999;background:#111;color:#0f0;padding:8px 10px;font-size:11px;line-height:1.6;direction:ltr;text-align:left;max-height:35vh;overflow:auto;font-family:monospace;white-space:pre-wrap;border-top:2px solid #0f0;';
+        document.body.appendChild(__dbgPanel);
+      }
+      __dbgPanel.textContent = __dbgLines.join('\n');
+    } catch (e) {}
+  }
   /* حالة الحظر والبلاغات (تُعرَّف بدري لأن القوائم تستعملها وقت التشغيل) */
   var BLK = [], RPTS = [], HID_SET = {};
   var RPT_DOTS = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/></svg>';
@@ -11830,8 +11845,9 @@ body.sp-off #v-spot { display: none !important; }
         persist();
         if (sb && authUser) {
           sb.from('profiles').upsert({ id: authUser.id, name: nm, username: us }).then(function (rr) {
-            if (rr.error) toast('خطأ بالحفظ: ' + rr.error.message);
-          }).catch(function (e) { toast('خطأ اتصال: ' + (e && e.message ? e.message : 'unknown')); });
+            if (rr.error) { dbgShow('UPSERT ERROR: ' + rr.error.message + (rr.error.code ? ' (code=' + rr.error.code + ')' : '')); toast('خطأ بالحفظ: ' + rr.error.message); }
+            else dbgShow('UPSERT OK');
+          }).catch(function (e) { dbgShow('UPSERT CATCH: ' + (e && e.message ? e.message : String(e))); toast('خطأ اتصال: ' + (e && e.message ? e.message : 'unknown')); });
         } else {
           toast('تحذير: ' + (sb ? 'ما فيه جلسة مستخدم (authUser فاضي)' : 'ما فيه اتصال sb'));
         }
