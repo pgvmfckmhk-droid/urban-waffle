@@ -6900,17 +6900,31 @@ body.sp-off #v-spot { display: none !important; }
     sb.channel('msgs-' + window.authUser.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, function (payload) {
       var m = payload.new;
       if (!m || m.sender_id === window.authUser.id) return;
+      function handleIncoming(c) {
+        var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
+        var timeText = fmtMsgTime(m.created_at);
+        c.m.push(['in', m.content || '', timeText, att]);
+        c.last = m.image_url ? '📷 صورة' : (m.content || ''); c.t = timeText; c.ts = Date.now();
+        toTop(c);
+        if (threadLive(c)) addBubble('in', m.content || '', timeText, att); else { c.u++; updateBadges(); }
+        if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+        if (m.image_url) refreshConvMeta(c);
+      }
       var c = null;
       for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === m.conversation_id) { c = CHATS[i]; break; } }
-      if (!c) { loadRealChats(); return; }
-      var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
-      var timeText = fmtMsgTime(m.created_at);
-      c.m.push(['in', m.content || '', timeText, att]);
-      c.last = m.image_url ? '📷 صورة' : (m.content || ''); c.t = timeText; c.ts = Date.now();
-      toTop(c);
-      if (threadLive(c)) addBubble('in', m.content || '', timeText, att); else { c.u++; updateBadges(); }
-      if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
-      if (m.image_url) refreshConvMeta(c);
+      if (c) { handleIncoming(c); return; }
+      sb.from('conversations').select('id,user1,user2,streak,streak_credited_date').eq('id', m.conversation_id).maybeSingle().then(function (r) {
+        if (!r.data) return;
+        var row = r.data;
+        var otherId = row.user1 === window.authUser.id ? row.user2 : row.user1;
+        sb.from('profiles').select('id,name,username').eq('id', otherId).maybeSingle().then(function (pr) {
+          var prof = pr.data || { name: 'مستخدم', username: '' };
+          var nc = null;
+          CHATS.forEach(function (x) { if (x.real && x.convId === row.id) nc = x; });
+          if (!nc) { nc = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, u: 0, t: '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() }; CHATS.unshift(nc); }
+          handleIncoming(nc);
+        });
+      });
     }).subscribe();
   }
   function sendRealText(c, text) {
