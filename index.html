@@ -273,6 +273,8 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .story-media { position: absolute; inset: 0; z-index: 0; }
 .story-media svg, .story-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.s-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #18181B; color: #fff; text-align: center; padding: 0 32px; font-size: 16px; font-weight: 600; }
+.s-empty small { font-weight: 400; opacity: .65; font-size: 13px; }
 .story-hit { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
 .story-top {
   position: relative;
@@ -5705,7 +5707,7 @@ body.sp-off #v-spot { display: none !important; }
     return out + '</svg>';
   }
 
-  function slideCount(a) { var q = queue[a]; if (q.real) return Math.max(1, q.items.length); if (q.q) return Math.max(1, myQ.length); return q.me ? myStories.length + 3 : 2 + (q.i % 2); }
+  function slideCount(a) { var q = queue[a]; if (q.real) return Math.max(1, q.items.length); if (q.q) return Math.max(1, myQ.length); return q.me ? Math.max(1, myStories.length) : 2 + (q.i % 2); }
   function seedFor(a, s) { return queue[a].seed + s * 7; }
 
   function paintSegs() {
@@ -5737,6 +5739,8 @@ body.sp-off #v-spot { display: none !important; }
     } else if (q.me && qs < myStories.length) {
       media.innerHTML = '';
       media.appendChild(mediaEl(myStories[qs], false));
+    } else if (q.me) {
+      media.innerHTML = '<div class="s-empty">ما عندك حكاية الآن<br><small>اضغط "حكاية" فوق الغلاف عشان تضيف وحدة</small></div>';
     } else {
       media.innerHTML = storyArt(seedFor(qa, qs));
     }
