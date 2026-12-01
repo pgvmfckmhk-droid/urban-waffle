@@ -6431,19 +6431,7 @@ body.sp-off #v-spot { display: none !important; }
 
   /* ---------- البريد الزاجل: دردشات وقنوات ---------- */
   var msgsEl = $('msgs'), mTab = 'chats', openItem = null, msgFocus = null, replyN = 0;
-  var CHATS = [
-    { n: 'سارة المطيري', zn: 2, k: 'video', ai: 0, u: 2, t: '2:41', m: [['in', 'هلا! شفتي التصميم الجديد؟', '2:36'], ['out', 'إي، يجنن. بس أبي أعدّل الألوان شوي', '2:38'], ['in', 'جاهزة نبدأ الأسبوع؟', '2:41']] },
-    { n: 'فريق التطبيق', g: 1, u: 0, t: '1:15', m: [['in', 'فهد: رفعت النسخة التجريبية', '1:10'], ['out', 'ممتاز، بجربها الآن', '1:15']] },
-    { n: 'Emma Carter', zn: 1, k: 'photo', ai: 1, u: 1, t: '12:30', m: [['in', 'Are we still on for Thursday?', '12:22'], ['out', 'Yes, 4 pm works for me', '12:27'], ['in', 'Sounds great, see you then!', '12:30']] },
-    { n: 'فهد العتيبي', ai: 2, u: 0, t: 'أمس', m: [['out', 'أرسلت لك الصور على الإيميل', '9:02'], ['in', 'وصلت الصور؟', '9:30']] },
-    { n: 'Lucas Meyer', zn: 3, k: 'video', ai: 3, u: 3, t: 'أمس', m: [['in', 'Thanks for the feedback!', '6:10'], ['in', 'I updated the layout', '6:12'], ['in', 'Take a look when you can', '6:13']] },
-    { n: 'نورة الشمري', zn: 1, k: 'photo', ai: 4, u: 0, t: 'الأحد', m: [['in', 'ههههه صدق؟', '8:44'], ['out', 'والله، ما توقعت', '8:46']] },
-    { n: 'Sofia Rossi', ai: 5, u: 0, t: 'السبت', m: [['in', 'Let me check and get back to you', '5:20']] },
-    { n: 'Yuki Tanaka', zn: 1, k: 'video', ai: 13, u: 1, t: 'الخميس', m: [['in', 'Sent you a little video', '7:40']] },
-    { n: 'لمى الزهراني', zn: 4, k: 'photo', ai: 12, u: 1, t: 'الخميس', m: [['in', 'شوفي هالصورة!', '6:15']] },
-    { n: 'Daniel Novak', ai: 11, u: 0, t: 'الأربعاء', m: [['out', 'Thanks, talk soon', '3:10']] },
-    { n: 'خالد الدوسري', zn: 2, k: 'video', ai: 6, u: 0, t: 'الجمعة', m: [['out', 'نشوفك بكرة؟', '10:05'], ['in', 'تمام، نشوفك بكرة', '10:09']] }
-  ];
+  var CHATS = [];
   var CHANNELS = [
     { n: 'أخبار التقنية', seed: 41, subs: '48.2K', u: 0, t: '3:02', posts: [['إطلاق نسخة جديدة من نظام التشغيل مع تحسينات في البطارية.', 1, '31K', '3:02'], ['أدوات تساعدك على تنظيم أفكارك قبل ما تكتب أول سطر.', 0, '24K', '9:40']] },
     { n: 'Design Daily', open: 1, seed: 42, subs: '12.9K', u: 1, t: '1:48', posts: [['Three layouts that never fail, and why they work.', 1, '9.8K', '1:48'], ['Spacing is the quietest part of any interface.', 0, '7.1K', '8:15']] },
@@ -6453,21 +6441,6 @@ body.sp-off #v-spot { display: none !important; }
     { n: 'كتب وقراءة', seed: 46, subs: '33.7K', u: 0, t: 'السبت', posts: [['خمسة كتب قصيرة تنهيها في أسبوع.', 0, '18K', '4:05']] }
   ];
   CHATS.unshift({ me: true, get n() { return (state.name || 'اسمك') + ' (أنت)'; }, u: 0, t: 'الآن', zq: [], m: [['out', 'محادثتك الخاصة: جرّب الزاجلة والرسائل هنا', '9:00']] });
-  (function () {
-    var d = dayNo();
-    CHATS.splice(2, 0,
-      { n: 'Mia Laurent', ai: 9, u: 0, t: '2:10', streak: 73, litDay: d, m: [['out', 'صباح الخير!', '2:05'], ['in', 'Good morning, still going strong', '2:10']] },
-      { n: 'عبدالله الحربي', ai: 10, u: 0, t: '1:52', streak: 41, litDay: d, m: [['in', 'شفت وش صار اليوم؟', '1:50'], ['out', 'ههههه ما صدقت', '1:52']] },
-      { n: 'ريم القحطاني', ai: 8, u: 0, t: '11:20', streak: 28, litDay: d, m: [['out', 'نكمل بكرة', '11:18'], ['in', 'أكيد', '11:20']] },
-      { n: 'Noah Kim', ai: 7, u: 0, t: 'أمس', streak: 9, litDay: d, m: [['in', 'See you tomorrow', '10:30']] });
-  })();
-  (function () {
-    var d = dayNo(), by = {};
-    CHATS.forEach(function (c) { by[c.n] = c; });
-    by['سارة المطيري'].lost = true; by['سارة المطيري'].streak = 0;
-    by['Lucas Meyer'].streak = 3; by['Lucas Meyer'].litDay = d - 1; by['Lucas Meyer'].sm = 1; by['Lucas Meyer'].sr = 0;
-    by['Emma Carter'].sm = 2; by['Emma Carter'].sr = 1;
-  })();
   var REPLIES = ['تمام', 'أكيد!', 'Got it', 'خلنا نكمل بعدين', 'Sounds good'];
   CHATS.forEach(function (c) { var l = c.m[c.m.length - 1]; c.last = l[1]; });
   CHANNELS.forEach(function (c) { c.last = c.posts[0][0]; });
@@ -6475,7 +6448,7 @@ body.sp-off #v-spot { display: none !important; }
   function groupArt(seed) { return storyArt(seed, 2, 2); }
   var MJ_EM = ['<circle cx="24" cy="24" r="11" fill="none" stroke="#fff" stroke-width="4"/>','<path d="M24 11L38 36H10z" fill="#fff"/>','<path d="M10 30a14 14 0 0 1 28 0z" fill="#fff"/><rect x="10" y="33" width="28" height="4" rx="2" fill="#fff" opacity=".6"/>','<path d="M24 8l14 16-14 16L10 24z" fill="#fff"/>','<path d="M10 38V10a28 28 0 0 1 28 28z" fill="#fff"/>','<rect x="11" y="11" width="11" height="11" rx="3" fill="#fff"/><rect x="26" y="26" width="11" height="11" rx="3" fill="#fff"/><circle cx="31.500" cy="16.500" r="5.500" fill="#fff" opacity=".6"/>'], MJ_CO = ['#C8651F', '#1B1B1D', '#1F8A8A', '#7A5AC8', '#C84B6E', '#2F6FC4'];
   function mjArt(c) { return '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="' + MJ_CO[c.col % 6] + '"/>' + MJ_EM[c.emb % 6] + '</svg>'; }
-  function avatarHtml(c) { if ((c.majlis || c.own) && !c.img) return mjArt(c); if (c.img) return '<img alt="" src="' + c.img + '">'; if (c.me) return state.avatar ? '<img alt="" src="' + state.avatar + '">' : SILHOUETTE; return c.g ? groupArt(77) : c.seed ? storyArt(c.seed, 2, 2) : personAvatar(c.ai); }
+  function avatarHtml(c) { if ((c.majlis || c.own) && !c.img) return mjArt(c); if (c.img) return '<img alt="" src="' + c.img + '">'; if (c.me) return state.avatar ? '<img alt="" src="' + state.avatar + '">' : SILHOUETTE; if (c.real) return SILHOUETTE; return c.g ? groupArt(77) : c.seed ? storyArt(c.seed, 2, 2) : personAvatar(c.ai); }
   function totalUnread() {
     var s = 0;
     CHATS.concat(CHANNELS).forEach(function (c) { s += c.u + (!c.me && c.k ? (c.zn || 1) : 0); });
@@ -6785,6 +6758,141 @@ body.sp-off #v-spot { display: none !important; }
       if (live) sheet.appendChild(el('p', 'mng-q')).textContent = 'عندك ستريك مع ' + c.n + '، الحذف أو الحظر يمسح الرسائل بس، والزواجل والستريك يبقون لين ينتهي.';
     });
   }
+  /* ---------- شات حقيقي: بيانات حقيقية من Supabase ---------- */
+  var REAL_PEOPLE = [];
+  function dateToDayNo(ds) { try { return Math.floor(Date.parse(ds + 'T00:00:00Z') / 864e5); } catch (e) { return null; } }
+  function fmtMsgTime(iso) { try { var d = new Date(iso), h = d.getHours(), ap = h >= 12 ? 'م' : 'ص'; h = h % 12 || 12; return h + ':' + ('0' + d.getMinutes()).slice(-2) + ' ' + ap; } catch (e) { return ''; } }
+  function loadRealPeople(cb) {
+    if (!sb || !authUser) { if (cb) cb(); return; }
+    sb.from('profiles').select('id,name,username').neq('id', authUser.id).limit(50).then(function (r) {
+      REAL_PEOPLE = (r.data || []).filter(function (p) { return p.username; }).map(function (p) { return { real: true, id: p.id, n: p.name || p.username, h: p.username }; });
+      if (cb) cb();
+    }).catch(function () { if (cb) cb(); });
+  }
+  function refreshDoveProgress(c) {
+    if (!sb || !authUser || !c.real) return;
+    var todayStr = new Date().toISOString().slice(0, 10);
+    sb.from('messages').select('sender_id,image_url,created_at').eq('conversation_id', c.convId).not('image_url', 'is', null).then(function (r) {
+      if (!r.data) return;
+      var sm = 0, sr = 0;
+      r.data.forEach(function (m) {
+        if ((m.created_at || '').slice(0, 10) !== todayStr) return;
+        if (m.sender_id === authUser.id) sm++; else sr++;
+      });
+      c.sm = Math.min(sm, 2); c.sr = Math.min(sr, 2);
+      if (threadLive(c)) { var tn = $('t-name'), old = tn.querySelector('.stk'); if (old) old.remove(); var sk = stkEl(c); if (sk) tn.appendChild(sk); }
+    }).catch(function () {});
+  }
+  function refreshConvMeta(c) {
+    if (!sb || !c.real) return;
+    sb.from('conversations').select('streak,streak_credited_date').eq('id', c.convId).maybeSingle().then(function (r) {
+      if (!r.data) return;
+      var newStreak = r.data.streak || 0, lit = r.data.streak_credited_date ? dateToDayNo(r.data.streak_credited_date) : null;
+      var ignited = newStreak > (c.streak || 0);
+      c.streak = newStreak; c.litDay = lit;
+      if (ignited) ntFire({ t: 'stk', ch: c, text: 'اشتعل الزاجل بينكم · ' + c.streak + (c.streak === 1 ? ' يوم' : ' أيام'), go: function () { show('follow'); openMsgs(); openThread(c); } });
+      if (threadLive(c)) { var tn = $('t-name'), old = tn.querySelector('.stk'); if (old) old.remove(); var sk = stkEl(c); if (sk) tn.appendChild(sk); }
+      if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+      refreshDoveProgress(c);
+    }).catch(function () {});
+  }
+  function loadConvMessages(c, cb) {
+    if (!sb) { if (cb) cb(); return; }
+    sb.from('messages').select('id,sender_id,content,image_url,created_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).limit(300).then(function (r) {
+      if (r.data) {
+        c.m = r.data.map(function (m) {
+          var kind = m.sender_id === authUser.id ? 'out' : 'in';
+          var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
+          return [kind, m.content || '', fmtMsgTime(m.created_at), att];
+        });
+        var last = r.data[r.data.length - 1];
+        if (last) { c.last = last.image_url ? '📷 صورة' : (last.content || 'ابدأ المحادثة'); c.t = fmtMsgTime(last.created_at); }
+      }
+      refreshDoveProgress(c);
+      if (cb) cb();
+    }).catch(function () { if (cb) cb(); });
+  }
+  function loadRealChats() {
+    if (!sb || !authUser) return;
+    sb.from('conversations').select('id,user1,user2,streak,streak_credited_date,last_message_at')
+      .or('user1.eq.' + authUser.id + ',user2.eq.' + authUser.id)
+      .then(function (r) {
+        if (!r.data || !r.data.length) return;
+        var ids = r.data.map(function (row) { return row.user1 === authUser.id ? row.user2 : row.user1; });
+        sb.from('profiles').select('id,name,username').in('id', ids).then(function (pr) {
+          var pmap = {}; (pr.data || []).forEach(function (p) { pmap[p.id] = p; });
+          r.data.forEach(function (row) {
+            var otherId = row.user1 === authUser.id ? row.user2 : row.user1;
+            var exists = false;
+            CHATS.forEach(function (x) { if (x.real && x.convId === row.id) exists = true; });
+            if (exists) return;
+            var prof = pmap[otherId] || { name: 'مستخدم', username: '' };
+            var c = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, u: 0, t: row.last_message_at ? fmtMsgTime(row.last_message_at) : '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: row.last_message_at ? Date.parse(row.last_message_at) : Date.now() };
+            CHATS.push(c);
+          });
+          if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+        });
+      }).catch(function () {});
+  }
+  var __rtSub = false;
+  function setupRealtimeMessages() {
+    if (__rtSub || !sb || !authUser) return;
+    __rtSub = true;
+    sb.channel('msgs-' + authUser.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, function (payload) {
+      var m = payload.new;
+      if (!m || m.sender_id === authUser.id) return;
+      var c = null;
+      for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === m.conversation_id) { c = CHATS[i]; break; } }
+      if (!c) { loadRealChats(); return; }
+      var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
+      var timeText = fmtMsgTime(m.created_at);
+      c.m.push(['in', m.content || '', timeText, att]);
+      c.last = m.image_url ? '📷 صورة' : (m.content || ''); c.t = timeText; c.ts = Date.now();
+      toTop(c);
+      if (threadLive(c)) addBubble('in', m.content || '', timeText, att); else { c.u++; updateBadges(); }
+      if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+      if (m.image_url) refreshConvMeta(c);
+    }).subscribe();
+  }
+  function sendRealText(c, text) {
+    if (!sb || !authUser) return;
+    sb.from('messages').insert({ conversation_id: c.convId, sender_id: authUser.id, content: text }).then(function (r) {
+      if (r.error) toast('تعذر إرسال الرسالة: ' + r.error.message);
+    });
+  }
+  function sendRealImage(c, dataUrl) {
+    if (!sb || !authUser) return;
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var path = authUser.id + '/' + Date.now() + '.jpg';
+      return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الصورة: ' + up.error.message); return; }
+        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        var url = pub.data.publicUrl;
+        return sb.from('messages').insert({ conversation_id: c.convId, sender_id: authUser.id, image_url: url }).then(function (r) {
+          if (r.error) toast('تعذر إرسال الصورة: ' + r.error.message);
+          else refreshConvMeta(c);
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الصورة'); });
+  }
+  function startRealChat(x) {
+    if (x.chat) { renderItems(); loadConvMessages(x.chat, function () { openThread(x.chat); }); return; }
+    if (!sb || !authUser) return;
+    var u1 = authUser.id < x.id ? authUser.id : x.id, u2 = authUser.id < x.id ? x.id : authUser.id;
+    sb.from('conversations').select('id,streak,streak_credited_date').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r) {
+      function withConv(row) {
+        var c = { real: true, convId: row.id, otherId: x.id, n: x.n, h: x.h, u: 0, t: '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() };
+        CHATS.unshift(c);
+        renderItems();
+        loadConvMessages(c, function () { openThread(c); });
+      }
+      if (r.data) { withConv(r.data); return; }
+      sb.from('conversations').insert({ user1: u1, user2: u2 }).select('id,streak,streak_credited_date').single().then(function (ins) {
+        if (ins.error || !ins.data) { toast('تعذر بدء المحادثة'); return; }
+        withConv(ins.data);
+      });
+    });
+  }
   function renderItems() {
     var q = norm($('mq').value), list = mTab === 'chats' ? CHATS : CHANNELS, ul = $('m-items');
     ul.innerHTML = '';
@@ -6812,6 +6920,7 @@ body.sp-off #v-spot { display: none !important; }
       rowHold(b, c);
       b.addEventListener('click', function (e) {
         if (e.target.closest && e.target.closest('.m-pigw')) { if (c.k) openZaj(c); return; }
+        if (c.real) { loadConvMessages(c, function () { openThread(c); }); return; }
         openThread(c);
       });
       li.appendChild(b);
@@ -7093,11 +7202,13 @@ body.sp-off #v-spot { display: none !important; }
   function ncPeople() {
     var seen = {}, out = [];
     var hOf = {}; POOL.forEach(function (q) { hOf[q[0]] = q[1]; });
-    CHATS.forEach(function (c) { if (c.me || c.g || c.seed) return; out.push({ n: c.n, h: c.h || hOf[c.n] || '', ai: c.ai || 0, chat: c }); seen[c.n] = 1; });
+    CHATS.forEach(function (c) { if (c.me || c.g || c.seed) return; out.push({ n: c.n, h: c.h || hOf[c.n] || '', ai: c.ai || 0, chat: c, real: c.real, id: c.otherId }); seen[c.n] = 1; });
+    REAL_PEOPLE.forEach(function (p) { if (!seen[p.n]) { out.push(p); seen[p.n] = 1; } });
     POOL.forEach(function (q) { if (!seen[q[0]]) { out.push({ n: q[0], h: q[1], ai: q[2], chat: null }); seen[q[0]] = 1; } });
     return out;
   }
   function ncStart(x) {
+    if (x.real) { startRealChat(x); return; }
     var c = x.chat;
     if (!c) {
       c = { n: x.n, h: x.h, ai: x.ai, u: 0, t: '', m: [], last: 'ابدأ المحادثة' };
@@ -7457,7 +7568,7 @@ body.sp-off #v-spot { display: none !important; }
         all.forEach(function (x) {
           if (t && norm(x.n).indexOf(t) === -1 && norm(x.h).indexOf(t) === -1) return;
           if (n++ > 40) return;
-          var b = el('button', 'nc-r', '<span class="nc-av">' + personAvatar(x.ai) + '</span><span class="nc-t"><b></b><small></small></span>'); b.type = 'button';
+          var b = el('button', 'nc-r', '<span class="nc-av">' + (x.real ? SILHOUETTE : personAvatar(x.ai)) + '</span><span class="nc-t"><b></b><small></small></span>'); b.type = 'button';
           b.querySelector('b').textContent = x.n; b.querySelector('small').textContent = x.h ? '@' + x.h : '';
           b.addEventListener('click', function () { close(); ncStart(x); });
           ls.appendChild(b);
@@ -7476,7 +7587,7 @@ body.sp-off #v-spot { display: none !important; }
     });
   });
   function autoReply(c) {
-    if (c.me) return;
+    if (c.me || c.real) return;
     setTimeout(function () {
       if (msgsEl.hidden) return;
       var r = REPLIES[replyN++ % REPLIES.length];
@@ -7565,6 +7676,7 @@ body.sp-off #v-spot { display: none !important; }
     c.m.push(mm);
     c.last = v.replace(/\s*\n\s*/g, ' '); c.t = nowText();
     addBubble('out', v, nowText(), null, null, mm);
+    if (c.real) sendRealText(c, v);
     autoReply(c);
   });
   /* إرفاق من الألبوم */
@@ -7775,7 +7887,8 @@ body.sp-off #v-spot { display: none !important; }
     var f = peCompose(1600); peStrokes(f.getContext('2d'), f.width, f.height, pe.st);
     var url = f.toDataURL('image/jpeg', 0.88), cap = $('pe-cap').value.trim(), c = pe.c;
     sendAtt(c, { k: 'img', url: url, name: 'صورة' }, 'صورة');
-    if (cap) { var t = nowText(); c.m.push(['out', cap, t]); c.last = cap; addBubble('out', cap, t); }
+    if (c.real) sendRealImage(c, url);
+    if (cap) { var t = nowText(); c.m.push(['out', cap, t]); c.last = cap; addBubble('out', cap, t); if (c.real) sendRealText(c, cap); }
     peNext();
   });
   window.addEventListener('resize', function () { if (!$('pe').hidden) peFit(); });
@@ -11909,6 +12022,7 @@ body.sp-off #v-spot { display: none !important; }
           try { localStorage.setItem(RK, '1'); } catch (e) {}
           au.hidden = true; $('login').hidden = true;
           if (isFresh) toast('أهلاً بعودتك');
+          loadRealPeople(); loadRealChats(); setupRealtimeMessages();
         } else {
           dbgShow('else-branch: no profile row -> step(profile)');
           $('au-art').innerHTML = storyArt(8800, 4, 8);
