@@ -1788,6 +1788,14 @@ button { -webkit-tap-highlight-color: transparent; }
 /* Edit form */
 .photo-edit { display: flex; align-items: center; gap: 16px; }
 .photo-edit .avatar { width: 80px; height: 80px; border-width: 3px; box-shadow: none; }
+.avatar-prev { position: relative; width: 120px; height: 120px; border-radius: 50%; overflow: hidden; background: var(--surface-2, #eee); box-shadow: 0 0 0 3px var(--orange, #C8651F); touch-action: none; user-select: none; -webkit-user-select: none; }
+.avatar-prev.has { cursor: grab; }
+.avatar-prev.drag { cursor: grabbing; }
+.avatar-prev img { position: absolute; max-width: none; display: block; pointer-events: none; -webkit-user-drag: none; }
+.avatar-prev .ap-ph { position: absolute; inset: 0; display: block; }
+.avatar-prev .ap-ph svg, .avatar-prev .ap-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ap-hint { position: absolute; inset-inline: 0; bottom: 6px; margin: 0 auto; width: max-content; max-width: 90%; padding: 3px 10px; font-size: 11px; color: #fff; background: rgba(0,0,0,.55); border-radius: 20px; pointer-events: none; }
+.ap-hint[hidden] { display: none; }
 .photo-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .btn.sm { height: 36px; padding: 0 14px; font-size: 14px; display: inline-grid; place-items: center; }
 .cover-edit { display: grid; gap: 8px; }
@@ -4137,7 +4145,8 @@ body.sp-off #v-spot { display: none !important; }
       <div class="sheet-head"><h2 id="sheet-title">تعديل الملف</h2></div>
       <div class="sheet-body">
         <div class="photo-edit">
-          <div class="avatar" id="e-avatar"></div>
+          <div class="avatar-prev" id="avatar-prev"><span class="ap-ph" id="ap-ph"></span><img id="e-avatar-img" alt="" hidden><span class="ap-hint" id="ap-hint" hidden>اسحب الصورة تضبط مكانها</span></div>
+          <label class="cover-zoom" id="avatar-zoom" hidden><span>تكبير</span><input id="avatar-z" type="range" min="1" max="3" step="0.01" value="1" aria-label="تكبير الصورة الشخصية"></label>
           <div class="photo-actions">
             <label class="btn sm" for="file-avatar" style="cursor:pointer">تغيير الصورة</label>
             <button class="btn sm" id="avatar-del" type="button">إزالة</button>
@@ -5240,10 +5249,11 @@ body.sp-off #v-spot { display: none !important; }
     $('i-comments').value = draft.comments;
     $('i-shares').value = draft.shares;
     $('i-views').value = draft.views;
-    setAvatar($('e-avatar'), draft.avatar);
+    draft.avatarRaw = draft.avatar || ''; draft.avatarX = 50; draft.avatarY = 50; draft.avatarZ = 1;
     setCover($('e-cover'), draft.cover);
     lastFocus = document.activeElement;
     sheet.hidden = false;
+    paintAvatarEdit();
     paintCoverEdit();
     $('i-name').focus({ preventScroll: true });
   }
@@ -5259,13 +5269,58 @@ body.sp-off #v-spot { display: none !important; }
     if (!storyEl.hidden) closeStory(); else if (!msgsEl.hidden) { if (!$('m-thread').hidden) backToList(); else closeMsgs(); } else if (!panel.hidden) closePanel(); else if (!sheet.hidden) closeSheet();
   });
 
+  function bakeAvatarFromImg(img, x, y, z, size) {
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    if (!iw || !ih) return null;
+    var s = Math.max(size / iw, size / ih) * (z || 1), w = iw * s, h = ih * s;
+    var c = document.createElement('canvas'); c.width = size; c.height = size;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(img, -(w - size) * (x == null ? 50 : x) / 100, -(h - size) * (y == null ? 50 : y) / 100, w, h);
+    return c.toDataURL('image/jpeg', 0.88);
+  }
+  function rebakeAvatar() {
+    if (!draft) return;
+    if (!draft.avatarRaw) { draft.avatar = ''; return; }
+    var d = bakeAvatarFromImg($('e-avatar-img'), draft.avatarX, draft.avatarY, draft.avatarZ, 320);
+    if (d) draft.avatar = d;
+  }
+  function paintAvatarEdit() {
+    if (!draft) return;
+    var pv = $('avatar-prev'), img = $('e-avatar-img'), has = !!draft.avatarRaw;
+    pv.classList.toggle('has', has); $('ap-hint').hidden = !has; $('avatar-zoom').hidden = !has;
+    $('ap-ph').innerHTML = has ? '' : SILHOUETTE;
+    if (has) { img.src = draft.avatarRaw; img.hidden = false; } else { img.hidden = true; img.removeAttribute('src'); }
+    $('avatar-z').value = String(draft.avatarZ || 1);
+    placeCover(img, pv, draft.avatarX, draft.avatarY, draft.avatarZ);
+    if (has && img.complete) rebakeAvatar();
+  }
+  $('e-avatar-img').addEventListener('load', function () { placeCover($('e-avatar-img'), $('avatar-prev'), draft && draft.avatarX, draft && draft.avatarY, draft && draft.avatarZ); rebakeAvatar(); });
   $('file-avatar').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];
     if (!f) return;
-    fitImage(f, 320, 320, function (data) { draft.avatar = data; setAvatar($('e-avatar'), data); });
+    scaleKeep(f, 900, function (data) { draft.avatarRaw = data; draft.avatarX = 50; draft.avatarY = 50; draft.avatarZ = 1; paintAvatarEdit(); });
     e.target.value = '';
   });
-  $('avatar-del').addEventListener('click', function () { draft.avatar = ''; setAvatar($('e-avatar'), ''); });
+  $('avatar-del').addEventListener('click', function () { draft.avatar = ''; draft.avatarRaw = ''; draft.avatarX = 50; draft.avatarY = 50; draft.avatarZ = 1; paintAvatarEdit(); });
+  $('avatar-z').addEventListener('input', function () { if (!draft) return; draft.avatarZ = parseFloat(this.value) || 1; placeCover($('e-avatar-img'), $('avatar-prev'), draft.avatarX, draft.avatarY, draft.avatarZ); rebakeAvatar(); });
+  (function () {
+    var pv = $('avatar-prev'), st = null;
+    pv.addEventListener('pointerdown', function (e) {
+      if (!draft || !draft.avatarRaw) return;
+      st = { x: e.clientX, y: e.clientY, px: draft.avatarX == null ? 50 : draft.avatarX, py: draft.avatarY == null ? 50 : draft.avatarY };
+      pv.classList.add('drag'); $('ap-hint').hidden = true;
+      try { pv.setPointerCapture(e.pointerId); } catch (er) {}
+    });
+    pv.addEventListener('pointermove', function (e) {
+      if (!st) return;
+      var m = placeCover($('e-avatar-img'), pv, draft.avatarX, draft.avatarY, draft.avatarZ); if (!m) return;
+      var ox = m.w - m.cw, oy = m.h - m.ch;
+      if (ox > 1) draft.avatarX = Math.max(0, Math.min(100, st.px - (e.clientX - st.x) / ox * 100));
+      if (oy > 1) draft.avatarY = Math.max(0, Math.min(100, st.py - (e.clientY - st.y) / oy * 100));
+      placeCover($('e-avatar-img'), pv, draft.avatarX, draft.avatarY, draft.avatarZ);
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { pv.addEventListener(ev, function () { if (st) rebakeAvatar(); st = null; pv.classList.remove('drag'); }); });
+  })();
   $('file-cover').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];
     if (!f) return;
@@ -12019,7 +12074,6 @@ body.sp-off #v-spot { display: none !important; }
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
           au.hidden = true; $('login').hidden = true;
-          if (isFresh) toast('أهلاً بعودتك');
           loadRealPeople(); loadRealChats(); setupRealtimeMessages();
         } else {
           dbgShow('else-branch: no profile row -> step(profile)');
