@@ -5740,9 +5740,9 @@ body.sp-off #v-spot { display: none !important; }
       media.innerHTML = '';
       media.appendChild(mediaEl(myStories[qs], false));
     } else if (q.me) {
-      media.innerHTML = '<div class="s-empty">ما عندك حكاية الآن<br><small>اضغط "حكاية" فوق الغلاف عشان تضيف وحدة</small></div>';
+      media.innerHTML = '';
     } else {
-      media.innerHTML = storyArt(seedFor(qa, qs));
+      media.innerHTML = '';
     }
     elapsed = 0;
     paintSegs();
@@ -5790,6 +5790,7 @@ body.sp-off #v-spot { display: none !important; }
   /* الضغط على علامة «حكاية» يفتح اختيار صورة أو فيديو للحكاية، والضغط على بقية الغلاف يعرضها */
   $('story-open').addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('.story-chip')) { $('f-story').value = ''; $('f-story').click(); return; }
+    if (!myStories.length) return;
     openStory(queueFromCover(), 0);
   });
   $('f-story').addEventListener('change', function (e) {
@@ -11883,7 +11884,7 @@ body.sp-off #v-spot { display: none !important; }
         function openIt(e) {
           e.stopPropagation(); e.preventDefault();
           loadRealStoriesFor(uid, function (fresh) {
-            if (!fresh.length) { toast('ما فيه حكاية حالياً'); return; }
+            if (!fresh.length) return;
             openStory([{ real: true, otherId: uid, name: c.n, handle: c.h, avatarUrl: c.avatarUrl, verified: !!c.verified, items: fresh }], 0);
           });
         }
