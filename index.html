@@ -3636,6 +3636,11 @@ body.sp-off #v-spot { display: none !important; }
 .vd-sv { position: absolute; top: 7px; inset-inline-end: 7px; width: 30px; height: 30px; display: grid; place-items: center; background: rgba(17,17,19,.62); color: #fff; z-index: 2; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); }
 .vd-sv svg, .vdp-sv svg, .pl-bd svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .vd-hero .vd-sv { width: 36px; height: 36px; top: 10px; inset-inline-end: 10px; } .vd-hero .vd-sv svg { width: 20px; height: 20px; }
+.vd-mo { position: absolute; top: 7px; inset-inline-start: 7px; width: 30px; height: 30px; display: grid; place-items: center; background: rgba(17,17,19,.62); color: #fff; z-index: 2; border-radius: 50%; }
+.vd-mo svg { width: 17px; height: 17px; fill: currentColor; }
+.vd-hero .vd-mo { width: 36px; height: 36px; top: 10px; inset-inline-start: 10px; } .vd-hero .vd-mo svg { width: 19px; height: 19px; }
+.sh-mo { position: absolute; z-index: 2; inset-block-start: 7px; inset-inline-end: 7px; width: 26px; height: 26px; display: grid; place-items: center; background: rgba(17,17,19,.62); color: #fff; border-radius: 50%; }
+.sh-mo svg { width: 15px; height: 15px; fill: currentColor; }
 .vdp-sv { appearance: none; border: 0; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--fg); background: var(--surface-2); display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); margin: 12px 16px 0; padding: 11px; cursor: pointer; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); } .vdp-sv svg { color: var(--orange); }
 .pl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 12px; padding: 14px 0 20px; align-items: start; }
 .pl-c, .pl-new { appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: var(--fg); text-align: start; cursor: pointer; display: grid; gap: 8px; min-width: 0; }
@@ -3959,7 +3964,7 @@ body.sp-off #v-spot { display: none !important; }
 .cm-x { appearance: none; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13.5px; font-weight: 600; padding: 15px 8px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; } .cm-x + .cm-x { border-inline-start: 1px solid var(--hair); }
 .cm-x.pri { background: var(--orange); color: #fff; } .cm-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .cm-x:not(.pri) svg { stroke: var(--orange); }
 .cm-n { margin: 0 4px 6px; font-size: 12.5px; color: var(--muted); line-height: 1.7; text-align: center; }
-</style></head><body>
+</style>
 
 <div class="shell" dir="rtl" lang="ar">
   <div class="pbird" id="pbird" aria-hidden="true">
@@ -4182,14 +4187,14 @@ body.sp-off #v-spot { display: none !important; }
         </div>
         <label class="field"><span>النبذة</span><textarea id="i-bio" rows="3" maxlength="150"></textarea></label>
 
-        <p class="group-title">الأعداد</p>
-        <div class="nums">
+        <p class="group-title" id="nums-g1-t">الأعداد</p>
+        <div class="nums" id="nums-g1">
           <label class="field"><span>مشتركين</span><input id="i-followers" type="number" inputmode="numeric" min="0"></label>
           <label class="field"><span>مشترك</span><input id="i-following" type="number" inputmode="numeric" min="0"></label>
           <label class="field"><span>المشاهدات</span><input id="i-views" type="number" inputmode="numeric" min="0"></label>
         </div>
-        <p class="group-title">التفاعلات</p>
-        <div class="nums">
+        <p class="group-title" id="nums-g2-t">التفاعلات</p>
+        <div class="nums" id="nums-g2">
           <label class="field"><span>الإعجابات</span><input id="i-likes" type="number" inputmode="numeric" min="0"></label>
           <label class="field"><span>التعليقات</span><input id="i-comments" type="number" inputmode="numeric" min="0"></label>
           <label class="field"><span>المشاركات</span><input id="i-shares" type="number" inputmode="numeric" min="0"></label>
@@ -4777,6 +4782,7 @@ body.sp-off #v-spot { display: none !important; }
     setAvatar($('avatar'), state.avatar);
     setCover($('cover-img'), state.cover); placeBanner();
     try { if (typeof spRender === 'function' && typeof SPI !== 'undefined') spRender(); } catch (e) {}
+    try { if (typeof refreshOwnStatsReal === 'function') refreshOwnStatsReal(); } catch (e) {}
   }
   render();
 
@@ -5256,6 +5262,9 @@ body.sp-off #v-spot { display: none !important; }
     $('i-comments').value = draft.comments;
     $('i-shares').value = draft.shares;
     $('i-views').value = draft.views;
+    var realMode = !!(sb && window.authUser);
+    $('nums-g1-t').hidden = realMode; $('nums-g1').hidden = realMode;
+    $('nums-g2-t').hidden = realMode; $('nums-g2').hidden = realMode;
     draft.avatarRaw = draft.avatar || ''; draft.avatarX = 50; draft.avatarY = 50; draft.avatarZ = 1;
     setCover($('e-cover'), draft.cover);
     lastFocus = document.activeElement;
@@ -5416,6 +5425,23 @@ body.sp-off #v-spot { display: none !important; }
       });
     });
   }
+  function refreshOwnStatsReal() {
+    if (!sb || !window.authUser) return;
+    var uid = window.authUser.id;
+    sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', uid).then(function (r) {
+      if (!r.error) { try { $('o-followers').textContent = fmt(r.count || 0); } catch (e) {} }
+    });
+    sb.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', uid).then(function (r) {
+      if (!r.error) { try { $('o-following').textContent = fmt(r.count || 0); } catch (e) {} }
+    });
+    sb.from('posts').select('id').eq('user_id', uid).then(function (r) {
+      var ids = (r.data || []).map(function (p) { return p.id; });
+      if (!ids.length) { try { $('o-inter').textContent = fmt(0); } catch (e) {} return; }
+      sb.from('post_likes').select('post_id', { count: 'exact', head: true }).in('post_id', ids).then(function (r2) {
+        if (!r2.error) { try { $('o-inter').textContent = fmt(r2.count || 0); } catch (e) {} }
+      });
+    });
+  }
   function syncRealPost(kind, dataUrl, caption) {
     if (!sb || !window.authUser || !dataUrl) return;
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
@@ -5424,8 +5450,9 @@ body.sp-off #v-spot { display: none !important; }
       return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
         if (up.error) { toast('تعذر رفع المنشور: ' + up.error.message); return; }
         var pub = sb.storage.from('chat-images').getPublicUrl(path);
-        return sb.from('posts').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, caption: caption || '' }).then(function (r) {
+        return sb.from('posts').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, caption: caption || '', created_at: new Date().toISOString() }).then(function (r) {
           if (r.error) toast('تعذر نشر المنشور: ' + r.error.message);
+          else { syncMyPostsFromServer(); refreshOwnStatsReal(); }
         });
       });
     }).catch(function () { toast('تعذر رفع المنشور'); });
@@ -5435,6 +5462,20 @@ body.sp-off #v-spot { display: none !important; }
     sb.from('posts').select('id,kind,media_url,caption,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
       cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, cap: row.caption || '' }; }));
     }).catch(function () { cb([]); });
+  }
+  function syncMyPostsFromServer() {
+    if (!sb || !window.authUser) return;
+    loadRealPostsFor(window.authUser.id, function (posts) {
+      myPosts = posts.map(function (p) { return { id: p.id, type: p.type, url: p.url, cap: p.cap, mk: ++mkN }; });
+      try { renderMyTiles(); } catch (e) {}
+    });
+  }
+  function deleteRealPost(id, cb) {
+    if (!sb || !window.authUser || !id) { if (cb) cb(false); return; }
+    sb.from('posts').delete().eq('id', id).eq('user_id', window.authUser.id).then(function (r) {
+      if (r.error) { toast('تعذر حذف المنشور: ' + r.error.message); if (cb) cb(false); return; }
+      if (cb) cb(true);
+    }).catch(function () { toast('تعذر حذف المنشور'); if (cb) cb(false); });
   }
   /* ---------- حالة البث الحقيقية: مين شغّال لايف الآن (حضور فقط، بدون فيديو حقيقي) ---------- */
   var REAL_LIVE = {};
@@ -5813,12 +5854,12 @@ body.sp-off #v-spot { display: none !important; }
     if (sb && window.authUser) {
       loadRealStoriesFor(window.authUser.id, function (stories) {
         myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: s.audience === 'followers' ? 'some' : 'all', groups: s.audience === 'followers' ? ['المتابعين فقط'] : [] }, realAud: s.audience, t: s.t }; });
-        if (!myStories.length) { toast('ما فيه حكايات لك بالسيرفر (0)'); return; }
+        if (!myStories.length) return;
         openStory([{ me: true, name: 'حكايتك', seed: 1001 }], 0);
       });
       return;
     }
-    if (!myStories.length) { toast('ما فيه اتصال بالسيرفر حالياً'); return; }
+    if (!myStories.length) return;
     openStory(queueFromCover(), 0);
   });
   $('f-story').addEventListener('change', function (e) {
@@ -9259,7 +9300,15 @@ body.sp-off #v-spot { display: none !important; }
   }
   var lvN = 0;
   function addLong() {
-    myVideos.unshift({ mine: true, real: true, id: 'mv' + Date.now().toString(36), url: cur.url, title: $('pre-cap').value.trim() || 'فيديو جديد', dur: '', seed: 11000 + (++lvN) * 13, ai: 0, meta: '0 مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } });
+    var title = $('pre-cap').value.trim() || 'فيديو جديد';
+    if (sb && window.authUser) {
+      syncRealVideo(cur.url, title);
+      finish('انرفع الفيديو في SYW');
+      var tm0 = document.querySelector('.tab[data-view="me"]'); if (tm0) tm0.click();
+      showMeTab(2);
+      return;
+    }
+    myVideos.unshift({ mine: true, real: true, id: 'mv' + Date.now().toString(36), url: cur.url, title: title, dur: '', seed: 11000 + (++lvN) * 13, ai: 0, meta: '0 مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } });
     if (typeof renderAll === 'function') renderAll(true);
     renderMyVideos();
     finish('انرفع الفيديو في SYW');
@@ -9481,9 +9530,25 @@ body.sp-off #v-spot { display: none !important; }
     h.px.title = it.cap; h.px.by = by;
     return h.px;
   }
-  function pxLikes(p) { return fmtK(p.c.like + (p.liked ? 1 : 0)); }
+  function pxLikes(p) { return fmtK(p.c.like + (!p._real && p.liked ? 1 : 0)); }
   function pxLike(p) { p.liked = !p.liked; p.sync(); }
-  function pxBind(it, lk, cb) {
+  function pxRealSync(it, realId) {
+    var p = px(it); p._real = true;
+    if (!(realId && sb && window.authUser)) return;
+    sb.from('post_likes').select('user_id', { count: 'exact', head: true }).eq('post_id', realId).then(function (r) { p.c.like = r.count || 0; p.sync(); });
+    sb.from('post_likes').select('user_id').eq('post_id', realId).eq('user_id', window.authUser.id).maybeSingle().then(function (r) { p.liked = !!r.data; p.sync(); });
+  }
+  function pxToggleLike(it, realId) {
+    var p = px(it), next = !p.liked;
+    p.liked = next; p.sync();
+    if (!(realId && sb && window.authUser)) return;
+    var q = next ? sb.from('post_likes').insert({ post_id: realId, user_id: window.authUser.id }) : sb.from('post_likes').delete().eq('post_id', realId).eq('user_id', window.authUser.id);
+    q.then(function (r) { if (r.error) { toast('تعذر حفظ الإعجاب: ' + r.error.message); return; } sb.from('post_likes').select('user_id', { count: 'exact', head: true }).eq('post_id', realId).then(function (r2) { p.c.like = r2.count || 0; p.sync(); }); });
+  }
+  function pxLikeOnlyOnce(it, realId) {
+    var p = px(it); if (p.liked) return; pxToggleLike(it, realId);
+  }
+  function pxBind(it, lk, cb, realId) {
     var p = px(it), seen = false;
     function paint() {
       if (lk.isConnected) seen = true; else if (seen) return false;
@@ -9492,7 +9557,8 @@ body.sp-off #v-spot { display: none !important; }
       if (cb) cb.querySelector('b').textContent = fmtK(p.c.cm);
     }
     paint(); p.subs.push(paint);
-    lk.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); pxLike(p); });
+    if (realId) pxRealSync(it, realId);
+    lk.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); if (realId) pxToggleLike(it, realId); else pxLike(p); });
     if (cb) cb.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); openShc(p, p.sync); });
   }
   function pxSend(it) { openShs(px(it), 'post'); }
@@ -9555,7 +9621,7 @@ body.sp-off #v-spot { display: none !important; }
     box.innerHTML = '';
     var items = [];
     myPosts.slice().forEach(function (p) { if (!p.mk) p.mk = ++mkN; items.push({ real: p, key: 'r' + p.mk, cap: p.cap || (p.type === 'video' ? 'فيديو جديد' : 'صورة جديدة'), l: 0, c: 0, d: 'الآن', m: 0, v: p.type === 'video' }); });
-    JR_DEMO.forEach(function (x, i) { x.key = 'd' + i; items.push(x); });
+    if (!(sb && window.authUser)) JR_DEMO.forEach(function (x, i) { x.key = 'd' + i; items.push(x); });
     var h = el('div', 'jr-h', '<b>منشوراتي</b><button class="jr-new" type="button" aria-label="انشر منشور"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><div class="jr-sw"><button type="button" data-m="board" aria-label="لوحة"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11" rx="1.5"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="16" y="10" width="5" height="4" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/><rect x="12" y="16" width="9" height="5" rx="1"/></svg></button><button type="button" data-m="list" aria-label="دفتر"><svg viewBox="0 0 24 24"><path d="M4 6h3M4 12h3M4 18h3"/><path d="M11 6h9M11 12h9M11 18h9"/></svg></button></div>');
     [].forEach.call(h.querySelectorAll('.jr-sw button'), function (bt) {
       bt.setAttribute('aria-pressed', String(bt.getAttribute('data-m') === jrMode));
@@ -9581,6 +9647,74 @@ body.sp-off #v-spot { display: none !important; }
   }
   renderMyTiles();
 
+  /* ---------- شورتات وفيديوهات حقيقية من السيرفر ---------- */
+  function loadRealShortsFor(userId, cb) {
+    if (!sb || !userId) { cb([]); return; }
+    sb.from('shorts').select('id,media_url,caption,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
+      if (r.error) { cb([]); return; }
+      cb((r.data || []).map(function (row) { return { id: row.id, url: row.media_url, title: row.caption || 'شورت', t: Date.parse(row.created_at) }; }));
+    }).catch(function () { cb([]); });
+  }
+  function syncMyShortsFromServer() {
+    if (!sb || !window.authUser) return;
+    loadRealShortsFor(window.authUser.id, function (rows) {
+      MY_SH.length = 0;
+      rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, meta: '0 مشاهدة' }); });
+      try { renderMyShorts(); } catch (e) {}
+    });
+  }
+  function syncRealShort(dataUrl, caption) {
+    if (!sb || !window.authUser || !dataUrl) return;
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.mp4';
+      return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الشورت: ' + up.error.message); return; }
+        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        return sb.from('shorts').insert({ user_id: window.authUser.id, media_url: pub.data.publicUrl, caption: caption || null, created_at: new Date().toISOString() }).then(function (r) {
+          if (r.error) toast('تعذر نشر الشورت: ' + r.error.message);
+          else { toast('✓ انضاف الشورت للسيرفر'); syncMyShortsFromServer(); }
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الشورت'); });
+  }
+  function deleteRealShort(id, cb) {
+    if (!sb || !window.authUser || !id) { cb(false); return; }
+    sb.from('shorts').delete().eq('id', id).eq('user_id', window.authUser.id).then(function (r) { if (r.error) { toast('تعذر حذف الشورت: ' + r.error.message); cb(false); } else cb(true); });
+  }
+  function loadRealVideosFor(userId, cb) {
+    if (!sb || !userId) { cb([]); return; }
+    sb.from('videos').select('id,media_url,title,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
+      if (r.error) { cb([]); return; }
+      cb((r.data || []).map(function (row) { return { id: row.id, url: row.media_url, title: row.title || 'فيديو', t: Date.parse(row.created_at) }; }));
+    }).catch(function () { cb([]); });
+  }
+  function syncMyVideosFromServer() {
+    if (!sb || !window.authUser) return;
+    loadRealVideosFor(window.authUser.id, function (rows) {
+      myVideos.length = 0;
+      rows.forEach(function (v, k) { myVideos.push({ mine: true, real: true, id: v.id, url: v.url, title: v.title, dur: '', seed: 11000 + k * 13, ai: 0, meta: '0 مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } }); });
+      try { renderMyVideos(); } catch (e) {}
+    });
+  }
+  function syncRealVideo(dataUrl, title) {
+    if (!sb || !window.authUser || !dataUrl) return;
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.mp4';
+      return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); return; }
+        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        return sb.from('videos').insert({ user_id: window.authUser.id, media_url: pub.data.publicUrl, title: title || null, created_at: new Date().toISOString() }).then(function (r) {
+          if (r.error) toast('تعذر نشر الفيديو: ' + r.error.message);
+          else { toast('✓ انضاف الفيديو للسيرفر'); syncMyVideosFromServer(); }
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الفيديو'); });
+  }
+  function deleteRealVideo(id, cb) {
+    if (!sb || !window.authUser || !id) { cb(false); return; }
+    sb.from('videos').delete().eq('id', id).eq('user_id', window.authUser.id).then(function (r) { if (r.error) { toast('تعذر حذف الفيديو: ' + r.error.message); cb(false); } else cb(true); });
+  }
+
   /* ---------- صفحة Short SYW في الملف ---------- */
   var shN = 0, SH_DEMO_T = ['ثلاث حركات تغيّر يومك', 'قهوة الصباح في دقيقة', 'خطوط وأشكال بحركة هادئة', 'من خلف الكاميرا', 'لقطة سريعة من الرحلة', 'ترتيب المكتب بلمسة بسيطة'];
   function mineBy() { return [state.name || 'اسمك', state.user || 'username', 0]; }
@@ -9603,7 +9737,15 @@ body.sp-off #v-spot { display: none !important; }
     var m = { type: 'video', url: URL.createObjectURL(f), from: 'album', pre: shUpMode }; shUp.value = ''; showPre(m);
   });
   function addShort() {
-    var it = { mine: true, real: true, ai: 0, by: mineBy(), title: $('pre-cap').value.trim() || 'شورت جديد', seed: 5000 + (++shN) * 7, url: cur.url, meta: '0 مشاهدة' };
+    var cap = $('pre-cap').value.trim();
+    if (sb && window.authUser) {
+      syncRealShort(cur.url, cap);
+      finish('انرفع الشورت في Short SYW');
+      var tm0 = document.querySelector('.tab[data-view="me"]'); if (tm0) tm0.click();
+      showMeTab(1);
+      return;
+    }
+    var it = { mine: true, real: true, ai: 0, by: mineBy(), title: cap || 'شورت جديد', seed: 5000 + (++shN) * 7, url: cur.url, meta: '0 مشاهدة' };
     MY_SH.unshift(it);
     renderMyShorts(); renderAll(true);
     finish('انرفع الشورت في Short SYW');
@@ -9624,6 +9766,17 @@ body.sp-off #v-spot { display: none !important; }
       t.appendChild(art);
       t.insertAdjacentHTML('beforeend', '<span class="sh-v">' + DOVE_SM + '<b></b></span><span class="sh-i"><i></i></span>');
       t.querySelector('.sh-v b').textContent = it.meta.replace(' مشاهدة', '');
+      if (it.id && sb && window.authUser) {
+        var mo = el('span', 'sh-mo', '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>');
+        mo.setAttribute('role', 'button'); mo.setAttribute('aria-label', 'إعدادات الشورت');
+        mo.addEventListener('click', function (e) {
+          e.stopPropagation();
+          openMng({ title: 'إعدادات الشورت', removeLabel: 'حذف هذا الشورت', remove: function () {
+            deleteRealShort(it.id, function (ok) { if (ok) toast('انحذف الشورت من السيرفر'); var idx = MY_SH.indexOf(it); if (idx > -1) MY_SH.splice(idx, 1); renderMyShorts(); renderAll(true); });
+          } });
+        });
+        t.appendChild(mo);
+      }
       t.addEventListener('click', function () { openShv(list, i); });
       g.appendChild(t);
     });
@@ -9631,7 +9784,7 @@ body.sp-off #v-spot { display: none !important; }
   }
   function renderMyShorts() {
     var box = $('jr-s'); if (!box) return;
-    var list = MY_SH.filter(function (x) { return x.real; }).concat(shDemo());
+    var list = MY_SH.filter(function (x) { return x.real; }).concat((sb && window.authUser) ? [] : shDemo());
     box.innerHTML = '';
     var h = el('div', 'jr-h', '<b>Short SYW</b><button class="jr-new" type="button" aria-label="انشر شورت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span></span>'); h.querySelector('span').textContent = String(list.length);
     h.querySelector('.jr-new').addEventListener('click', function () { shUpMode = 'short'; shUp.click(); });
@@ -9646,11 +9799,22 @@ body.sp-off #v-spot { display: none !important; }
     return (UVD[p[1]] = vcat().filter(function (v) { return v.by[1] === p[1]; }).sort(function (a, b) { return a.days - b.days; }));
   }
   function vdOpen(it) { if (it.url) { it.by = mineBy(); it.ai = 0; if (!it.dur) it.dur = '0:00'; } openVdp(it); }
-  function vdCard(it, hero) {
+  function vdCard(it, hero, own, list) {
     var b = el('button', 'vd-c' + (hero ? ' vd-hero' : '')); b.type = 'button'; b.setAttribute('aria-label', it.title);
     b.innerHTML = '<span class="vd-th"></span><span class="vd-tx"><b class="vd-t"></b><small class="vd-m"></small></span>';
     var th = b.querySelector('.vd-th'); th.innerHTML = (it.url ? '' : storyArt(it.seed, 6, 3)) + '<span class="vd-pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 7l8 5-8 5z"/></svg></span><span class="vd-d"></span><i class="yw-mk vd-wm" aria-hidden="true"></i>';
     if (it.id) { var sv = el('span', 'vd-sv', PI.add); sv.setAttribute('role', 'button'); sv.setAttribute('aria-label', 'حفظ في قائمة تشغيل'); sv.addEventListener('click', function (e) { e.stopPropagation(); plSheet(it); }); th.appendChild(sv); }
+    if (own && it.id && sb && window.authUser) {
+      var mo = el('span', 'vd-mo', '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>');
+      mo.setAttribute('role', 'button'); mo.setAttribute('aria-label', 'إعدادات الفيديو');
+      mo.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openMng({ title: 'إعدادات الفيديو', removeLabel: 'حذف هذا الفيديو', remove: function () {
+          deleteRealVideo(it.id, function (ok) { if (ok) toast('انحذف الفيديو من السيرفر'); var idx = myVideos.indexOf(it); if (idx > -1) myVideos.splice(idx, 1); renderMyVideos(); if (typeof renderAll === 'function') renderAll(true); });
+        } });
+      });
+      th.appendChild(mo);
+    }
     if (it.url) { var v = document.createElement('video'); v.src = it.url + '#t=0.1'; v.muted = true; v.preload = 'metadata'; v.playsInline = true; th.insertBefore(v, th.firstChild); v.addEventListener('loadedmetadata', function () { if (isFinite(v.duration)) { it.dur = mmss(v.duration * 1000); th.querySelector('.vd-d').textContent = it.dur; } }); }
     th.querySelector('.vd-d').textContent = it.dur || '';
     b.querySelector('.vd-t').textContent = it.title;
@@ -9667,8 +9831,8 @@ body.sp-off #v-spot { display: none !important; }
       w.appendChild(el('p', 'vd-cap', 'شارك فيديوهاتك الطويلة مع متابعينك، وتظهر هنا مرتبة من الأحدث.'));
     }
     if (!list.length) { if (!own) w.appendChild(el('p', 'vd-none', 'ما نشر فيديوهات للحين.')); return w; }
-    w.appendChild(vdCard(list[0], true));
-    if (list.length > 1) { var g = el('div', 'vd-grid'); list.slice(1).forEach(function (it) { g.appendChild(vdCard(it, false)); }); w.appendChild(g); }
+    w.appendChild(vdCard(list[0], true, own, list));
+    if (list.length > 1) { var g = el('div', 'vd-grid'); list.slice(1).forEach(function (it) { g.appendChild(vdCard(it, false, own, list)); }); w.appendChild(g); }
     return w;
   }
   function renderMyVideos() {
@@ -11409,6 +11573,7 @@ body.sp-off #v-spot { display: none !important; }
   }
   function pfCard(it, i, n) {
     var hold = it.real || it, own = it.own !== false, isVid = !!(it.real ? it.real.type === 'video' : false), by = it.by || null;
+    var realLikeId = (own && it.real && it.real.id && sb && window.authUser) ? it.real.id : null;
     var card = el('article', 'pf-c');
     var av = own ? avatarHtml({ me: true }) : avatarHtml({ ai: by ? by[2] : 0 });
     var h = el('div', 'pf-h', '<span class="pf-av">' + av + '</span><span class="pf-id"><b></b><small></small></span><time></time>');
@@ -11448,12 +11613,12 @@ body.sp-off #v-spot { display: none !important; }
     fr.addEventListener('click', function (e) {
       if (e.target.tagName === 'VIDEO') return;
       var t = Date.now();
-      if (t - tap < 320) { tap = 0; var p = px(it); if (!p.liked) { p.liked = true; p.sync(); } pu.classList.remove('go'); void pu.offsetWidth; pu.classList.add('go'); } else tap = t;
+      if (t - tap < 320) { tap = 0; pxLikeOnlyOnce(it, realLikeId); pu.classList.remove('go'); void pu.offsetWidth; pu.classList.add('go'); } else tap = t;
     });
     card.appendChild(fr);
     var bar = el('div', 'pf-bar', '<button type="button" class="jr-lk" aria-label="إعجاب"><i class="ai ai-like"></i><b></b></button><button type="button" class="jr-cb" aria-label="التعليقات"><i class="ai ai-comment"></i><b></b></button><button type="button" class="jr-sd" aria-label="إرسال بالزاجل"><i class="ai ai-share"></i></button>');
     card.appendChild(bar);
-    pxBind(it, bar.querySelector('.jr-lk'), bar.querySelector('.jr-cb'));
+    pxBind(it, bar.querySelector('.jr-lk'), bar.querySelector('.jr-cb'), realLikeId);
     bar.querySelector('.jr-sd').addEventListener('click', function () { pxSend(it); });
     card.appendChild(el('p', 'pf-cap', '')).textContent = it.cap || '';
     var cmBox = el('div', 'pf-cm'); card.appendChild(cmBox);
@@ -11495,21 +11660,33 @@ body.sp-off #v-spot { display: none !important; }
   }
   function pfSettings(it, card) {
     var hold = it.real;
-    openMng({
+    var isRealPost = !!(hold && hold.id && sb && window.authUser);
+    var opts = {
       title: 'إعدادات المنشور',
-      caption: { get: function () { return hold.cap; }, set: function (v) { hold.cap = v; it.cap = v; card.querySelector('.pf-cap').textContent = v; renderMyTiles(); } },
-      replace: function (m) {
-        hold.url = m.url; hold.type = m.type; var fr = card.querySelector('.pf-m'), old = card._med; var ne = pfMedia(it); fr.replaceChild(ne, old); card._med = ne; renderMyTiles();
-      },
-      replaceLabel: 'استبدال الصورة أو الفيديو', accept: 'image/*,video/*', removeLabel: 'حذف المنشور',
+      caption: { get: function () { return hold.cap; }, set: function (v) {
+        hold.cap = v; it.cap = v; card.querySelector('.pf-cap').textContent = v; renderMyTiles();
+        if (isRealPost) sb.from('posts').update({ caption: v }).eq('id', hold.id).eq('user_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حفظ التعليق بالسيرفر: ' + r.error.message); });
+      } },
+      removeLabel: 'حذف المنشور',
       remove: function () {
-        var i = myPosts.indexOf(hold); if (i > -1) myPosts.splice(i, 1);
-        var li = pfList.indexOf(it); if (li > -1) pfList.splice(li, 1);
-        if (pfIO) pfIO.unobserve(card); card.remove(); MUS.stop();
-        if (!pfList.length) closePf(); else pfRenumber();
-        renderMyTiles();
+        function doneLocal() {
+          var i = myPosts.indexOf(hold); if (i > -1) myPosts.splice(i, 1);
+          var li = pfList.indexOf(it); if (li > -1) pfList.splice(li, 1);
+          if (pfIO) pfIO.unobserve(card); card.remove(); MUS.stop();
+          if (!pfList.length) closePf(); else pfRenumber();
+          renderMyTiles();
+        }
+        if (isRealPost) deleteRealPost(hold.id, function (ok) { if (ok) { toast('انحذف المنشور من السيرفر'); refreshOwnStatsReal(); } doneLocal(); });
+        else doneLocal();
       }
-    });
+    };
+    if (!isRealPost) {
+      opts.replace = function (m) {
+        hold.url = m.url; hold.type = m.type; var fr = card.querySelector('.pf-m'), old = card._med; var ne = pfMedia(it); fr.replaceChild(ne, old); card._med = ne; renderMyTiles();
+      };
+      opts.replaceLabel = 'استبدال الصورة أو الفيديو'; opts.accept = 'image/*,video/*';
+    }
+    openMng(opts);
   }
   function pfDrop(it, card) {
     var li = pfList.indexOf(it); if (li > -1) pfList.splice(li, 1);
@@ -11695,27 +11872,36 @@ body.sp-off #v-spot { display: none !important; }
   $('mv-more').addEventListener('click', function () {
     if (!mvCtx) return;
     var c = mvCtx, it = c.item, isPost = c.kind === 'post';
-    openMng({
+    var isRealPost = isPost && it && it.id && sb && window.authUser;
+    var mngOpts = {
       title: isPost ? 'إعدادات المنشور' : 'إعدادات الفيديو',
       caption: { get: function () { return isPost ? it.cap : it.title; }, set: function (v) {
         if (isPost) it.cap = v; else it.title = v || 'فيديو جديد';
         $('mv-cap').textContent = isPost ? v : it.title;
         if (isPost) renderMyTiles(); else renderAll(true);
+        if (isRealPost) sb.from('posts').update({ caption: v }).eq('id', it.id).eq('user_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حفظ التعليق بالسيرفر: ' + r.error.message); });
       } },
-      replace: function (m) {
+      removeLabel: isPost ? 'حذف المنشور' : 'حذف الفيديو',
+      remove: function () {
+        function doneLocal() {
+          var arr = isPost ? myPosts : myVideos, i = arr.indexOf(it); if (i > -1) arr.splice(i, 1);
+          closeMv();
+          if (isPost) renderMyTiles(); else renderAll(true);
+        }
+        if (isRealPost) deleteRealPost(it.id, function (ok) { if (ok) { toast('انحذف المنشور من السيرفر'); refreshOwnStatsReal(); } doneLocal(); });
+        else doneLocal();
+      }
+    };
+    if (!isRealPost) {
+      mngOpts.replace = function (m) {
         it.url = m.url; if (isPost) it.type = m.type;
         var box = $('mv-media'); box.innerHTML = ''; box.appendChild(mediaEl(isPost ? it : { type: 'video', url: it.url }, true));
         if (isPost) renderMyTiles(); else renderAll(true);
-      },
-      replaceLabel: isPost ? 'استبدال الصورة أو الفيديو' : 'استبدال الفيديو',
-      accept: isPost ? 'image/*,video/*' : 'video/*',
-      removeLabel: isPost ? 'حذف المنشور' : 'حذف الفيديو',
-      remove: function () {
-        var arr = isPost ? myPosts : myVideos, i = arr.indexOf(it); if (i > -1) arr.splice(i, 1);
-        closeMv();
-        if (isPost) renderMyTiles(); else renderAll(true);
-      }
-    });
+      };
+      mngOpts.replaceLabel = isPost ? 'استبدال الصورة أو الفيديو' : 'استبدال الفيديو';
+      mngOpts.accept = isPost ? 'image/*,video/*' : 'video/*';
+    }
+    openMng(mngOpts);
   });
   $('s-del').addEventListener('click', function () {
     var q0 = queue[qa];
@@ -12613,6 +12799,10 @@ body.sp-off #v-spot { display: none !important; }
           if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); }
           loadRealLiveSet(); setupRealtimeLive();
           syncMyStoriesFromServer();
+          syncMyPostsFromServer();
+          syncMyShortsFromServer();
+          syncMyVideosFromServer();
+          refreshOwnStatsReal();
         } else {
           dbgShow('else-branch: no profile row -> step(profile)');
           $('au-art').innerHTML = storyArt(8800, 4, 8);
@@ -14267,4 +14457,4 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   run();
 })();
 </script>
-</body></html>
+</html>
