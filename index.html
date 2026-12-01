@@ -4650,6 +4650,14 @@ body.sp-off #v-spot { display: none !important; }
   var SUPA_URL = 'https://xwgjyhjegpuwukzufnjg.supabase.co';
   var SUPA_KEY = 'sb_publishable_ahNSpnfkGrtnVEY2JCxPmw_hjxV92QI';
   var sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SUPA_URL, SUPA_KEY) : null;
+  if (!sb) {
+    try {
+      var __errBanner = document.createElement('div');
+      __errBanner.textContent = 'تنبيه: مكتبة الاتصال (Supabase) ما تحملت من الإنترنت. جرب تتأكد من الاتصال أو تبدّل الشبكة (واي فاي / بيانات).';
+      __errBanner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999999;background:#c0392b;color:#fff;padding:10px 14px;font-size:13px;line-height:1.6;text-align:center;direction:rtl;font-family:inherit;';
+      document.body.appendChild(__errBanner);
+    } catch (e) {}
+  }
   /* حالة الحظر والبلاغات (تُعرَّف بدري لأن القوائم تستعملها وقت التشغيل) */
   var BLK = [], RPTS = [], HID_SET = {};
   var RPT_DOTS = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/></svg>';
