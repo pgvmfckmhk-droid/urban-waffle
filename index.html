@@ -5462,15 +5462,16 @@ body.sp-off #v-spot { display: none !important; }
   }
   /* ---------- الحكاية الحقيقية (قصة 24 ساعة) ---------- */
   function syncRealStory(kind, dataUrl) {
-    if (!sb || !window.authUser || !dataUrl) return;
+    if (!sb || !window.authUser || !dataUrl) { if (!dataUrl) toast('تعذر رفع الحكاية: ما فيه ملف'); return; }
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
       var ext = kind === 'video' ? 'mp4' : 'jpg';
-      var path = window.authUser.id + '/' + Date.now() + '-story.' + ext;
+      var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-story.' + ext;
       return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الحكاية: ' + up.error.message); return; }
         var pub = sb.storage.from('chat-images').getPublicUrl(path);
         return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).then(function (r) {
           if (r.error) toast('تعذر نشر الحكاية: ' + r.error.message);
+          else toast('✓ انضافت الحكاية للسيرفر');
         });
       });
     }).catch(function () { toast('تعذر رفع الحكاية'); });
@@ -11875,7 +11876,13 @@ body.sp-off #v-spot { display: none !important; }
     if (sb && uid) {
       loadRealStoriesFor(uid, function (stories) {
         if (!stories.length || !cv.isConnected) return;
-        function openIt(e) { e.stopPropagation(); e.preventDefault(); openStory([{ real: true, otherId: uid, name: c.n, handle: c.h, avatarUrl: c.avatarUrl, verified: !!c.verified, items: stories }], 0); }
+        function openIt(e) {
+          e.stopPropagation(); e.preventDefault();
+          loadRealStoriesFor(uid, function (fresh) {
+            if (!fresh.length) { toast('ما فيه حكاية حالياً'); return; }
+            openStory([{ real: true, otherId: uid, name: c.n, handle: c.h, avatarUrl: c.avatarUrl, verified: !!c.verified, items: fresh }], 0);
+          });
+        }
         avWrap.classList.add('has-story');
         avWrap.style.cursor = 'pointer';
         avWrap.addEventListener('click', function (e) { if (avWrap.classList.contains('lv-on') && lvDotHit(avWrap, e)) return; openIt(e); });
