@@ -4659,19 +4659,8 @@ body.sp-off #v-spot { display: none !important; }
       document.body.appendChild(__errBanner);
     } catch (e) {}
   }
-  /* لوحة تشخيص ثابتة ما تختفي - تبين وش صار بالضبط وقت الدخول */
-  var __dbgPanel = null, __dbgLines = [];
-  function dbgShow(msg) {
-    try {
-      __dbgLines.push(msg);
-      if (!__dbgPanel) {
-        __dbgPanel = document.createElement('div');
-        __dbgPanel.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:999999;background:#111;color:#0f0;padding:8px 10px;font-size:11px;line-height:1.6;direction:ltr;text-align:left;max-height:45vh;overflow:auto;font-family:monospace;white-space:pre-wrap;border-top:2px solid #0f0;';
-        document.body.appendChild(__dbgPanel);
-      }
-      __dbgPanel.textContent = __dbgLines.join('\n');
-    } catch (e) {}
-  }
+  /* لوحة التشخيص اتشالت بعد ما تأكدنا إن كل شي يشتغل صح؛ خليت الدالة بدون واجهة حتى ما نحتاج نعدل أماكن استدعائها */
+  function dbgShow(msg) { try { console.log('[dbg]', msg); } catch (e) {} }
   /* حالة الحظر والبلاغات (تُعرَّف بدري لأن القوائم تستعملها وقت التشغيل) */
   var BLK = [], RPTS = [], HID_SET = {};
   var RPT_DOTS = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/></svg>';
