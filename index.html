@@ -4536,11 +4536,11 @@ body.sp-off #v-spot { display: none !important; }
     <section class="au-s" data-s="code" hidden>
       <header class="au-h"><button class="au-bk" type="button" data-back="contact" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><span class="au-dots" aria-hidden="true"><i></i><i class="on"></i><i></i></span></header>
       <div class="au-body">
-        <h2>تحقق من بريدك</h2><p class="au-sub">أرسلنا رابط تسجيل الدخول إلى <b dir="ltr" id="au-to"></b></p>
-        <div class="au-otp" id="au-otp" dir="ltr" hidden><i></i><i></i><i></i><i></i><i></i><i></i><input id="au-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="رمز التأكيد"></div>
+        <h2>تحقق من بريدك</h2><p class="au-sub">أرسلنا رمز تسجيل الدخول إلى <b dir="ltr" id="au-to"></b></p>
+        <div class="au-otp" id="au-otp" dir="ltr"><i></i><i></i><i></i><i></i><i></i><i></i><input id="au-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="رمز التأكيد"></div>
         <p class="au-err" id="au-e2" hidden></p>
         <button class="au-lk" id="au-rs" type="button" disabled>إعادة الإرسال بعد <span id="au-rt">30</span> ث</button>
-        <p class="au-demo">افتح رسالة البريد واضغط على الرابط، بيرجعك هنا تلقائياً مسجّل دخولك.</p>
+        <p class="au-demo">اكتب الرمز المكوّن من 6 أرقام اللي وصلك بالإيميل.</p>
       </div>
     </section>
     <section class="au-s" data-s="profile" hidden>
@@ -11763,7 +11763,36 @@ body.sp-off #v-spot { display: none !important; }
         $('au-rt').textContent = n;
       }, 1000);
     }
-    $('au-rs').addEventListener('click', function () { if ($('au-rs').disabled) return; sendOtp(function (err) { toast(err || 'أرسلنا رابط جديد'); }); startTimer(); });
+    $('au-rs').addEventListener('click', function () { if ($('au-rs').disabled) return; $('au-code').value = ''; syncOtpBoxes(); sendOtp(function (err) { toast(err || 'أرسلنا رمز جديد'); }); startTimer(); });
+    /* ---------- التحقق من رمز الـ OTP (6 أرقام) ---------- */
+    function syncOtpBoxes() {
+      var v = $('au-code').value.replace(/\D/g, ''), boxes = $('au-otp').querySelectorAll('i');
+      [].forEach.call(boxes, function (b, i) { b.textContent = v[i] || ''; b.classList.toggle('cur', i === v.length); });
+    }
+    function verifyCode() {
+      var code = $('au-code').value.replace(/\D/g, '');
+      if (code.length !== 6) return;
+      if (!sb) { $('au-e2').textContent = 'ما قدرنا نوصل للسيرفر. تأكد من اتصال الإنترنت.'; $('au-e2').hidden = false; return; }
+      $('au-code').disabled = true; $('au-e2').hidden = true;
+      sb.auth.verifyOtp({ email: contactTxt(), token: code, type: 'email' }).then(function (r) {
+        $('au-code').disabled = false;
+        if (r.error) {
+          $('au-e2').textContent = r.error.message || 'الرمز غير صحيح أو منتهي، جرّب مرة ثانية.';
+          $('au-e2').hidden = false;
+          $('au-code').value = ''; syncOtpBoxes();
+          return;
+        }
+        if (r.data && r.data.session) handleSession(r.data.session, true);
+      }).catch(function () {
+        $('au-code').disabled = false;
+        $('au-e2').textContent = 'صار خطأ بالاتصال، جرّب مرة ثانية.'; $('au-e2').hidden = false;
+      });
+    }
+    $('au-code').addEventListener('input', function () {
+      this.value = this.value.replace(/\D/g, '').slice(0, 6);
+      syncOtpBoxes();
+      if (this.value.length === 6) verifyCode();
+    });
     $('au-file').addEventListener('change', function () {
       var f = this.files && this.files[0]; if (!f) return;
       scaleKeep(f, 512, function (u) { pic = u; $('au-pv').innerHTML = '<img alt="" src="' + u + '">'; });
