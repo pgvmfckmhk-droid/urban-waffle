@@ -11792,7 +11792,7 @@ body.sp-off #v-spot { display: none !important; }
     $('au-code').addEventListener('input', function () {
       this.value = this.value.replace(/\D/g, '').slice(0, 8);
       syncOtpBoxes();
-      if (this.value.length === 6 || this.value.length === 8) verifyCode();
+      if (this.value.length === 8) verifyCode();
     });
     $('au-code-go').addEventListener('click', verifyCode);
     $('au-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') verifyCode(); });
