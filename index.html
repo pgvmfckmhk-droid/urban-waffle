@@ -4537,7 +4537,8 @@ body.sp-off #v-spot { display: none !important; }
       <header class="au-h"><button class="au-bk" type="button" data-back="contact" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><span class="au-dots" aria-hidden="true"><i></i><i class="on"></i><i></i></span></header>
       <div class="au-body">
         <h2>تحقق من بريدك</h2><p class="au-sub">أرسلنا رمز تسجيل الدخول إلى <b dir="ltr" id="au-to"></b></p>
-        <div class="au-otp" id="au-otp" dir="ltr"><i></i><i></i><i></i><i></i><i></i><i></i><input id="au-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="رمز التأكيد"></div>
+        <div class="au-otp" id="au-otp" dir="ltr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><input id="au-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" aria-label="رمز التأكيد"></div>
+        <div class="au-act"><button class="au-b pri" id="au-code-go" type="button">تحقق من الرمز</button></div>
         <p class="au-err" id="au-e2" hidden></p>
         <button class="au-lk" id="au-rs" type="button" disabled>إعادة الإرسال بعد <span id="au-rt">30</span> ث</button>
         <p class="au-demo">اكتب الرمز المكوّن من 6 أرقام اللي وصلك بالإيميل.</p>
@@ -11771,7 +11772,7 @@ body.sp-off #v-spot { display: none !important; }
     }
     function verifyCode() {
       var code = $('au-code').value.replace(/\D/g, '');
-      if (code.length !== 6) return;
+      if (code.length < 6) { $('au-e2').textContent = 'اكتب الرمز كامل.'; $('au-e2').hidden = false; return; }
       if (!sb) { $('au-e2').textContent = 'ما قدرنا نوصل للسيرفر. تأكد من اتصال الإنترنت.'; $('au-e2').hidden = false; return; }
       $('au-code').disabled = true; $('au-e2').hidden = true;
       sb.auth.verifyOtp({ email: contactTxt(), token: code, type: 'email' }).then(function (r) {
@@ -11789,10 +11790,12 @@ body.sp-off #v-spot { display: none !important; }
       });
     }
     $('au-code').addEventListener('input', function () {
-      this.value = this.value.replace(/\D/g, '').slice(0, 6);
+      this.value = this.value.replace(/\D/g, '').slice(0, 8);
       syncOtpBoxes();
-      if (this.value.length === 6) verifyCode();
+      if (this.value.length === 6 || this.value.length === 8) verifyCode();
     });
+    $('au-code-go').addEventListener('click', verifyCode);
+    $('au-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') verifyCode(); });
     $('au-file').addEventListener('change', function () {
       var f = this.files && this.files[0]; if (!f) return;
       scaleKeep(f, 512, function (u) { pic = u; $('au-pv').innerHTML = '<img alt="" src="' + u + '">'; });
