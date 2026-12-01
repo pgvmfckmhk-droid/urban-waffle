@@ -1,9 +1,4 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Your World</title>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Your World</title>
 <link rel="icon" href="icon-512.png?v=3">
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -3962,10 +3957,7 @@ body.sp-off #v-spot { display: none !important; }
 .cm-x { appearance: none; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13.5px; font-weight: 600; padding: 15px 8px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; } .cm-x + .cm-x { border-inline-start: 1px solid var(--hair); }
 .cm-x.pri { background: var(--orange); color: #fff; } .cm-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .cm-x:not(.pri) svg { stroke: var(--orange); }
 .cm-n { margin: 0 4px 6px; font-size: 12.5px; color: var(--muted); line-height: 1.7; text-align: center; }
-</style>
-</head>
-<body>
-
+</style></head><body>
 
 <div class="shell" dir="rtl" lang="ar">
   <div class="pbird" id="pbird" aria-hidden="true">
@@ -5487,9 +5479,9 @@ body.sp-off #v-spot { display: none !important; }
     if (!sb || !userId) { cb([]); return; }
     var since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     sb.from('stories').select('id,kind,media_url,created_at').eq('user_id', userId).gt('created_at', since).order('created_at', { ascending: true }).then(function (r) {
-      if (r.error) { cb([]); return; }
+      if (r.error) { toast('تعذر جلب الحكاية: ' + r.error.message); cb([]); return; }
       cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url }; }));
-    }).catch(function () { cb([]); });
+    }).catch(function (er) { toast('تعذر جلب الحكاية'); cb([]); });
   }
   /* ---------- الأوسمة الحقيقية: إهداء وعرض حقيقي بين المستخدمين ---------- */
   function giftRealBadge(toUid, toName, badge, note, cert) {
@@ -14148,6 +14140,4 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   run();
 })();
 </script>
-
-</body>
-</html>
+</body></html>
