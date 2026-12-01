@@ -6578,7 +6578,8 @@ body.sp-off #v-spot { display: none !important; }
     if (c.me) return;
     c.sm = (c.sm || 0) + 1;
     checkLit(c);
-    /* رد تجريبي: بعد ثانيتين يوصلك زاجلة منه */
+    if (c.real) return;
+    /* رد تجريبي: بعد ثانيتين يوصلك زاجلة منه (حسابات تجريبية بس) */
     setTimeout(function () {
       if ((c.zn || 0) >= 3 && c.k) return;
       deliverDove(c, Math.random() < 0.5);
