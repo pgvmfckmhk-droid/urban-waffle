@@ -5471,7 +5471,7 @@ body.sp-off #v-spot { display: none !important; }
       return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الحكاية: ' + up.error.message); return; }
         var pub = sb.storage.from('chat-images').getPublicUrl(path);
-        return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).then(function (r) {
+        return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, created_at: new Date().toISOString() }).then(function (r) {
           if (r.error) toast('تعذر نشر الحكاية: ' + r.error.message);
           else { toast('✓ انضافت الحكاية للسيرفر'); syncMyStoriesFromServer(); }
         });
@@ -5480,10 +5480,10 @@ body.sp-off #v-spot { display: none !important; }
   }
   function loadRealStoriesFor(userId, cb) {
     if (!sb || !userId) { cb([]); return; }
-    var since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    sb.from('stories').select('id,kind,media_url,created_at').eq('user_id', userId).gt('created_at', since).order('created_at', { ascending: true }).then(function (r) {
+    var cutoff = Date.now() - 24 * 3600 * 1000;
+    sb.from('stories').select('id,kind,media_url,created_at').eq('user_id', userId).order('created_at', { ascending: true }).then(function (r) {
       if (r.error) { toast('تعذر جلب الحكاية: ' + r.error.message); cb([]); return; }
-      cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, t: Date.parse(row.created_at) }; }));
+      cb((r.data || []).filter(function (row) { var t = Date.parse(row.created_at); return isNaN(t) || t > cutoff; }).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, t: Date.parse(row.created_at) }; }));
     }).catch(function (er) { toast('تعذر جلب الحكاية'); cb([]); });
   }
   function syncMyStoriesFromServer() {
@@ -5799,12 +5799,12 @@ body.sp-off #v-spot { display: none !important; }
     if (sb && window.authUser) {
       loadRealStoriesFor(window.authUser.id, function (stories) {
         myStories = stories.map(function (s) { return { type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
-        if (!myStories.length) return;
+        if (!myStories.length) { toast('ما فيه حكايات لك بالسيرفر (0)'); return; }
         openStory(queueFromCover(), 0);
       });
       return;
     }
-    if (!myStories.length) return;
+    if (!myStories.length) { toast('ما فيه اتصال بالسيرفر حالياً'); return; }
     openStory(queueFromCover(), 0);
   });
   $('f-story').addEventListener('change', function (e) {
