@@ -5489,8 +5489,15 @@ body.sp-off #v-spot { display: none !important; }
   function syncMyStoriesFromServer() {
     if (!sb || !window.authUser) return;
     loadRealStoriesFor(window.authUser.id, function (stories) {
-      myStories = stories.map(function (s) { return { type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
+      myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
     });
+  }
+  function deleteRealStory(id, cb) {
+    if (!sb || !window.authUser || !id) { if (cb) cb(false); return; }
+    sb.from('stories').delete().eq('id', id).eq('user_id', window.authUser.id).then(function (r) {
+      if (r.error) { toast('تعذر حذف الحكاية: ' + r.error.message); if (cb) cb(false); return; }
+      if (cb) cb(true);
+    }).catch(function () { toast('تعذر حذف الحكاية'); if (cb) cb(false); });
   }
   /* ---------- الأوسمة الحقيقية: إهداء وعرض حقيقي بين المستخدمين ---------- */
   function giftRealBadge(toUid, toName, badge, note, cert) {
@@ -5798,7 +5805,7 @@ body.sp-off #v-spot { display: none !important; }
     if (e.target.closest && e.target.closest('.story-chip')) { $('f-story').value = ''; $('f-story').click(); return; }
     if (sb && window.authUser) {
       loadRealStoriesFor(window.authUser.id, function (stories) {
-        myStories = stories.map(function (s) { return { type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
+        myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: 'all', groups: [] }, t: s.t }; });
         if (!myStories.length) { toast('ما فيه حكايات لك بالسيرفر (0)'); return; }
         openStory([{ me: true, name: 'حكايتك', seed: 1001 }], 0);
       });
@@ -11708,11 +11715,19 @@ body.sp-off #v-spot { display: none !important; }
     var idx = qs, wasPaused = paused; paused = true;
     openMng({
       title: 'إعدادات الحكاية',
-      replace: function (m) { myStories[idx] = m; showSlide(false); },
-      replaceLabel: 'استبدال الحكاية',
       audience: { get: function () { return myStories[idx].aud || { mode: 'all', ids: [] }; }, set: function (a) { myStories[idx].aud = a; showSlide(false); } },
       removeLabel: 'حذف هذه الحكاية',
-      remove: function () { myStories.splice(idx, 1); if (qs >= slideCount(qa)) qs = Math.max(0, slideCount(qa) - 1); showSlide(true); },
+      remove: function () {
+        var st = myStories[idx];
+        function doneLocal() {
+          myStories.splice(idx, 1);
+          if (!myStories.length) { closeStory(); return; }
+          if (qs >= slideCount(qa)) qs = Math.max(0, slideCount(qa) - 1);
+          showSlide(true);
+        }
+        if (sb && window.authUser && st && st.id) deleteRealStory(st.id, function (ok) { if (ok) toast('انحذفت الحكاية من السيرفر'); doneLocal(); });
+        else doneLocal();
+      },
       onClose: function () { paused = wasPaused; lastT = 0; }
     });
   });
