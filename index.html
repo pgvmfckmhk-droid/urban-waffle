@@ -11830,14 +11830,15 @@ body.sp-off #v-spot { display: none !important; }
     }
     if (sb && uid) {
       loadRealStoriesFor(uid, function (stories) {
-        if (!stories.length || !avWrap.isConnected) return;
+        if (!stories.length || !cv.isConnected) return;
+        function openIt(e) { e.stopPropagation(); e.preventDefault(); openPf(stories.map(function (s) { return { real: s, own: false, by: [c.n, c.h || '', 0] }; }), 0); }
         avWrap.classList.add('has-story');
         avWrap.style.cursor = 'pointer';
-        avWrap.addEventListener('click', function (e) {
-          if (avWrap.classList.contains('lv-on') && lvDotHit(avWrap, e)) return;
-          e.stopPropagation(); e.preventDefault();
-          openPf(stories.map(function (s) { return { real: s, own: false, by: [c.n, c.h || '', 0] }; }), 0);
-        });
+        avWrap.addEventListener('click', function (e) { if (avWrap.classList.contains('lv-on') && lvDotHit(avWrap, e)) return; openIt(e); });
+        var chipBtn = el('button', 'cover-hit', '<span class="story-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>حكاية</span>');
+        chipBtn.type = 'button'; chipBtn.setAttribute('aria-label', 'عرض الحكاية');
+        chipBtn.addEventListener('click', openIt);
+        cv.appendChild(chipBtn);
       });
     }
     inner.appendChild(arow); body.appendChild(inner);
