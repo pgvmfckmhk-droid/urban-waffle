@@ -5585,6 +5585,54 @@ body.sp-off #v-spot { display: none !important; }
       sheet.appendChild(bt);
     });
   }
+  function loadRealFollowList(uid, mode, cb) {
+    if (!sb || !uid) { cb([]); return; }
+    var col = mode === 'followers' ? 'following_id' : 'follower_id', pick = mode === 'followers' ? 'follower_id' : 'following_id';
+    sb.from('follows').select(pick).eq(col, uid).then(function (r) {
+      if (r.error) { toast('تعذر جلب القائمة: ' + r.error.message); cb([]); return; }
+      var ids = (r.data || []).map(function (row) { return row[pick]; });
+      if (!ids.length) { cb([]); return; }
+      var have = {}, out = [], need = [];
+      (typeof REAL_PEOPLE !== 'undefined' ? REAL_PEOPLE : []).forEach(function (p) { have[p.id] = p; });
+      ids.forEach(function (id) { if (have[id]) out.push(have[id]); else need.push(id); });
+      if (!need.length) { cb(out); return; }
+      sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url,verified').in('id', need).then(function (r2) {
+        if (r2.error) { cb(out); return; }
+        (r2.data || []).forEach(function (p) { if (p.username) out.push({ real: true, id: p.id, n: p.name || p.username, h: p.username, avatarUrl: p.avatar_url || '', bio: p.bio || '', coverUrl: p.cover_url || '', verified: !!p.verified }); });
+        cb(out);
+      }).catch(function () { cb(out); });
+    }).catch(function () { toast('تعذر جلب القائمة'); cb([]); });
+  }
+  function renderRealPeopleList(rows, emptyTxt) {
+    var ul = el('ul', 'people');
+    if (!rows.length) { var e = el('li', 'usr-empty'); e.textContent = emptyTxt; return e; }
+    rows.forEach(function (p) {
+      var li = el('li', 'person');
+      var av = el('div', 'pav'); av.innerHTML = avatarHtml(p);
+      var tx = el('div', 'pn');
+      var n = el('span', 'pname'); n.textContent = p.n; if (p.verified) n.appendChild(vbEl());
+      var h = el('span', 'phandle'); h.textContent = '@' + p.h;
+      tx.appendChild(n); tx.appendChild(h);
+      li.appendChild(av); li.appendChild(tx);
+      li.addEventListener('click', function () { closePanel(); openRealProfile({ real: true, otherId: p.id, n: p.n, h: p.h, avatarUrl: p.avatarUrl, bio: p.bio, coverUrl: p.coverUrl, verified: p.verified }); });
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+  function openRealFollowList(uid, mode, name) {
+    if (!uid) return;
+    var pb = $('p-body'); pb.innerHTML = '';
+    pb.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
+    $('p-title').textContent = mode === 'followers' ? 'المشتركين' : 'مشترك';
+    $('p-sub').textContent = name || '';
+    gsTarget = null; $('p-gs').hidden = true;
+    panelFocus = document.activeElement; panel.hidden = false; $('p-close').focus({ preventScroll: true });
+    loadRealFollowList(uid, mode, function (rows) {
+      if (panel.hidden) return;
+      pb.innerHTML = ''; pb.appendChild(renderRealPeopleList(rows, mode === 'followers' ? 'ما فيه مشتركين بعد' : 'ما مشترك مع أحد بعد'));
+      $('p-sub').textContent = rows.length + (mode === 'followers' ? ' مشترك' : ' مشترك معه') + (name ? ' · ' + name : '');
+    });
+  }
 
   /* ---------- القصص: غلافي أولاً، ثم قصص المتابعين واحداً واحداً ---------- */
   var myPosts = [], myStories = [], myVideos = [], MY_SH = [], myQ = [], qMode = false;
@@ -9153,6 +9201,7 @@ body.sp-off #v-spot { display: none !important; }
         var aud = audMake(A);
         if (opt.done) { close(); opt.done(aud); return; }
         myStories.push({ type: media.type, url: media.url, aud: aud });
+        if (sb && window.authUser) syncRealStory(media.type, media.url);
         close(); toast('انضافت لحكايتك · ' + audText(aud));
       }, 480);
     });
@@ -11843,6 +11892,8 @@ body.sp-off #v-spot { display: none !important; }
     var st = el('div', 'stats upf-st'), inner2 = el('div', 'inner');
     function statBox(lbl) { var b = el('div', 'stat'), s = el('span', 'num'); s.textContent = '0'; b.appendChild(s); var l = el('span', 'lbl'); l.textContent = lbl; b.appendChild(l); return b; }
     var stF = statBox('مشتركين'), stG = statBox('مشترك'), stI = statBox('التفاعلات');
+    if (uid) { stF.setAttribute('role', 'button'); stF.setAttribute('tabindex', '0'); stF.style.cursor = 'pointer'; stF.addEventListener('click', function () { openRealFollowList(uid, 'followers', c.n); }); }
+    if (uid) { stG.setAttribute('role', 'button'); stG.setAttribute('tabindex', '0'); stG.style.cursor = 'pointer'; stG.addEventListener('click', function () { openRealFollowList(uid, 'following', c.n); }); }
     st.appendChild(stF); st.appendChild(stG); st.appendChild(stI);
     var bb = el('button', 'stat stat-bd', '<span class="bd-i">' + badgeSvg('') + '</span>'); bb.setAttribute('aria-label', 'الأوسمة'); bb.setAttribute('aria-haspopup', 'dialog');
     bb.addEventListener('click', function () { openRealBadgesFor(uid, c.n); });
