@@ -1,4 +1,9 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your World</title>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your World</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3942,7 +3947,10 @@ body.sp-off #v-spot { display: none !important; }
 .cm-x { appearance: none; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13.5px; font-weight: 600; padding: 15px 8px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; } .cm-x + .cm-x { border-inline-start: 1px solid var(--hair); }
 .cm-x.pri { background: var(--orange); color: #fff; } .cm-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .cm-x:not(.pri) svg { stroke: var(--orange); }
 .cm-n { margin: 0 4px 6px; font-size: 12.5px; color: var(--muted); line-height: 1.7; text-align: center; }
-</style><body>
+</style>
+</head>
+<body>
+
 
 <div class="shell" dir="rtl" lang="ar">
   <div class="pbird" id="pbird" aria-hidden="true">
@@ -4536,11 +4544,11 @@ body.sp-off #v-spot { display: none !important; }
     <section class="au-s" data-s="code" hidden>
       <header class="au-h"><button class="au-bk" type="button" data-back="contact" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><span class="au-dots" aria-hidden="true"><i></i><i class="on"></i><i></i></span></header>
       <div class="au-body">
-        <h2>تحقق من بريدك</h2><p class="au-sub">أرسلنا رابط تسجيل الدخول إلى <b dir="ltr" id="au-to"></b></p>
-        <div class="au-otp" id="au-otp" dir="ltr" hidden><i></i><i></i><i></i><i></i><i></i><i></i><input id="au-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="رمز التأكيد"></div>
+        <h2>أدخل رمز التأكيد</h2><p class="au-sub">أرسلناه إلى <b dir="ltr" id="au-to"></b></p>
+        <div class="au-otp" id="au-otp" dir="ltr"><i></i><i></i><i></i><i></i><i></i><i></i><input id="au-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="رمز التأكيد"></div>
         <p class="au-err" id="au-e2" hidden></p>
         <button class="au-lk" id="au-rs" type="button" disabled>إعادة الإرسال بعد <span id="au-rt">30</span> ث</button>
-        <p class="au-demo">افتح رسالة البريد واضغط على الرابط، بيرجعك هنا تلقائياً مسجّل دخولك.</p>
+        <p class="au-demo">نسخة تجريبية: أي 6 أرقام مقبولة.</p>
       </div>
     </section>
     <section class="au-s" data-s="profile" hidden>
@@ -4639,25 +4647,12 @@ body.sp-off #v-spot { display: none !important; }
   if (sh) { sh.setAttribute('lang', nav); sh.setAttribute('dir', RTL[base] ? 'rtl' : 'ltr'); }
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (function () {
   var root = document.documentElement;
   root.setAttribute('dir', 'rtl');
   root.setAttribute('lang', 'ar');
   function $(id) { return document.getElementById(id); }
-  /* ---------- ربط Supabase الحقيقي (مصادقة ومزامنة) ---------- */
-  var SUPA_URL = 'https://xwgjyhjegpuwukzufnjg.supabase.co';
-  var SUPA_KEY = 'sb_publishable_ahNSpnfkGrtnVEY2JCxPmw_hjxV92QI';
-  var sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SUPA_URL, SUPA_KEY) : null;
-  if (!sb) {
-    try {
-      var __errBanner = document.createElement('div');
-      __errBanner.textContent = 'تنبيه: مكتبة الاتصال (Supabase) ما تحملت من الإنترنت. جرب تتأكد من الاتصال أو تبدّل الشبكة (واي فاي / بيانات).';
-      __errBanner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999999;background:#c0392b;color:#fff;padding:10px 14px;font-size:13px;line-height:1.6;text-align:center;direction:rtl;font-family:inherit;';
-      document.body.appendChild(__errBanner);
-    } catch (e) {}
-  }
   /* حالة الحظر والبلاغات (تُعرَّف بدري لأن القوائم تستعملها وقت التشغيل) */
   var BLK = [], RPTS = [], HID_SET = {};
   var RPT_DOTS = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/></svg>';
@@ -11694,13 +11689,12 @@ body.sp-off #v-spot { display: none !important; }
     stBody.appendChild(el('div', 'st-foot')).textContent = 'Your World · الإصدار 1.0';
   }
   function logOut() {
-    try { if (sb) sb.auth.signOut(); } catch (e) {}
     $('lg-art').innerHTML = storyArt(8800, 4, 8);
     $('login').hidden = false;
   }
-  /* ---------- التسجيل والدخول (Supabase حقيقي: رمز تأكيد يوصل على الإيميل فعلاً) ---------- */
+  /* ---------- التسجيل والدخول (محاكاة: ما فيه سيرفر بعد) ---------- */
   (function () {
-    var au = $('auth'), mode = 'new', via = 'phone', RK = 'yw-registered', pic = '', tmr = 0, cur = 'welcome', authUser = null;
+    var au = $('auth'), mode = 'new', via = 'phone', RK = 'yw-registered', pic = '', tmr = 0, cur = 'welcome';
     var TAKEN = ['admin', 'support', 'youworld', 'you_world', 'root', 'moderator', 'official'];
     function step(n) {
       cur = n; clearInterval(tmr);
@@ -11726,31 +11720,26 @@ body.sp-off #v-spot { display: none !important; }
     $('au-in').addEventListener('click', function () { via = 'email'; showAuth('login'); });
     [].forEach.call(au.querySelectorAll('[data-back]'), function (b) { b.addEventListener('click', function () { step(b.getAttribute('data-back')); }); });
     $('au-em').addEventListener('input', syncC);
-    function sendOtp(cb) {
-      if (!sb) { cb('ما قدرنا نوصل للسيرفر. تأكد من اتصال الإنترنت.'); return; }
-      var redirect = window.location.href.split('#')[0];
-      sb.auth.signInWithOtp({ email: contactTxt(), options: { shouldCreateUser: mode !== 'login', emailRedirectTo: redirect } }).then(function (r) {
-        if (r.error) cb(r.error.message || 'صار خطأ، جرّب مرة ثانية.'); else cb(null);
-      }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
-    }
-    $('au-c1').addEventListener('click', function () {
-      if (!contactOk() || $('au-c1').disabled) return;
-      var btn = $('au-c1'), old = btn.textContent; btn.disabled = true; btn.textContent = 'جارٍ الإرسال...';
-      sendOtp(function (err) {
-        btn.disabled = false; btn.textContent = old;
-        if (err) { $('au-e1').textContent = err; $('au-e1').hidden = false; return; }
-        $('au-to').textContent = contactTxt(); $('au-e2').hidden = false; $('au-e2').textContent = ''; $('au-e2').hidden = true; step('code');
-      });
-    });
+    $('au-c1').addEventListener('click', function () { if (!contactOk()) return; $('au-to').textContent = contactTxt(); $('au-code').value = ''; paintOtp(); $('au-e2').hidden = true; step('code'); });
     [$('au-em')].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') $('au-c1').click(); }); });
+    function paintOtp() {
+      var v = digits($('au-code').value).slice(0, 6), cells = $('au-otp').querySelectorAll('i');
+      $('au-code').value = v;
+      [].forEach.call(cells, function (c, i) { c.textContent = v[i] || ''; c.classList.toggle('cur', i === Math.min(v.length, 5)); });
+      return v;
+    }
+    $('au-code').addEventListener('input', function () {
+      var v = paintOtp(); $('au-e2').hidden = true;
+      if (v.length === 6) setTimeout(function () { if (mode === 'login') done(); else step('profile'); }, 220);
+    });
     function startTimer() {
       var n = 30, b = $('au-rs'); b.disabled = true; $('au-rt').textContent = n; b.innerHTML = 'إعادة الإرسال بعد <span id="au-rt">30</span> ث';
       tmr = setInterval(function () {
-        n--; if (n <= 0) { clearInterval(tmr); b.disabled = false; b.textContent = 'إعادة إرسال الرابط'; return; }
+        n--; if (n <= 0) { clearInterval(tmr); b.disabled = false; b.textContent = 'إعادة إرسال الرمز'; return; }
         $('au-rt').textContent = n;
       }, 1000);
     }
-    $('au-rs').addEventListener('click', function () { if ($('au-rs').disabled) return; sendOtp(function (err) { toast(err || 'أرسلنا رابط جديد'); }); startTimer(); });
+    $('au-rs').addEventListener('click', function () { toast('أرسلنا رمز جديد'); startTimer(); });
     $('au-file').addEventListener('change', function () {
       var f = this.files && this.files[0]; if (!f) return;
       scaleKeep(f, 512, function (u) { pic = u; $('au-pv').innerHTML = '<img alt="" src="' + u + '">'; });
@@ -11794,13 +11783,6 @@ body.sp-off #v-spot { display: none !important; }
         state.name = nm; state.user = us; if (pic) state.avatar = pic;
         try { render(); renderAll(true); } catch (e) {}
         persist();
-        if (sb && authUser) {
-          sb.from('profiles').upsert({ id: authUser.id, name: nm, username: us }).then(function (rr) {
-            if (rr.error) toast('خطأ بالحفظ: ' + rr.error.message);
-          }).catch(function (e) { toast('خطأ اتصال: ' + (e && e.message ? e.message : 'unknown')); });
-        } else {
-          toast('تحذير: ' + (sb ? 'ما فيه جلسة مستخدم (authUser فاضي)' : 'ما فيه اتصال sb'));
-        }
       }
       try { localStorage.setItem(RK, '1'); } catch (e) {}
       au.hidden = true; $('login').hidden = true;
@@ -11846,33 +11828,8 @@ body.sp-off #v-spot { display: none !important; }
     window.__auth = { show: showAuth };
     $('lg-btn').addEventListener('click', function () { showAuth('login'); });
     $('lg-new').addEventListener('click', function () { pic = ''; $('au-pv').innerHTML = SILHOUETTE; ['au-em','au-code','au-nm','au-us'].forEach(function (i) { $(i).value = ''; }); window.__bdReset(); $('au-ag').checked = false; syncC(); syncP(); showAuth('new'); });
-    function showWelcome() { $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
-    function handleSession(session, isFresh) {
-      if (!session || !session.user) { showWelcome(); return; }
-      authUser = session.user;
-      sb.from('profiles').select('name,username').eq('id', authUser.id).maybeSingle().then(function (r) {
-        if (r.data && r.data.username) {
-          state.name = r.data.name || state.name;
-          state.user = r.data.username || state.user;
-          try { render(); renderAll(true); } catch (e) {}
-          persist();
-          try { localStorage.setItem(RK, '1'); } catch (e) {}
-          au.hidden = true; $('login').hidden = true;
-          if (isFresh) toast('أهلاً بعودتك');
-        } else {
-          $('au-art').innerHTML = storyArt(8800, 4, 8);
-          mode = 'new'; au.hidden = false; $('login').hidden = true; step('profile');
-        }
-      }).catch(function (e) { toast('خطأ بجلب الملف: ' + (e && e.message ? e.message : 'unknown')); au.hidden = true; $('login').hidden = true; });
-    }
-    try { if (location.hash && location.hash.length > 1) toast('DEBUG hash: ' + location.hash.slice(0, 120)); } catch (e) {}
-    if (sb) {
-      sb.auth.onAuthStateChange(function (event, session) {
-        try { toast('DEBUG: ' + event + ' | session=' + (session ? 'YES(' + (session.user && session.user.email) + ')' : 'NO')); } catch (e) {}
-        if (event === 'INITIAL_SESSION') handleSession(session, false);
-        else if (event === 'SIGNED_IN') handleSession(session, true);
-      });
-    } else { showWelcome(); }
+    var seen = false; try { seen = localStorage.getItem(RK) === '1'; } catch (e) {}
+    if (!seen) { $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
   })();
   /* ---------- حذف الحساب ---------- */
   (function () {
@@ -13509,4 +13466,6 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   run();
 })();
 </script>
-</body></html>
+
+</body>
+</html>
