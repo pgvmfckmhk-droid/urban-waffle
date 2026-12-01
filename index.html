@@ -5480,7 +5480,7 @@ body.sp-off #v-spot { display: none !important; }
     var since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     sb.from('stories').select('id,kind,media_url,created_at').eq('user_id', userId).gt('created_at', since).order('created_at', { ascending: true }).then(function (r) {
       if (r.error) { toast('تعذر جلب الحكاية: ' + r.error.message); cb([]); return; }
-      cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url }; }));
+      cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, t: Date.parse(row.created_at) }; }));
     }).catch(function (er) { toast('تعذر جلب الحكاية'); cb([]); });
   }
   /* ---------- الأوسمة الحقيقية: إهداء وعرض حقيقي بين المستخدمين ---------- */
@@ -5704,7 +5704,7 @@ body.sp-off #v-spot { display: none !important; }
     return out + '</svg>';
   }
 
-  function slideCount(a) { var q = queue[a]; if (q.q) return Math.max(1, myQ.length); return q.me ? myStories.length + 3 : 2 + (q.i % 2); }
+  function slideCount(a) { var q = queue[a]; if (q.real) return Math.max(1, q.items.length); if (q.q) return Math.max(1, myQ.length); return q.me ? myStories.length + 3 : 2 + (q.i % 2); }
   function seedFor(a, s) { return queue[a].seed + s * 7; }
 
   function paintSegs() {
@@ -5720,14 +5720,17 @@ body.sp-off #v-spot { display: none !important; }
       for (var k = 0; k < n; k++) h += '<div class="seg"><i></i></div>';
       $('segs').innerHTML = h;
       $('s-name').textContent = q.name;
-      if (q.handle && isVer(q.handle)) $('s-name').appendChild(vbEl());
+      if (q.real ? q.verified : (q.handle && isVer(q.handle))) $('s-name').appendChild(vbEl());
       if (q.key) markViewed(q.key);
-      if (q.me) setAvatar($('s-av'), state.avatar); else $('s-av').innerHTML = personAvatar(q.ai);
+      if (q.me) setAvatar($('s-av'), state.avatar); else if (q.real) $('s-av').innerHTML = q.avatarUrl ? '<img alt="" src="' + q.avatarUrl.replace(/"/g, '') + '">' : SILHOUETTE; else $('s-av').innerHTML = personAvatar(q.ai);
     }
     $('s-del').hidden = q.q ? !myQ.length : !(!q.me || qs < myStories.length);
     $('s-del').setAttribute('aria-label', q.me || q.q ? 'إعدادات الحكاية' : 'المزيد: إبلاغ أو حظر');
-    $('s-time').textContent = q.q ? (myQ[qs] ? agoText(myQ[qs].t) + ' · ' + audText(myQ[qs].aud || { mode: 'all', ids: [] }) : '') : q.me ? (qs < myStories.length ? 'الآن · ' + audText(myStories[qs].aud || { mode: 'all', ids: [] }) : 'الآن') : q.key ? agoText(FPOST[q.i]) + (wAud(q.i) === 'some' ? ' · مجموعة محددة وأنت منها' : '') : 'قبل ' + (1 + ((q.i * 3 + qs) % 11)) + ' س';
-    if (q.q) {
+    $('s-time').textContent = q.real ? (q.items[qs] ? agoText(q.items[qs].t) : '') : q.q ? (myQ[qs] ? agoText(myQ[qs].t) + ' · ' + audText(myQ[qs].aud || { mode: 'all', ids: [] }) : '') : q.me ? (qs < myStories.length ? 'الآن · ' + audText(myStories[qs].aud || { mode: 'all', ids: [] }) : 'الآن') : q.key ? agoText(FPOST[q.i]) + (wAud(q.i) === 'some' ? ' · مجموعة محددة وأنت منها' : '') : 'قبل ' + (1 + ((q.i * 3 + qs) % 11)) + ' س';
+    if (q.real) {
+      media.innerHTML = '';
+      if (q.items[qs]) media.appendChild(mediaEl(q.items[qs], false));
+    } else if (q.q) {
       media.innerHTML = '';
       if (myQ[qs]) media.appendChild(mediaEl(myQ[qs], false));
     } else if (q.me && qs < myStories.length) {
@@ -11872,7 +11875,7 @@ body.sp-off #v-spot { display: none !important; }
     if (sb && uid) {
       loadRealStoriesFor(uid, function (stories) {
         if (!stories.length || !cv.isConnected) return;
-        function openIt(e) { e.stopPropagation(); e.preventDefault(); openPf(stories.map(function (s) { return { real: s, own: false, by: [c.n, c.h || '', 0] }; }), 0); }
+        function openIt(e) { e.stopPropagation(); e.preventDefault(); openStory([{ real: true, otherId: uid, name: c.n, handle: c.h, avatarUrl: c.avatarUrl, verified: !!c.verified, items: stories }], 0); }
         avWrap.classList.add('has-story');
         avWrap.style.cursor = 'pointer';
         avWrap.addEventListener('click', function (e) { if (avWrap.classList.contains('lv-on') && lvDotHit(avWrap, e)) return; openIt(e); });
