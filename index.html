@@ -1386,6 +1386,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .t-av.lv-on { position: relative; overflow: visible; }
 .t-av.lv-on img, .t-av.lv-on svg { border-radius: 50%; }
 .t-av.lv-on::after { content: ""; position: absolute; top: 1px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: #FF3B33; box-shadow: 0 0 3px 1px rgba(255,59,51,.85); animation: lvdot 2.6s ease-in-out infinite; }
+.avatar.has-story { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--orange); }
+.t-av.has-story { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--orange); }
 .lv-hit { appearance: none; border: 0; padding: 0; margin: 0; position: absolute; inset: auto 0 0 0; height: 18px; background: none; cursor: pointer; pointer-events: auto; }
 .lv-hit:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .cover-hit, .upf-cv { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -5446,6 +5448,7 @@ body.sp-off #v-spot { display: none !important; }
   function loadRealLiveSet() {
     if (!sb) return;
     sb.from('live_status').select('user_id').then(function (r) {
+      if (r.error) { toast('تعذر تحميل البث: ' + r.error.message); return; }
       REAL_LIVE = {}; (r.data || []).forEach(function (row) { REAL_LIVE[row.user_id] = true; });
       paintRealLiveAll();
     }).catch(function () {});
@@ -5462,8 +5465,31 @@ body.sp-off #v-spot { display: none !important; }
   }
   function setRealLive(on) {
     if (!sb || !window.authUser) return;
-    if (on) sb.from('live_status').upsert({ user_id: window.authUser.id, started_at: new Date().toISOString() }).then(function () {});
-    else sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {});
+    if (on) sb.from('live_status').upsert({ user_id: window.authUser.id, started_at: new Date().toISOString() }).then(function (r) { if (r.error) toast('تعذر تفعيل البث الحقيقي: ' + r.error.message); });
+    else sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر إنهاء البث الحقيقي: ' + r.error.message); });
+  }
+  /* ---------- الحكاية الحقيقية (قصة 24 ساعة) ---------- */
+  function syncRealStory(kind, dataUrl) {
+    if (!sb || !window.authUser || !dataUrl) return;
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var ext = kind === 'video' ? 'mp4' : 'jpg';
+      var path = window.authUser.id + '/' + Date.now() + '-story.' + ext;
+      return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الحكاية: ' + up.error.message); return; }
+        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).then(function (r) {
+          if (r.error) toast('تعذر نشر الحكاية: ' + r.error.message);
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الحكاية'); });
+  }
+  function loadRealStoriesFor(userId, cb) {
+    if (!sb || !userId) { cb([]); return; }
+    var since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    sb.from('stories').select('id,kind,media_url,created_at').eq('user_id', userId).gt('created_at', since).order('created_at', { ascending: true }).then(function (r) {
+      if (r.error) { cb([]); return; }
+      cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url }; }));
+    }).catch(function () { cb([]); });
   }
 
   /* ---------- القصص: غلافي أولاً، ثم قصص المتابعين واحداً واحداً ---------- */
@@ -7305,6 +7331,9 @@ body.sp-off #v-spot { display: none !important; }
     var isCh = !!c.seed, body = $('t-body');
     $('t-av').className = 't-av' + (isCh ? ' sq' : '') + (c.real && REAL_LIVE[c.otherId] ? ' lv-on' : '');
     $('t-av').innerHTML = avatarHtml(c);
+    if (c.real && c.otherId && sb) {
+      (function (uid, tav) { loadRealStoriesFor(uid, function (stories) { if (stories.length && openItem === c && tav.isConnected) tav.classList.add('has-story'); }); })(c.otherId, $('t-av'));
+    }
     $('t-name').textContent = ''; var tnm = el('span', 'tn'); tnm.textContent = c.n; $('t-name').appendChild(tnm);
     var sk2 = stkEl(c); if (sk2) $('t-name').appendChild(sk2);
     var tw = document.querySelector('.t-who'), ph = null;
@@ -9044,6 +9073,7 @@ body.sp-off #v-spot { display: none !important; }
     cur.q = true;
     var aud = audMake(AUD.q);
     myQ.push({ type: cur.type, url: cur.url, t: Date.now(), aud: aud, mus: preMus ? JSON.parse(JSON.stringify(preMus)) : null });
+    if (sb && window.authUser) syncRealStory(cur.type, cur.url);
     paintQ();
     finish('انضافت لقصتك · ' + audText(aud));
   }
@@ -11673,7 +11703,7 @@ body.sp-off #v-spot { display: none !important; }
   function realProfileRender(c) {
     var body = $('upf-body'), uid = c.otherId || c.id;
     if (typeof MUS !== 'undefined') MUS.stop();
-    $('upf-title').textContent = c.n + (c.h ? ' · @' + c.h : '');
+    $('upf-title').textContent = c.n + (c.h ? ' · ' + c.h : '');
     upfEl.querySelector('.upf-top').hidden = true;
     body.innerHTML = '';
     var nm = el('div', 'upf-nm', '<b></b>');
@@ -11692,6 +11722,18 @@ body.sp-off #v-spot { display: none !important; }
     if (uid && REAL_LIVE[uid]) {
       avWrap.classList.add('lv-on');
       avWrap.addEventListener('click', function (e) { if (lvDotHit(avWrap, e)) { e.stopImmediatePropagation(); e.preventDefault(); toast('📡 ' + c.n + ' يسوي بث مباشر الآن · البث نفسه (الفيديو) قيد التطوير'); } }, true);
+    }
+    if (sb && uid) {
+      loadRealStoriesFor(uid, function (stories) {
+        if (!stories.length || !avWrap.isConnected) return;
+        avWrap.classList.add('has-story');
+        avWrap.style.cursor = 'pointer';
+        avWrap.addEventListener('click', function (e) {
+          if (avWrap.classList.contains('lv-on') && lvDotHit(avWrap, e)) return;
+          e.stopPropagation(); e.preventDefault();
+          openPf(stories.map(function (s) { return { real: s, own: false, by: [c.n, c.h || '', 0] }; }), 0);
+        });
+      });
     }
     inner.appendChild(arow); body.appendChild(inner);
     var mini = el('div', 'pact upf-mini');
