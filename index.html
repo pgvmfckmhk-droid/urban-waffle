@@ -1383,6 +1383,9 @@ button { -webkit-tap-highlight-color: transparent; }
 .avatar.lv-on::after { content: ""; position: absolute; top: 9px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #FF3B33; box-shadow: 0 0 4px 1px rgba(255,59,51,.85), 0 0 12px 3px rgba(255,59,51,.38); animation: lvdot 2.6s ease-in-out infinite; pointer-events: auto; cursor: pointer; }
 .avatar.lv-on::before { content: ""; position: absolute; top: -3px; right: -16px; width: 34px; height: 34px; border-radius: 50%; z-index: 2; cursor: pointer; }
 @keyframes lvdot { 0%, 100% { opacity: .7; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.08); } }
+.t-av.lv-on { position: relative; overflow: visible; }
+.t-av.lv-on img, .t-av.lv-on svg { border-radius: 50%; }
+.t-av.lv-on::after { content: ""; position: absolute; top: 1px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: #FF3B33; box-shadow: 0 0 3px 1px rgba(255,59,51,.85); animation: lvdot 2.6s ease-in-out infinite; }
 .lv-hit { appearance: none; border: 0; padding: 0; margin: 0; position: absolute; inset: auto 0 0 0; height: 18px; background: none; cursor: pointer; pointer-events: auto; }
 .lv-hit:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .cover-hit, .upf-cv { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -5437,6 +5440,31 @@ body.sp-off #v-spot { display: none !important; }
       cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, cap: row.caption || '' }; }));
     }).catch(function () { cb([]); });
   }
+  /* ---------- حالة البث الحقيقية: مين شغّال لايف الآن (حضور فقط، بدون فيديو حقيقي) ---------- */
+  var REAL_LIVE = {};
+  function paintRealLiveAll() { try { renderItems(); } catch (e) {} try { if (typeof updateBadges === 'function') {} } catch (e) {} try { var top = upfStack[upfStack.length - 1]; if (top && top.real && !upfEl.hidden) upfRender(); } catch (e) {} }
+  function loadRealLiveSet() {
+    if (!sb) return;
+    sb.from('live_status').select('user_id').then(function (r) {
+      REAL_LIVE = {}; (r.data || []).forEach(function (row) { REAL_LIVE[row.user_id] = true; });
+      paintRealLiveAll();
+    }).catch(function () {});
+  }
+  var __rtLiveSub = false;
+  function setupRealtimeLive() {
+    if (__rtLiveSub || !sb || !window.authUser) return;
+    __rtLiveSub = true;
+    sb.channel('live-status-all')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_status' }, function (payload) { if (payload.new) { REAL_LIVE[payload.new.user_id] = true; paintRealLiveAll(); } })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'live_status' }, function (payload) { if (payload.old) { delete REAL_LIVE[payload.old.user_id]; paintRealLiveAll(); } })
+      .subscribe();
+    setInterval(loadRealLiveSet, 60000);
+  }
+  function setRealLive(on) {
+    if (!sb || !window.authUser) return;
+    if (on) sb.from('live_status').upsert({ user_id: window.authUser.id, started_at: new Date().toISOString() }).then(function () {});
+    else sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {});
+  }
 
   /* ---------- القصص: غلافي أولاً، ثم قصص المتابعين واحداً واحداً ---------- */
   var myPosts = [], myStories = [], myVideos = [], MY_SH = [], myQ = [], qMode = false;
@@ -6878,8 +6906,8 @@ body.sp-off #v-spot { display: none !important; }
   function fmtMsgTime(iso) { try { var d = new Date(iso), h = d.getHours(), ap = h >= 12 ? 'م' : 'ص'; h = h % 12 || 12; return h + ':' + ('0' + d.getMinutes()).slice(-2) + ' ' + ap; } catch (e) { return ''; } }
   function loadRealPeople(cb) {
     if (!sb || !window.authUser) { if (cb) cb(); return; }
-    sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url').neq('id', window.authUser.id).limit(50).then(function (r) {
-      REAL_PEOPLE = (r.data || []).filter(function (p) { return p.username; }).map(function (p) { return { real: true, id: p.id, n: p.name || p.username, h: p.username, avatarUrl: p.avatar_url || '', bio: p.bio || '', coverUrl: p.cover_url || '' }; });
+    sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url,verified').neq('id', window.authUser.id).limit(50).then(function (r) {
+      REAL_PEOPLE = (r.data || []).filter(function (p) { return p.username; }).map(function (p) { return { real: true, id: p.id, n: p.name || p.username, h: p.username, avatarUrl: p.avatar_url || '', bio: p.bio || '', coverUrl: p.cover_url || '', verified: !!p.verified }; });
       if (cb) cb();
     }).catch(function () { if (cb) cb(); });
   }
@@ -6933,7 +6961,7 @@ body.sp-off #v-spot { display: none !important; }
       .then(function (r) {
         if (!r.data || !r.data.length) return;
         var ids = r.data.map(function (row) { return row.user1 === window.authUser.id ? row.user2 : row.user1; });
-        sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url').in('id', ids).then(function (pr) {
+        sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url,verified').in('id', ids).then(function (pr) {
           var pmap = {}; (pr.data || []).forEach(function (p) { pmap[p.id] = p; });
           r.data.forEach(function (row) {
             var otherId = row.user1 === window.authUser.id ? row.user2 : row.user1;
@@ -6941,7 +6969,7 @@ body.sp-off #v-spot { display: none !important; }
             CHATS.forEach(function (x) { if (x.real && x.convId === row.id) exists = true; });
             if (exists) return;
             var prof = pmap[otherId] || { name: 'مستخدم', username: '' };
-            var c = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', u: 0, t: row.last_message_at ? fmtMsgTime(row.last_message_at) : '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: row.last_message_at ? Date.parse(row.last_message_at) : Date.now() };
+            var c = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', verified: !!prof.verified, u: 0, t: row.last_message_at ? fmtMsgTime(row.last_message_at) : '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: row.last_message_at ? Date.parse(row.last_message_at) : Date.now() };
             CHATS.push(c);
           });
           if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
@@ -6973,11 +7001,11 @@ body.sp-off #v-spot { display: none !important; }
         if (!r.data) return;
         var row = r.data;
         var otherId = row.user1 === window.authUser.id ? row.user2 : row.user1;
-        sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url').eq('id', otherId).maybeSingle().then(function (pr) {
+        sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url,verified').eq('id', otherId).maybeSingle().then(function (pr) {
           var prof = pr.data || { name: 'مستخدم', username: '' };
           var nc = null;
           CHATS.forEach(function (x) { if (x.real && x.convId === row.id) nc = x; });
-          if (!nc) { nc = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', u: 0, t: '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() }; CHATS.unshift(nc); }
+          if (!nc) { nc = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', verified: !!prof.verified, u: 0, t: '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() }; CHATS.unshift(nc); }
           handleIncoming(nc);
         });
       });
@@ -7056,11 +7084,11 @@ body.sp-off #v-spot { display: none !important; }
       sb.from('conversations').select('id,user1,user2,streak,streak_credited_date').eq('id', row.conversation_id).maybeSingle().then(function (r) {
         if (!r.data) return;
         var crow = r.data, otherId = crow.user1 === window.authUser.id ? crow.user2 : crow.user1;
-        sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url').eq('id', otherId).maybeSingle().then(function (pr) {
+        sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url,verified').eq('id', otherId).maybeSingle().then(function (pr) {
           var prof = pr.data || { name: 'مستخدم', username: '' };
           var nc = null;
           CHATS.forEach(function (x) { if (x.real && x.convId === crow.id) nc = x; });
-          if (!nc) { nc = { real: true, convId: crow.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', u: 0, t: '', m: [], streak: crow.streak || 0, litDay: crow.streak_credited_date ? dateToDayNo(crow.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() }; CHATS.unshift(nc); }
+          if (!nc) { nc = { real: true, convId: crow.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', verified: !!prof.verified, u: 0, t: '', m: [], streak: crow.streak || 0, litDay: crow.streak_credited_date ? dateToDayNo(crow.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() }; CHATS.unshift(nc); }
           addIncomingDove(nc, row);
         });
       });
@@ -7275,7 +7303,7 @@ body.sp-off #v-spot { display: none !important; }
     c.u = 0;
     updateBadges();
     var isCh = !!c.seed, body = $('t-body');
-    $('t-av').className = 't-av' + (isCh ? ' sq' : '');
+    $('t-av').className = 't-av' + (isCh ? ' sq' : '') + (c.real && REAL_LIVE[c.otherId] ? ' lv-on' : '');
     $('t-av').innerHTML = avatarHtml(c);
     $('t-name').textContent = ''; var tnm = el('span', 'tn'); tnm.textContent = c.n; $('t-name').appendChild(tnm);
     var sk2 = stkEl(c); if (sk2) $('t-name').appendChild(sk2);
@@ -11653,12 +11681,18 @@ body.sp-off #v-spot { display: none !important; }
     var cv = el('header', 'cover upf-cv', (c.coverUrl ? '' : '<svg class="art" viewBox="0 0 400 176" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle class="w" cx="60" cy="40" r="92" opacity="0.08"/><circle class="w" cx="350" cy="170" r="120" opacity="0.07"/></svg>') +
       '<div class="inner topbar"><button class="theme upf-bk" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><span class="uname"></span></div>');
     if (c.coverUrl) { cv.style.backgroundImage = 'url(\'' + c.coverUrl.replace(/'/g, '') + '\')'; cv.style.backgroundSize = 'cover'; cv.style.backgroundPosition = 'center'; }
-    cv.querySelector('.uname').textContent = c.h ? '@' + c.h : c.n;
+    cv.querySelector('.uname').textContent = c.h || c.n;
     cv.querySelector('.upf-bk').addEventListener('click', function () { $('upf-back').click(); });
     body.appendChild(cv);
     var inner = el('div', 'inner');
     var arow = el('div', 'avatar-row upf-arow', '<div class="avatar">' + avatarHtml(c) + '</div>');
     arow.appendChild(nm);
+    if (c.verified) nm.querySelector('b').appendChild(vbEl());
+    var avWrap = arow.querySelector('.avatar');
+    if (uid && REAL_LIVE[uid]) {
+      avWrap.classList.add('lv-on');
+      avWrap.addEventListener('click', function (e) { if (lvDotHit(avWrap, e)) { e.stopImmediatePropagation(); e.preventDefault(); toast('📡 ' + c.n + ' يسوي بث مباشر الآن · البث نفسه (الفيديو) قيد التطوير'); } }, true);
+    }
     inner.appendChild(arow); body.appendChild(inner);
     var mini = el('div', 'pact upf-mini');
     var fb = el('button', 'pbtn add', ADD_ICO); fb.setAttribute('aria-label', 'إضافة');
@@ -11670,6 +11704,9 @@ body.sp-off #v-spot { display: none !important; }
     function statBox(lbl) { var b = el('div', 'stat'), s = el('span', 'num'); s.textContent = '0'; b.appendChild(s); var l = el('span', 'lbl'); l.textContent = lbl; b.appendChild(l); return b; }
     var stF = statBox('مشتركين'), stG = statBox('مشترك'), stI = statBox('التفاعلات');
     st.appendChild(stF); st.appendChild(stG); st.appendChild(stI);
+    var bb = el('button', 'stat stat-bd', '<span class="bd-i">' + badgeSvg('') + '</span>'); bb.setAttribute('aria-label', 'الأوسمة'); bb.setAttribute('aria-haspopup', 'dialog');
+    bb.addEventListener('click', function () { toast('ما فيه أوسمة بعد'); });
+    st.appendChild(bb);
     inner2.appendChild(st); body.appendChild(inner2);
     var holder = el('div', 'jr-bw');
     holder.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
@@ -11678,15 +11715,21 @@ body.sp-off #v-spot { display: none !important; }
     var entry = upfStack[upfStack.length - 1];
     function live() { return upfStack[upfStack.length - 1] === entry && holder.isConnected; }
     if (sb && uid) {
-      sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', uid).then(function (r) { if (live()) stF.querySelector('.num').textContent = fk(r.count || 0); });
+      function refreshFollowerCount() { sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', uid).then(function (r) { if (live()) stF.querySelector('.num').textContent = fk(r.count || 0); }); }
+      refreshFollowerCount();
       sb.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', uid).then(function (r) { if (live()) stG.querySelector('.num').textContent = fk(r.count || 0); });
-      var amFollowing = false;
-      function paintFollow() { fb.innerHTML = amFollowing ? OK_ICO : ADD_ICO; fb.className = 'pbtn' + (amFollowing ? ' on' : ' add'); fb.setAttribute('aria-pressed', String(amFollowing)); }
+      var amFollowing = false, theyFollowMe = false;
+      function paintFollow() {
+        var on = amFollowing || theyFollowMe;
+        fb.innerHTML = on ? OK_ICO : ADD_ICO; fb.className = 'pbtn' + (on ? ' on' : ' add'); fb.setAttribute('aria-pressed', String(on));
+        fb.setAttribute('aria-label', amFollowing ? 'تمت الإضافة' : (theyFollowMe ? 'يتابعك' : 'إضافة'));
+      }
       sb.from('follows').select('follower_id').eq('follower_id', window.authUser.id).eq('following_id', uid).maybeSingle().then(function (r) { amFollowing = !!r.data; paintFollow(); });
+      sb.from('follows').select('follower_id').eq('follower_id', uid).eq('following_id', window.authUser.id).maybeSingle().then(function (r) { theyFollowMe = !!r.data; paintFollow(); });
       fb.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (amFollowing) { amFollowing = false; paintFollow(); sb.from('follows').delete().eq('follower_id', window.authUser.id).eq('following_id', uid).then(function () { sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', uid).then(function (r) { if (live()) stF.querySelector('.num').textContent = fk(r.count || 0); }); }); }
-        else { amFollowing = true; paintFollow(); sb.from('follows').insert({ follower_id: window.authUser.id, following_id: uid }).then(function () { sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', uid).then(function (r) { if (live()) stF.querySelector('.num').textContent = fk(r.count || 0); }); }); }
+        if (amFollowing) { amFollowing = false; paintFollow(); sb.from('follows').delete().eq('follower_id', window.authUser.id).eq('following_id', uid).then(refreshFollowerCount); }
+        else { amFollowing = true; paintFollow(); sb.from('follows').insert({ follower_id: window.authUser.id, following_id: uid }).then(refreshFollowerCount); }
       });
     }
     loadRealPostsFor(uid, function (posts) {
@@ -12301,6 +12344,8 @@ body.sp-off #v-spot { display: none !important; }
           try { localStorage.setItem(RK, '1'); } catch (e) {}
           au.hidden = true; $('login').hidden = true;
           loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
+          if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); }
+          loadRealLiveSet(); setupRealtimeLive();
         } else {
           dbgShow('else-branch: no profile row -> step(profile)');
           $('au-art').innerHTML = storyArt(8800, 4, 8);
@@ -13147,11 +13192,13 @@ body.sp-off #v-spot { display: none !important; }
   $('lv-no').addEventListener('click', function () { $('lv-ask').hidden = true; });
   $('lv-yes').addEventListener('click', function () {
     var L = myLive, sec = L ? Math.floor((Date.now() - L.t0) / 1000) : 0; myLive = null; lvClose(); paintMyLive();
+    setRealLive(false);
     toast('انتهى بثك · ' + (L ? L.n : 0) + ' مشاهد · ' + fmtDur(sec));
   });
   function startMyLive(aud) {
     myLive = { t0: Date.now(), n: 0, aud: aud, seed: 4000 + (++lvSeed) * 29 };
     paintMyLive(); openLive(null, true);
+    setRealLive(true);
   }
   /* الضغط المطوّل على الغلاف يبدأ البث (أو يرجع لبثك لو شغّال) */
   (function () {
