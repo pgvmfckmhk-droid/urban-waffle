@@ -5461,6 +5461,75 @@ body.sp-off #v-spot { display: none !important; }
       if (cb) cb(true);
     }).catch(function () { toast('تعذر حذف المنشور'); if (cb) cb(false); });
   }
+  function createRealPost(kind, dataUrl, caption, cb) {
+    if (!sb || !window.authUser) { cb(null); return; }
+    function insertRow(mediaUrl) {
+      sb.from('posts').insert({ user_id: window.authUser.id, kind: kind, media_url: mediaUrl, caption: caption || '', created_at: new Date().toISOString() }).select('id').single().then(function (r) {
+        if (r.error) { toast('تعذر نشر المنشور: ' + r.error.message); cb(null); return; }
+        refreshOwnStatsReal();
+        if (r.data && r.data.id) syncPostMentions(r.data.id, caption || '');
+        cb(r.data ? r.data.id : null);
+      });
+    }
+    if (dataUrl) {
+      fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+        var path = window.authUser.id + '/' + Date.now() + '-post.jpg';
+        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg' }).then(function (up) {
+          if (up.error) { toast('تعذر رفع الصورة: ' + up.error.message); cb(null); return; }
+          var pub = sb.storage.from('chat-images').getPublicUrl(path);
+          insertRow(pub.data.publicUrl);
+        });
+      }).catch(function () { toast('تعذر رفع الصورة'); cb(null); });
+    } else {
+      insertRow(null);
+    }
+  }
+  function saveRealThreadParts(postId, parts, cb) {
+    if (!sb || !parts || !parts.length || !postId) { if (cb) cb(); return; }
+    var rows = parts.map(function (t, i) { return { post_id: postId, idx: i, text: t }; });
+    sb.from('post_thread_parts').insert(rows).then(function (r) { if (r.error) toast('تعذر حفظ أجزاء الخيط: ' + r.error.message); if (cb) cb(); });
+  }
+  function loadRealThreadParts(postIds, cb) {
+    if (!sb || !postIds || !postIds.length) { cb({}); return; }
+    sb.from('post_thread_parts').select('post_id,idx,text').in('post_id', postIds).order('idx', { ascending: true }).then(function (r) {
+      var map = {};
+      (r.data || []).forEach(function (row) { (map[row.post_id] = map[row.post_id] || []).push(row.text); });
+      cb(map);
+    }).catch(function () { cb({}); });
+  }
+  /* ---------- تغذية الرئيسية الحقيقية: منشورات جميع المستخدمين الحقيقيين ---------- */
+  var REAL_FEED = [];
+  function loadGlobalFeedPosts(cb) {
+    if (!sb) { if (cb) cb([]); return; }
+    sb.from('posts').select('id,kind,media_url,caption,created_at,user_id').order('created_at', { ascending: false }).limit(60).then(function (r) {
+      if (r.error || !r.data || !r.data.length) { REAL_FEED = []; if (cb) cb(REAL_FEED); return; }
+      var rows = r.data;
+      var uids = rows.map(function (p) { return p.user_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', uids).then(function (rp) {
+        var prof = {}; (rp.data || []).forEach(function (q) { prof[q.id] = q; });
+        var keep = rows.filter(function (p) { return !(window.authUser && p.user_id === window.authUser.id); });
+        loadRealThreadParts(keep.map(function (p) { return p.id; }), function (partsMap) {
+          REAL_FEED = keep.map(function (p, idx) {
+            var pr = prof[p.user_id] || {};
+            var by = [pr.name || pr.username || 'مستخدم', pr.username || '', 0];
+            var parts = partsMap[p.id];
+            return {
+              kind: parts && parts.length ? 'thread' : 'flash', realPostId: p.id, authorId: p.user_id,
+              by: by,
+              avatarUrl: pr.avatar_url || '', verified: !!pr.verified,
+              text: p.caption || '',
+              replies: parts ? parts.map(function (t) { return { real: true, mine: false, n: by[0], avatarUrl: pr.avatar_url || '', text: t }; }) : [],
+              img: p.kind === 'photo' ? p.media_url : null,
+              time: agoText(Date.parse(p.created_at)), ts: Date.parse(p.created_at) || 0,
+              art: false, n: 500000 + idx,
+              counts: { c: 0, s: 0, l: 0, v: 0 }
+            };
+          });
+          if (cb) cb(REAL_FEED);
+        });
+      }).catch(function () { REAL_FEED = []; if (cb) cb(REAL_FEED); });
+    }).catch(function () { REAL_FEED = []; if (cb) cb(REAL_FEED); });
+  }
   /* ---------- حالة البث الحقيقية: مين شغّال لايف الآن (حضور فقط، بدون فيديو حقيقي) ---------- */
   var REAL_LIVE = {};
   function paintRealLiveAll() { try { renderItems(); } catch (e) {} try { if (typeof updateBadges === 'function') {} } catch (e) {} try { var top = upfStack[upfStack.length - 1]; if (top && top.real && !upfEl.hidden) upfRender(); } catch (e) {} }
@@ -6415,8 +6484,9 @@ body.sp-off #v-spot { display: none !important; }
     var card = el('article', 'fcard');
     var kindIcon = it.kind === 'thread' ? ICON_THREAD : ICON_FLASH;
     var kindText = it.kind === 'thread' ? 'خيط · ' + (it.replies.length + 1) : 'هاشتاق';
+    var avHtml = it.realPostId ? avatarHtml({ real: true, avatarUrl: it.avatarUrl }) : personAvatar(it.ai);
     card.innerHTML =
-      '<header class="fh"><span class="fav">' + personAvatar(it.ai) + '</span>' +
+      '<header class="fh"><span class="fav">' + avHtml + '</span>' +
       '<span class="fwho"><span class="fname"></span><span class="fsub"></span></span>' +
       '<span class="fright"><span class="fviews" role="img"><svg viewBox="0 0 24 24" aria-hidden="true">' + DOVE_HEAD + '</svg><span></span></span>' +
       '<span class="fkind"><svg viewBox="0 0 24 24" aria-hidden="true">' + kindIcon + '</svg><span></span></span></span></header>' +
@@ -6432,16 +6502,22 @@ body.sp-off #v-spot { display: none !important; }
           title: 'إعدادات المنشور',
           caption: it.reby ? null : { get: function () { return p.cap; }, set: function (v) {
             if (!v) return; p.cap = v; it.text = v;
+            if (it.realPostId && sb && window.authUser) sb.from('posts').update({ caption: v }).eq('id', it.realPostId).eq('user_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حفظ التعديل: ' + r.error.message); });
             if (typeof renderMyTiles === 'function') renderMyTiles();
             renderFeed(true);
           } },
           removeLabel: it.reby ? 'إلغاء إعادة النشر' : 'حذف المنشور',
-          remove: function () { if (it.reby) delete REPOSTED[it.rkey]; var i = myPosts.indexOf(p); if (i > -1) myPosts.splice(i, 1); if (typeof renderMyTiles === 'function') renderMyTiles(); renderAll(true); renderFeed(true); }
+          remove: function () {
+            if (it.reby) delete REPOSTED[it.rkey];
+            var i = myPosts.indexOf(p); if (i > -1) myPosts.splice(i, 1);
+            if (it.realPostId && sb && window.authUser && !it.reby) deleteRealPost(it.realPostId, function () {});
+            if (typeof renderMyTiles === 'function') renderMyTiles(); renderAll(true); renderFeed(true);
+          }
         });
       });
       card.querySelector('.fh').appendChild(ob);
     }
-    card.querySelector('.fname').textContent = it.by[0]; if (isVer(it.by[1])) card.querySelector('.fname').appendChild(vbEl());
+    card.querySelector('.fname').textContent = it.by[0]; if (it.verified || isVer(it.by[1])) card.querySelector('.fname').appendChild(vbEl());
     card.querySelector('.fsub').textContent = '@' + it.by[1] + ' · ' + it.time;
     var tg0 = it.kind === 'thread' ? null : (String(it.text || '').match(/#[^\s#.,:!?؟،؛]+/) || [null])[0];
     var kd = card.querySelector('.fkind');
@@ -6454,17 +6530,17 @@ body.sp-off #v-spot { display: none !important; }
     else if (it.art) card.insertBefore(el('span', 'fart', storyArt(15000 + homeGen * 131 + it.n * 19, 6, 3)), card.querySelector('.ftext').nextSibling);
 
     var spine = null, open = null;
-    function repAv(r) { return r.mine ? '' : personAvatar(r.ai); }
+    function repAv(r) { return r.mine ? '' : (r.real ? avatarHtml({ real: true, avatarUrl: r.avatarUrl }) : personAvatar(r.ai)); }
     function repRow(r) {
       var row = el('div', 'rep', '<span class="rname"></span><span class="rtext"></span>');
-      row.querySelector('.rname').textContent = r.mine ? mineBy()[0] : AUTHORS[r.ai][0];
+      row.querySelector('.rname').textContent = r.mine ? mineBy()[0] : (r.real ? (r.n || 'مستخدم') : AUTHORS[r.ai][0]);
       row.querySelector('.rtext').textContent = r.text;
       if (r.to) { var tt = el('span', 'rto', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6L4.5 11l5 5"/><path d="M5 11h8.5a6 6 0 0 1 6 6v1"/></svg><span>رد على</span><b></b>'); tt.querySelector('b').textContent = r.to; row.insertBefore(tt, row.querySelector('.rtext')); }
-      if (it.kind === 'thread') swipeReply(row, r);
+      if (it.kind === 'thread' && !r.real) swipeReply(row, r);
       return row;
     }
     var RCOL = ['#C8651F', '#1F8A8A', '#7A5AC8', '#C84B6E', '#2F6FC4', '#5E9A3A'], cmap = {};
-    function rname(r) { return r.mine ? mineBy()[0] : AUTHORS[r.ai][0]; }
+    function rname(r) { return r.mine ? mineBy()[0] : (r.real ? (r.n || 'مستخدم') : AUTHORS[r.ai][0]); }
     function colorOf(n) { if (!cmap[n]) cmap[n] = RCOL[Object.keys(cmap).length % RCOL.length]; return cmap[n]; }
     function paintRel() {
       if (!spine) return;
@@ -6534,7 +6610,7 @@ body.sp-off #v-spot { display: none !important; }
       var st = open.querySelector('.stack'); st.innerHTML = '';
       it.replies.slice(-3).forEach(function (r) {
         var sp = document.createElement('span');
-        if (r.mine) setAvatar(sp, state.avatar); else sp.innerHTML = personAvatar(r.ai);
+        if (r.mine) setAvatar(sp, state.avatar); else if (r.real) sp.innerHTML = avatarHtml({ real: true, avatarUrl: r.avatarUrl }); else sp.innerHTML = personAvatar(r.ai);
         st.appendChild(sp);
       });
       open.querySelector('.ftxt').textContent = openLabel(open.getAttribute('aria-expanded') === 'true');
@@ -6558,14 +6634,20 @@ body.sp-off #v-spot { display: none !important; }
     var bL = fbtn('like', c.l, 'إعجاب');
     bL.setAttribute('aria-pressed', 'false');
     bR.setAttribute('aria-pressed', 'false');
-    bC.addEventListener('click', function () { if (it.kind === 'thread') openCmp({ reply: it, card: card }); else openRpg(it, card); });
-    if (it.kind !== 'thread') card.querySelector('.ftext').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.htag')) return; openRpg(it, card); });
+    bC.addEventListener('click', function () { if (it.kind === 'thread' && !it.realPostId) openCmp({ reply: it, card: card }); else openRpg(it, card); });
+    if (it.kind !== 'thread' || it.realPostId) card.querySelector('.ftext').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.htag')) return; openRpg(it, card); });
+    it.onShareDone = function (n) { bS.querySelector('span').textContent = fmtK(n); };
     bS.addEventListener('click', function () { openShs({ k: 'post', ref: it, seed: 15000 + homeGen * 131 + it.n * 19, title: it.text, by: it.by, ai: it.ai, dur: '', art: !!it.art, who: it.by[0], sub: '@' + it.by[1] + ' · ' + it.time }); });
     var rkey = it.by[1] + '|' + String(it.text).slice(0, 60);
     if (REPOSTED[rkey]) { bR.setAttribute('aria-pressed', 'true'); bR.querySelector('span').textContent = fmtK(Math.round(c.s * 0.6) + 1); }
     bR.addEventListener('click', function () {
       var on = bR.getAttribute('aria-pressed') !== 'true';
       bR.setAttribute('aria-pressed', String(on));
+      if (it.realPostId && sb && window.authUser) {
+        realToggleRepost('post', it.realPostId, on, function (n) { bR.querySelector('span').textContent = fmtK(n); });
+        toast(on ? 'أعدت نشره' : 'ألغيت إعادة النشر');
+        return;
+      }
       bR.querySelector('span').textContent = fmtK(Math.round(c.s * 0.6) + (on ? 1 : 0));
       if (on) {
         REPOSTED[rkey] = true;
@@ -6583,8 +6665,24 @@ body.sp-off #v-spot { display: none !important; }
     bL.addEventListener('click', function () {
       var on = bL.getAttribute('aria-pressed') !== 'true';
       bL.setAttribute('aria-pressed', String(on));
+      if (it.realPostId && sb && window.authUser) {
+        bL.querySelector('span').textContent = fmtK(Math.max(0, c.l + (on ? 1 : -1)));
+        var q = on ? sb.from('post_likes').insert({ post_id: it.realPostId, user_id: window.authUser.id }) : sb.from('post_likes').delete().eq('post_id', it.realPostId).eq('user_id', window.authUser.id);
+        q.then(function (r) {
+          if (r.error) { toast('تعذر حفظ الإعجاب: ' + r.error.message); return; }
+          sb.from('post_likes').select('user_id', { count: 'exact', head: true }).eq('post_id', it.realPostId).then(function (r2) { c.l = r2.count || 0; bL.querySelector('span').textContent = fmtK(c.l); });
+        });
+        return;
+      }
       bL.querySelector('span').textContent = fmtK(c.l + (on ? 1 : 0));
     });
+    if (it.realPostId && sb) {
+      sb.from('post_likes').select('user_id', { count: 'exact', head: true }).eq('post_id', it.realPostId).then(function (r) { c.l = r.count || 0; bL.querySelector('span').textContent = fmtK(c.l); });
+      if (window.authUser) sb.from('post_likes').select('user_id').eq('post_id', it.realPostId).eq('user_id', window.authUser.id).maybeSingle().then(function (r) { if (r.data) bL.setAttribute('aria-pressed', 'true'); });
+      sb.from('post_comments').select('id', { count: 'exact', head: true }).eq('post_id', it.realPostId).then(function (r) { c.c = r.count || 0; bC.querySelector('span').textContent = fmtK(c.c); });
+      realLoadRepost('post', it.realPostId, function (n, mine) { bR.querySelector('span').textContent = fmtK(n); bR.setAttribute('aria-pressed', String(mine)); });
+      sb.from('shares').select('id', { count: 'exact', head: true }).eq('content_type', 'post').eq('content_id', it.realPostId).then(function (r) { c.s = r.count || 0; bS.querySelector('span').textContent = fmtK(c.s); });
+    }
     var pseed = 15000 + homeGen * 131 + it.n * 19;
     var bB = el('button', 'fb fb-bm', BM_ICO); bB.setAttribute('aria-label', 'المفضلة'); bB.setAttribute('aria-pressed', String(favHas('post', pseed)));
     bB.addEventListener('click', function () { var on = favToggle('post', pseed, { ai: it.ai, by: it.by, t: it.text, time: it.time, seed: pseed }); bB.setAttribute('aria-pressed', String(on)); });
@@ -6649,10 +6747,43 @@ body.sp-off #v-spot { display: none !important; }
       remove: function () { var i = myPosts.indexOf(p); if (i > -1) myPosts.splice(i, 1); closeTxt(); renderMyTiles(); renderAll(true); }
     });
   });
-  function liveFeed() { myFeed = myFeed.filter(function (m) { return !m.post || myPosts.indexOf(m.post) > -1; }); myFeed.forEach(function (m) { if (m.post) m.text = m.post.cap; }); return myFeed; }
+  function liveFeed() {
+    myFeed = myFeed.filter(function (m) { return !m.post || myPosts.indexOf(m.post) > -1; });
+    myFeed.forEach(function (m) { if (m.post) m.text = m.post.cap; if (!m.ts) m.ts = Date.now(); });
+    var others = REAL_FEED.filter(function (r) { return !(window.authUser && r.authorId === window.authUser.id); });
+    return others.concat(myFeed).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+  }
   var RP_T = ['فكرة حلوة، شكرًا على المشاركة', 'أتفق معك تمامًا', 'جربتها قبل وطلعت ممتازة', 'ممكن توضح أكثر؟', 'هذا بالضبط اللي كنت أدور عليه', 'Love this, well said', 'Great point, thanks for sharing', 'يعطيك العافية'];
   var rpgCur = null;
   function rpgList(it) {
+    if (it.realPostId) {
+      if (!it.rp) it.rp = [];
+      if (!it._rpLoaded && sb) {
+        it._rpLoaded = true;
+        sb.from('post_comments').select('id,user_id,text,created_at').eq('post_id', it.realPostId).order('created_at', { ascending: true }).then(function (r) {
+          if (r.error || !r.data) return;
+          var rows = r.data, have = {};
+          (typeof REAL_PEOPLE !== 'undefined' ? REAL_PEOPLE : []).forEach(function (q) { have[q.id] = q; });
+          var need = rows.filter(function (row) { return (!window.authUser || row.user_id !== window.authUser.id) && !have[row.user_id]; }).map(function (row) { return row.user_id; });
+          function finish() {
+            it.rp = rows.map(function (row) {
+              var mine = window.authUser && row.user_id === window.authUser.id;
+              if (mine) return { realId: row.id, mine: true, text: row.text, time: agoText(Date.parse(row.created_at)), likes: 0 };
+              var a = have[row.user_id] || {};
+              return { realId: row.id, real: true, n: a.n || 'مستخدم', avatarUrl: a.avatarUrl || '', text: row.text, time: agoText(Date.parse(row.created_at)), likes: 0 };
+            });
+            it.counts.c = it.rp.length;
+            if (rpgCur && rpgCur.it === it) rpgPaint();
+          }
+          if (!need.length) { finish(); return; }
+          sb.from('profiles').select('id,name,username,avatar_url').in('id', need).then(function (r2) {
+            (r2.data || []).forEach(function (q) { have[q.id] = { n: q.name || q.username, avatarUrl: q.avatar_url || '' }; });
+            finish();
+          }).catch(finish);
+        });
+      }
+      return it.rp;
+    }
     if (!it.rp) {
       it.rp = [];
       var n = Math.min(it.counts ? it.counts.c : 0, 6);
@@ -6664,19 +6795,19 @@ body.sp-off #v-spot { display: none !important; }
     var it = rpgCur.it, box = $('rpg-body'), list = rpgList(it);
     box.innerHTML = '';
     var post = el('div', 'rpg-post', '<div class="rpg-ph"><span class="rpg-av"></span><span class="rpg-who"><b></b><span></span></span></div><div class="rpg-tx"></div>');
-    var av = post.querySelector('.rpg-av'); if (it.mine) setAvatar(av, state.avatar); else av.innerHTML = personAvatar(it.ai);
+    var av = post.querySelector('.rpg-av'); if (it.mine) setAvatar(av, state.avatar); else if (it.realPostId) av.innerHTML = avatarHtml({ real: true, avatarUrl: it.avatarUrl }); else av.innerHTML = personAvatar(it.ai);
     post.querySelector('b').textContent = it.by[0]; post.querySelector('.rpg-who span').textContent = '@' + it.by[1] + ' · ' + it.time;
     setRich(post.querySelector('.rpg-tx'), it.text);
     if (it.img) { var pi = document.createElement('img'); pi.src = it.img; pi.alt = ''; pi.className = 'rpg-pi'; post.insertBefore(pi, post.lastChild.nextSibling); }
     var st = el('div', 'rpg-st', '<span><b></b>رد</span><span><b></b>إعجاب</span><span><b></b>مشاهدة</span>');
-    var sb = st.querySelectorAll('b'); sb[0].textContent = fmtK(list.length); sb[1].textContent = fmtK(it.counts.l); sb[2].textContent = fmtK(it.counts.v);
+    var sbEls = st.querySelectorAll('b'); sbEls[0].textContent = fmtK(list.length); sbEls[1].textContent = fmtK(it.counts.l); sbEls[2].textContent = fmtK(it.counts.v);
     post.appendChild(st); box.appendChild(post);
     box.appendChild(el('div', 'rpg-h2', 'الردود · ' + list.length));
     if (!list.length) box.appendChild(el('div', 'rpg-empty', 'ما فيه ردود للحين، كن أول من يرد'));
     list.forEach(function (r) {
       var row = el('div', 'rpg-r', '<span class="rpg-av"></span><span class="rpg-rb"><span class="rpg-rn"></span><span class="rpg-rt"></span><button type="button" class="rpg-rl" aria-pressed="false"><i class="ai ai-like" aria-hidden="true"></i><b></b></button></span>');
-      var a = row.querySelector('.rpg-av'); if (r.mine) setAvatar(a, state.avatar); else a.innerHTML = personAvatar(r.ai);
-      var nm = row.querySelector('.rpg-rn'); nm.textContent = r.mine ? mineBy()[0] : AUTHORS[r.ai][0];
+      var a = row.querySelector('.rpg-av'); if (r.mine) setAvatar(a, state.avatar); else if (r.real) a.innerHTML = avatarHtml({ real: true, avatarUrl: r.avatarUrl }); else a.innerHTML = personAvatar(r.ai);
+      var nm = row.querySelector('.rpg-rn'); nm.textContent = r.mine ? mineBy()[0] : (r.real ? (r.n || 'مستخدم') : AUTHORS[r.ai][0]);
       var tm = document.createElement('span'); tm.textContent = r.time || 'الآن'; nm.appendChild(tm);
       row.querySelector('.rpg-rt').textContent = r.text;
       var lb = row.querySelector('.rpg-rl'), lc = row.querySelector('b'); lc.textContent = r.likes || '';
@@ -6691,6 +6822,16 @@ body.sp-off #v-spot { display: none !important; }
     rpgPaint(); $('rpg').hidden = false; $('rpg-body').scrollTop = 0;
   }
   function rpgAdd(it, card, text) {
+    if (it.realPostId && sb && window.authUser) {
+      syncPostCommentAdd(it.realPostId, text, function (saved) {
+        var l = rpgList(it);
+        l.push({ realId: saved && saved.id, mine: true, text: text, time: 'الآن', likes: 0 });
+        it.counts.c = l.length;
+        var cs = card.querySelector('.fb span'); if (cs) cs.textContent = fmtK(it.counts.c);
+        if (rpgCur && rpgCur.it === it && !$('rpg').hidden) { rpgPaint(); $('rpg-body').scrollTop = $('rpg-body').scrollHeight; }
+      });
+      return;
+    }
     var l = rpgList(it); l.push({ mine: true, text: text, time: 'الآن', likes: 0 });
     it.counts.c = l.length;
     var cs = card.querySelector('.fb span'); if (cs) cs.textContent = fmtK(it.counts.c);
@@ -6759,8 +6900,8 @@ body.sp-off #v-spot { display: none !important; }
     if ((!txt && !img) || !ctx) return;
     if (ctx.reply) { ctx.card._reply(txt, ctx.to); closeCmp(); toast('انضاف ردك'); return; }
     var parts = cmpParts();
-    var it = { kind: parts.length ? 'thread' : 'flash', mine: true, ai: 0, text: txt, replies: parts.map(function (x) { return { mine: true, text: x }; }), n: 9000 + myFeed.length, by: mineBy(), time: 'الآن', art: false, counts: { c: parts.length, s: 0, l: 0, v: 0 } };
-    if (img) { it.img = img; cmpImg = null; }
+    var it = { kind: parts.length ? 'thread' : 'flash', mine: true, ai: 0, text: txt, replies: parts.map(function (x) { return { mine: true, text: x }; }), n: 9000 + myFeed.length, by: mineBy(), time: 'الآن', ts: Date.now(), art: false, counts: { c: parts.length, s: 0, l: 0, v: 0 } };
+    if (img) { it.img = img; }
     var pp = { type: 'image', url: img || svgUrl(20000 + (++txtN) * 17, 4, 5), cap: txt, text: true, img: img || null };
     if (cmpMus) { pp.mus = cmpMus; it.mus = cmpMus; cmpMus = null; cmpMuPaint(); }
     it.post = pp; pp.feed = it; myPosts.unshift(pp); myFeed.unshift(it);
@@ -6770,7 +6911,18 @@ body.sp-off #v-spot { display: none !important; }
     feedKind = 'all'; [].forEach.call(document.querySelectorAll('.chip'), function (x) { x.setAttribute('aria-selected', String(x.getAttribute('data-kind') === 'all')); });
     $('hq').value = '';
     renderFeed(false);
-    toast('اننشر منشورك');
+    if (sb && window.authUser) {
+      toast('جارٍ نشر منشورك…');
+      createRealPost(img ? 'photo' : 'text', img || null, txt, function (realId) {
+        if (!realId) return;
+        it.realPostId = realId; pp.id = realId;
+        if (parts.length) saveRealThreadParts(realId, parts, function () { toast('انتشر منشورك للجميع'); });
+        else toast('انتشر منشورك للجميع');
+      });
+    } else {
+      toast('اننشر منشورك');
+    }
+    cmpImg = null;
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('cmp').hidden) closeCmp(); });
   $('hcomp').addEventListener('click', function () { openCmp({}); });
@@ -13115,6 +13267,7 @@ body.sp-off #v-spot { display: none !important; }
           loadRealLiveSet(); setupRealtimeLive();
           syncMyStoriesFromServer();
           syncMyPostsFromServer();
+          loadGlobalFeedPosts(function () { try { renderFeed(true); } catch (e) {} });
           syncMyShortsFromServer();
           syncMyVideosFromServer();
           syncMyPlaylistsFromServer();
@@ -14189,8 +14342,12 @@ body.sp-off #v-spot { display: none !important; }
     if (!shsIt) return;
     var ref = shsIt.ref || shsIt, tgt = ref.real || ref;
     var realId = shsKind === 'post' ? ref.realPostId : ((shsKind === 'short' || shsKind === 'video') ? ref.id : null);
-    if (realId && sb) realLogShare(shsKind, realId, function (n) { if (typeof n === 'number') cnts(tgt).sh = n; });
-    else cnts(tgt).sh = (cnts(tgt).sh || 0) + 1;
+    if (realId && sb) realLogShare(shsKind, realId, function (n) {
+      if (typeof n !== 'number') return;
+      cnts(tgt).sh = n; if (tgt.counts) tgt.counts.s = n;
+      if (typeof ref.onShareDone === 'function') ref.onShareDone(n);
+    });
+    else { cnts(tgt).sh = (cnts(tgt).sh || 0) + 1; if (tgt.counts) tgt.counts.s = (tgt.counts.s || 0) + 1; if (typeof ref.onShareDone === 'function') ref.onShareDone(tgt.counts ? tgt.counts.s : cnts(tgt).sh); }
   }
   function openShs(it, kind) {
     var a = kind ? mkAtt(it, kind) : it;
