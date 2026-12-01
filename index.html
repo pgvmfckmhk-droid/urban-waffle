@@ -5011,7 +5011,7 @@ body.sp-off #v-spot { display: none !important; }
       var dx = Math.max(0, Math.min(max, e.clientX - x0));
       var open = dx > max * 0.7 || !moved;
       gsReset();
-      if (open) openGft(gsTarget ? gsTarget.u : null, gsTarget ? gsTarget.who : '');
+      if (open) { if (gsTarget && gsTarget.real) openRealGift(gsTarget.uid, gsTarget.who); else openGft(gsTarget ? gsTarget.u : null, gsTarget ? gsTarget.who : ''); }
     });
     k.addEventListener('pointercancel', function () { gsDrag = false; gsReset(); });
   })();
@@ -5490,6 +5490,108 @@ body.sp-off #v-spot { display: none !important; }
       if (r.error) { cb([]); return; }
       cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url }; }));
     }).catch(function () { cb([]); });
+  }
+  /* ---------- الأوسمة الحقيقية: إهداء وعرض حقيقي بين المستخدمين ---------- */
+  function giftRealBadge(toUid, toName, badge, note, cert) {
+    if (!sb || !window.authUser || !toUid) return;
+    function doInsert(imgUrl) {
+      sb.from('real_badges').insert({ from_user: window.authUser.id, from_name: state.name || 'أنت', to_user: toUid, name: badge.n, glyph: badge.g || null, img_url: imgUrl || null, note: note || '', cert: cert || '' }).then(function (r) {
+        if (r.error) { toast('تعذر إهداء الوسام: ' + r.error.message); return; }
+        toast('تم إهداء ' + badge.n + ' إلى ' + toName);
+      });
+    }
+    if (badge.img && /^data:/.test(badge.img)) {
+      fetch(badge.img).then(function (res) { return res.blob(); }).then(function (blob) {
+        var path = window.authUser.id + '/' + Date.now() + '-badge.jpg';
+        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg' }).then(function (up) {
+          if (up.error) { doInsert(null); return; }
+          doInsert(sb.storage.from('chat-images').getPublicUrl(path).data.publicUrl);
+        });
+      }).catch(function () { doInsert(null); });
+    } else doInsert(badge.img || null);
+  }
+  function loadRealBadgesFor(uid, cb) {
+    if (!sb || !uid) { cb([]); return; }
+    sb.from('real_badges').select('id,from_name,name,glyph,img_url,note,cert,created_at').eq('to_user', uid).order('created_at', { ascending: false }).then(function (r) {
+      if (r.error) { cb([]); return; }
+      cb((r.data || []).map(function (row) { return { id: row.id, b: { n: row.name, g: row.glyph, img: row.img_url }, from: row.from_name || 'مستخدم', note: row.note, cert: row.cert, date: Date.parse(row.created_at), st: 'done' }; }));
+    }).catch(function () { cb([]); });
+  }
+  function renderRealBadges(list, toName) {
+    var box = el('div', 'bdl');
+    if (!list.length) {
+      box.appendChild(el('div', 'bdl-empty', '<span>' + badgeSvg('off') + '</span><b></b><small></small>'));
+      box.querySelector('b').textContent = 'ما فيه أوسمة بعد';
+      box.querySelector('small').textContent = 'الأوسمة اللي يوصلها إهداء تظهر هنا.';
+      return box;
+    }
+    list.forEach(function (g) {
+      var T = g.b;
+      var row = el('div', 'bdr gift ok', '<span class="bdr-i">' + badgeSvg('on', T.g, T.img) + '</span><span class="bdr-t"><b></b><small></small></span><span class="bdr-n">هدية</span>');
+      row.querySelector('b').textContent = T.n;
+      row.querySelector('small').textContent = 'من ' + g.from + ' · ' + fmtDate(g.date);
+      row.addEventListener('click', function () { openCrt(g, toName); });
+      box.appendChild(row);
+    });
+    return box;
+  }
+  function openRealBadgesFor(uid, name) {
+    if (!uid) return;
+    var pb = $('p-body'); pb.innerHTML = '';
+    pb.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
+    $('p-title').textContent = 'الأوسمة';
+    $('p-sub').textContent = name || '';
+    var isMe = window.authUser && uid === window.authUser.id;
+    gsTarget = isMe ? null : { real: true, uid: uid, who: name };
+    var gs = $('p-gs'); gs.hidden = !!isMe;
+    if (!isMe) { gsReset(); gs.classList.add('nudge'); setTimeout(function () { gs.classList.remove('nudge'); }, 3000); }
+    panelFocus = document.activeElement; panel.hidden = false; $('p-close').focus({ preventScroll: true });
+    loadRealBadgesFor(uid, function (list) {
+      if ($('p-title').textContent !== 'الأوسمة' || panel.hidden) return;
+      pb.innerHTML = ''; pb.appendChild(renderRealBadges(list, name));
+      $('p-sub').textContent = 'حاصل على ' + list.length + ' وسام' + (name ? ' · ' + name : '');
+    });
+  }
+  function openRealGift(toUid, toName) {
+    if (!toUid) return;
+    var selected = null;
+    openMngRaw(function (sheet, close) {
+      sheet.appendChild(el('h3')).textContent = 'إهداء وسام إلى ' + toName;
+      var grid = el('div', 'gft-g');
+      sheet.appendChild(grid);
+      var noteInp = document.createElement('input'); noteInp.type = 'text'; noteInp.maxLength = 80; noteInp.placeholder = 'رسالة مع الوسام (اختياري)'; noteInp.className = 'gft-n'; sheet.appendChild(noteInp);
+      var certInp = document.createElement('textarea'); certInp.rows = 2; certInp.maxLength = 140; certInp.placeholder = 'نص الشهادة (اختياري)'; certInp.className = 'gft-c'; sheet.appendChild(certInp);
+      var bt = el('div', 'mng-btns', '<button class="pri" disabled>إهداء</button><button>إلغاء</button>');
+      var sendBtn = bt.firstChild;
+      function paintGrid() {
+        grid.innerHTML = '';
+        var up = el('button', 'gft-t gft-up', '<span class="gft-i">' + UP_ICO + '</span><span>رفع شعار</span>');
+        var fileInp = document.createElement('input'); fileInp.type = 'file'; fileInp.accept = 'image/*'; fileInp.hidden = true;
+        up.appendChild(fileInp);
+        up.addEventListener('click', function (e) { if (e.target !== fileInp) fileInp.click(); });
+        fileInp.addEventListener('change', function (e) {
+          var f = e.target.files && e.target.files[0]; if (!f) return;
+          var fr = new FileReader();
+          fr.onload = function () { selected = { n: 'وسام', g: '', img: fr.result }; sendBtn.disabled = false; paintGrid(); };
+          fr.readAsDataURL(f);
+        });
+        grid.appendChild(up);
+        GIFT_TYPES.forEach(function (T) {
+          var b = el('button', 'gft-t' + (selected === T ? ' on' : ''), '<span class="gft-i">' + badgeSvg('on', T.g, T.img) + '</span><span class="gft-l"></span>');
+          b.querySelector('.gft-l').textContent = T.n;
+          b.addEventListener('click', function () { selected = T; sendBtn.disabled = false; paintGrid(); });
+          grid.appendChild(b);
+        });
+      }
+      paintGrid();
+      sendBtn.addEventListener('click', function () {
+        if (!selected) return;
+        giftRealBadge(toUid, toName, selected, noteInp.value.trim(), certInp.value.trim());
+        close();
+      });
+      bt.lastChild.addEventListener('click', close);
+      sheet.appendChild(bt);
+    });
   }
 
   /* ---------- القصص: غلافي أولاً، ثم قصص المتابعين واحداً واحداً ---------- */
@@ -11722,6 +11824,9 @@ body.sp-off #v-spot { display: none !important; }
     if (uid && REAL_LIVE[uid]) {
       avWrap.classList.add('lv-on');
       avWrap.addEventListener('click', function (e) { if (lvDotHit(avWrap, e)) { e.stopImmediatePropagation(); e.preventDefault(); toast('📡 ' + c.n + ' يسوي بث مباشر الآن · البث نفسه (الفيديو) قيد التطوير'); } }, true);
+      var lline = el('span', 'lv-line'), lhit = el('button', 'lv-hit'); lhit.type = 'button'; lhit.setAttribute('aria-label', 'بث مباشر الآن');
+      lhit.addEventListener('click', function (e) { e.stopPropagation(); toast('📡 ' + c.n + ' يسوي بث مباشر الآن · البث نفسه (الفيديو) قيد التطوير'); });
+      lline.appendChild(lhit); cv.appendChild(lline);
     }
     if (sb && uid) {
       loadRealStoriesFor(uid, function (stories) {
@@ -11747,7 +11852,7 @@ body.sp-off #v-spot { display: none !important; }
     var stF = statBox('مشتركين'), stG = statBox('مشترك'), stI = statBox('التفاعلات');
     st.appendChild(stF); st.appendChild(stG); st.appendChild(stI);
     var bb = el('button', 'stat stat-bd', '<span class="bd-i">' + badgeSvg('') + '</span>'); bb.setAttribute('aria-label', 'الأوسمة'); bb.setAttribute('aria-haspopup', 'dialog');
-    bb.addEventListener('click', function () { toast('ما فيه أوسمة بعد'); });
+    bb.addEventListener('click', function () { openRealBadgesFor(uid, c.n); });
     st.appendChild(bb);
     inner2.appendChild(st); body.appendChild(inner2);
     var holder = el('div', 'jr-bw');
