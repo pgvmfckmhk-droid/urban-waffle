@@ -4609,6 +4609,17 @@ body.sp-off #v-spot { display: none !important; }
         </div>
       </div>
     </section>
+    <section class="au-s" data-s="newpass" hidden>
+      <div class="au-body">
+        <h2>كلمة سر جديدة</h2><p class="au-sub">سوّ كلمة سر جديدة لحسابك.</p>
+        <form id="np-form" autocomplete="on">
+          <div class="au-fld"><input id="np-pw1" type="password" autocomplete="new-password" placeholder="كلمة السر الجديدة"></div>
+          <div class="au-fld"><input id="np-pw2" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة السر"></div>
+          <p class="au-err" id="np-e1" hidden></p>
+          <div class="au-act"><button class="au-b pri" id="np-go" type="submit">حفظ كلمة السر</button></div>
+        </form>
+      </div>
+    </section>
     <section class="au-s" data-s="code" hidden>
       <header class="au-h"><button class="au-bk" type="button" data-back="contact" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><span class="au-dots" aria-hidden="true"><i></i><i class="on"></i><i></i></span></header>
       <div class="au-body">
@@ -13223,6 +13234,21 @@ body.sp-off #v-spot { display: none !important; }
         $('fp-form').hidden = true; $('fp-done').hidden = false;
       }).catch(function () { btn.disabled = false; btn.textContent = old; $('fp-e1').textContent = 'صار خطأ بالاتصال.'; $('fp-e1').hidden = false; });
     });
+    $('np-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var p1 = $('np-pw1').value, p2 = $('np-pw2').value;
+      $('np-e1').hidden = true;
+      if (p1.length < 6) { $('np-e1').textContent = 'كلمة السر لازم تكون 6 أحرف أو أكثر.'; $('np-e1').hidden = false; try { $('np-pw1').focus(); } catch (err) {} return; }
+      if (p1 !== p2) { $('np-e1').textContent = 'كلمة السر وتأكيدها مو متطابقين.'; $('np-e1').hidden = false; try { $('np-pw2').focus(); } catch (err) {} return; }
+      if (!sb) { $('np-e1').textContent = 'ما قدرنا نوصل للسيرفر.'; $('np-e1').hidden = false; return; }
+      var btn = $('np-go'); var old = btn.textContent; btn.disabled = true; btn.textContent = 'جارٍ الحفظ...';
+      sb.auth.updateUser({ password: p1 }).then(function (r) {
+        btn.disabled = false; btn.textContent = old;
+        if (r.error) { $('np-e1').textContent = r.error.message || 'صار خطأ، جرّب مرة ثانية.'; $('np-e1').hidden = false; return; }
+        inRecovery = false;
+        sb.auth.getSession().then(function (sres) { handleSession(sres.data.session, true); });
+      }).catch(function () { btn.disabled = false; btn.textContent = old; $('np-e1').textContent = 'صار خطأ بالاتصال.'; $('np-e1').hidden = false; });
+    });
     function startTimer() {
       var n = 30, b = $('au-rs'); b.disabled = true; $('au-rt').textContent = n; b.innerHTML = 'إعادة الإرسال بعد <span id="au-rt">30</span> ث';
       tmr = setInterval(function () {
@@ -13400,9 +13426,17 @@ body.sp-off #v-spot { display: none !important; }
       });
     }
     try { if (location.hash && location.hash.length > 1) dbgShow('hash: ' + location.hash.slice(0, 160)); } catch (e) {}
+    var inRecovery = false;
     if (sb) {
       sb.auth.onAuthStateChange(function (event, session) {
         try { dbgShow(event + ' | session=' + (session ? 'YES(' + (session.user && session.user.email) + ')' : 'NO')); } catch (e) {}
+        if (event === 'PASSWORD_RECOVERY') {
+          inRecovery = true; authResolved = true;
+          $('np-e1').hidden = true; $('np-pw1').value = ''; $('np-pw2').value = '';
+          $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; $('login').hidden = true; step('newpass');
+          return;
+        }
+        if (inRecovery) return;
         if (event === 'INITIAL_SESSION') handleSession(session, false);
         else if (event === 'SIGNED_IN') handleSession(session, true);
       });
