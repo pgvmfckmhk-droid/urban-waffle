@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <meta charset="UTF-8">
 <title>Your World</title>
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <link rel="icon" href="icon-512.png?v=3">
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
@@ -4763,6 +4766,14 @@ body.sp-off #v-spot { display: none !important; }
 </div>
 
 <script>
+/* لو المتصفح رجّع نسخة محفوظة قديمة من الصفحة (bfcache) بدل ما يفتحها من جديد فعلياً،
+   نجبره يعيد التحميل من الصفر عشان كود تسجيل الدخول الحقيقي يشتغل من أوله ويتأكد من الجلسة الفعلية،
+   بدل ما يضل عالق بشكل قديم من قبل لا تخلص صفحة الدخول شغلها. */
+window.addEventListener('pageshow', function (e) {
+  if (e.persisted || (window.performance && window.performance.getEntriesByType && window.performance.getEntriesByType('navigation')[0] && window.performance.getEntriesByType('navigation')[0].type === 'back_forward')) {
+    try { location.reload(); } catch (e2) {}
+  }
+});
 /* اتجاه ولغة الواجهة حسب لغة الجهاز */
 (function () {
   var nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'ar';
@@ -4824,7 +4835,7 @@ body.sp-off #v-spot { display: none !important; }
   /* ---------- بيانات الملف الشخصي ---------- */
   var PKEY = 'zawiya-profile-v2';
   function randomId() { return String(Math.floor(10000000 + Math.random() * 90000000)); }
-  var defaults = { verified: false, name: 'اسمك', user: 'username', id: '', bio: '', followers: 5733, following: 36, likes: 18420, comments: 1267, shares: 842, views: 96400, avatar: '', cover: '', coverX: 50, coverY: 50, coverZ: 1 };
+  var defaults = { verified: false, name: 'اسمك', user: 'username', id: '', bio: '', followers: 0, following: 0, likes: 0, comments: 0, shares: 0, views: 0, avatar: '', cover: '', coverX: 50, coverY: 50, coverZ: 1 };
   var state = load();
   function load() {
     var s = {};
