@@ -5609,7 +5609,10 @@ body.sp-off #v-spot { display: none !important; }
   }
   function syncMyPostsFromServer() {
     if (!sb || !window.authUser) return;
-    loadRealPostsFor(window.authUser.id, function (posts) {
+    var gen = ACCT_GEN, uid = window.authUser.id;
+    loadRealPostsFor(uid, function (posts) {
+      /* لو صار تبديل حساب بين ما طلبنا وبين ما وصل الرد (رد متأخر من الحساب القديم)، نتجاهله كامل */
+      if (gen !== ACCT_GEN || !window.authUser || window.authUser.id !== uid) return;
       myPosts = posts.map(function (p) { return { id: p.id, type: p.type, url: p.url, cap: p.cap, text: p.text || null, pinned: !!p.pinned, view_count: p.view_count || 0, mk: ++mkN }; });
       try {
         var textPosts = posts.filter(function (p) { return p.type === 'text'; });
@@ -5940,6 +5943,7 @@ body.sp-off #v-spot { display: none !important; }
 
   /* ---------- القصص: غلافي أولاً، ثم قصص المتابعين واحداً واحداً ---------- */
   var myPosts = [], myStories = [], myVideos = [], MY_SH = [], myQ = [], qMode = false;
+  var ACCT_GEN = 0; /* يتزايد كل ما تغيّر الحساب الحالي، عشان أي رد شبكة متأخر من حساب قديم ينتجاهل */
   var storyEl = $('story'), STORY_MS = 5000;
   var queue = [];
   function queueFromCover() {
@@ -10299,7 +10303,9 @@ body.sp-off #v-spot { display: none !important; }
   }
   function syncMyShortsFromServer() {
     if (!sb || !window.authUser) return;
-    loadRealShortsFor(window.authUser.id, function (rows) {
+    var gen = ACCT_GEN, uid = window.authUser.id;
+    loadRealShortsFor(uid, function (rows) {
+      if (gen !== ACCT_GEN || !window.authUser || window.authUser.id !== uid) return;
       MY_SH.length = 0;
       rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة' }); });
       try { renderMyShorts(); } catch (e) {}
@@ -10341,7 +10347,9 @@ body.sp-off #v-spot { display: none !important; }
   function cacheRealVideos(list) { list.forEach(function (v) { if (v.id) REAL_VIDEOS_CACHE[v.id] = v; }); }
   function syncMyVideosFromServer() {
     if (!sb || !window.authUser) return;
-    loadRealVideosFor(window.authUser.id, function (rows) {
+    var gen = ACCT_GEN, uid = window.authUser.id;
+    loadRealVideosFor(uid, function (rows) {
+      if (gen !== ACCT_GEN || !window.authUser || window.authUser.id !== uid) return;
       myVideos.length = 0;
       rows.forEach(function (v, k) { myVideos.push({ mine: true, real: true, id: v.id, url: v.url, title: v.title, dur: '', seed: 11000 + k * 13, ai: 0, view_count: v.view_count || 0, meta: fmtBig(v.view_count || 0) + ' مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } }); });
       cacheRealVideos(myVideos);
@@ -13729,6 +13737,7 @@ body.sp-off #v-spot { display: none !important; }
     try { localStorage.removeItem('yw-registered'); } catch (e) {}
     for (var k in defaults) state[k] = defaults[k];
     state.id = randomId();
+    ACCT_GEN++;
     myPosts = []; myFeed = []; MY_SH.length = 0; myVideos.length = 0;
     try { renderMyTiles(); } catch (e) {}
     try { renderMyShorts(); } catch (e) {}
@@ -14032,10 +14041,12 @@ body.sp-off #v-spot { display: none !important; }
       authResolved = true;
       if (!session || !session.user) { showWelcome(); return; }
       if (authUser && authUser.id && authUser.id !== session.user.id) {
+        ACCT_GEN++;
         CHATS.length = 0; REAL_PEOPLE = []; __rtSub = false; __rtGroupSub = false; __rtNotifSub = false; __rtMentionSub = false; REAL_GROUPS_LOADED = false;
         __rtChannelSub = false; REAL_CHANNELS_LOADED = false; CHANNELS = CHANNELS.filter(function (c) { return !c.real; });
         /* لازم نمسح منشورات/شورتات/فيديوهات الحساب القديم فوراً عند تبديل الحساب على نفس الجهاز،
-           غير كذا لو فشل تحميل الحساب الجديد (ولو لمرة وحدة) تضل منشورات الحساب الأول ظاهرة عند الثاني */
+           غير كذا لو فشل تحميل الحساب الجديد (ولو لمرة وحدة) تضل منشورات الحساب الأول ظاهرة عند الثاني.
+           ونزيد ACCT_GEN عشان أي رد شبكة متأخر من طلب الحساب القديم (سباق توقيت) ينترفض ويتجاهل. */
         myPosts = []; myFeed = []; MY_SH.length = 0; myVideos.length = 0;
         try { renderMyTiles(); } catch (e) {}
         try { renderMyShorts(); } catch (e) {}
