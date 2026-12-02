@@ -6327,6 +6327,7 @@ body.sp-off #v-spot { display: none !important; }
     };
   }
   var REAL_X_OFF = { all: 0, post: 0, short: 0, video: 0 }, REAL_X_DONE = { all: false, post: false, short: false, video: false };
+  var EXPLORE_ERR_SHOWN = false;
   function fetchExploreRows(kind, limit, cb, q) {
     if (!sb) { cb([]); return; }
     var key = kind || 'all';
@@ -6337,10 +6338,17 @@ body.sp-off #v-spot { display: none !important; }
     var guardTimer = setTimeout(function () { finish([]); }, 8000);
     sb.rpc('explore_feed', { p_exclude_uid: window.authUser ? window.authUser.id : null, p_kind: kind || null, p_limit: limit, p_offset: q ? 0 : REAL_X_OFF[key], p_query: q || null }).then(function (r) {
       clearTimeout(guardTimer);
-      if (r.error || !r.data) { finish([]); return; }
+      if (r.error || !r.data) {
+        if (r.error && !EXPLORE_ERR_SHOWN) { EXPLORE_ERR_SHOWN = true; toast('تعذر تحميل الاستكشاف: ' + r.error.message); }
+        finish([]); return;
+      }
       if (!q) { REAL_X_OFF[key] += r.data.length; if (r.data.length < limit) REAL_X_DONE[key] = true; }
       finish(r.data.map(mapExploreRow));
-    }).catch(function () { clearTimeout(guardTimer); finish([]); });
+    }).catch(function (e) {
+      clearTimeout(guardTimer);
+      if (!EXPLORE_ERR_SHOWN) { EXPLORE_ERR_SHOWN = true; toast('تعذر تحميل الاستكشاف: ' + (e && e.message ? e.message : 'خطأ اتصال')); }
+      finish([]);
+    });
   }
   function openRealExploreItem(it) {
     if (it.kind === 'reel') { ensureRealInteract(it, 'short'); openShv([it], 0); }
@@ -10175,8 +10183,13 @@ body.sp-off #v-spot { display: none !important; }
     function go(e) {
       e.stopPropagation(); e.preventDefault();
       if (!h.pinned && PIN_ALL().filter(function (x) { return x.pinned; }).length >= 3) { toast('تقدر تثبّت 3 منشورات بحد أقصى'); return; }
+      var prev = h.pinned;
       h.pinned = !h.pinned; toast(h.pinned ? 'تم تثبيت المنشور' : 'انلغى التثبيت'); redraw();
-      if (sb && window.authUser && h.id) { sb.from('posts').update({ pinned: h.pinned }).eq('id', h.id).eq('user_id', window.authUser.id).then(function () {}); }
+      if (sb && window.authUser && h.id) {
+        sb.from('posts').update({ pinned: h.pinned }).eq('id', h.id).eq('user_id', window.authUser.id).then(function (r) {
+          if (r.error) { h.pinned = prev; toast('تعذر حفظ التثبيت: ' + r.error.message); redraw(); }
+        }).catch(function (e) { h.pinned = prev; toast('تعذر حفظ التثبيت: ' + (e && e.message ? e.message : 'خطأ اتصال')); redraw(); });
+      }
     }
     b.addEventListener('click', go);
     b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') go(e); });
