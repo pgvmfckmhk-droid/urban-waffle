@@ -7415,7 +7415,7 @@ window.addEventListener('pageshow', function (e) {
     return e;
   }
   function checkLit(c) {
-    if (c.me || c.g || stkState(c) === 'lit') return;
+    if (c.me || c.g || c.real || stkState(c) === 'lit') return;
     if ((c.sm || 0) >= STK_NEED && (c.sr || 0) >= STK_NEED) {
       c.streak = (c.streak || 0) + 1; c.litDay = dayNo(); c.sm = 0; c.sr = 0; c.lost = false;
       ntFire({ t: 'stk', ch: c, text: 'اشتعل الزاجل بينكم · ' + c.streak + (c.streak === 1 ? ' يوم' : ' أيام'), go: function () { show('follow'); openMsgs(); openThread(c); } });
