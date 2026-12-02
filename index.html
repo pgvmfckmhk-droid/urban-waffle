@@ -7708,17 +7708,32 @@ window.addEventListener('pageshow', function (e) {
   function loadConvMessages(c, cb) {
     if (!sb) { if (cb) cb(); return; }
     sb.from('messages').select('id,sender_id,content,image_url,created_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).limit(300).then(function (r) {
-      if (r.data) {
-        c.m = r.data.map(function (m) {
-          var kind = m.sender_id === window.authUser.id ? 'out' : 'in';
-          var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
-          return [kind, m.content || '', fmtMsgTime(m.created_at), att];
+      var msgRows = (r.data || []).map(function (m) {
+        var kind = m.sender_id === window.authUser.id ? 'out' : 'in';
+        var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
+        return { ts: Date.parse(m.created_at) || 0, arr: [kind, m.content || '', fmtMsgTime(m.created_at), att] };
+      });
+      sb.from('doves').select('id,sender_id,kind,media_url,created_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).then(function (dr) {
+        var zq = [];
+        var doveRows = (dr.data || []).map(function (row) {
+          var mine = row.sender_id === window.authUser.id, t = fmtMsgTime(row.created_at);
+          var media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
+          var msg = [mine ? 'out' : 'in', row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t, null, media];
+          media.msg = msg; zq.push(media);
+          return { ts: Date.parse(row.created_at) || 0, arr: msg };
         });
-        var last = r.data[r.data.length - 1];
-        if (last) { c.last = last.image_url ? '📷 صورة' : (last.content || 'ابدأ المحادثة'); c.t = fmtMsgTime(last.created_at); }
-      }
-      refreshDoveProgress(c);
-      if (cb) cb();
+        var merged = msgRows.concat(doveRows).sort(function (a, b) { return a.ts - b.ts; });
+        c.m = merged.map(function (x) { return x.arr; });
+        c.zq = zq; if (zq.length) { c.k = zq[0].type; c.zn = zq.length; }
+        var lastX = merged[merged.length - 1];
+        if (lastX) {
+          var a = lastX.arr;
+          c.last = a[3] ? '📷 صورة' : (a[4] ? (a[4].type === 'video' ? '🎥 زاجلة فيديو' : '🖼️ زاجلة صورة') : (a[1] || 'ابدأ المحادثة'));
+          c.t = a[2];
+        }
+        refreshDoveProgress(c);
+        if (cb) cb();
+      }).catch(function () { c.m = msgRows.map(function (x) { return x.arr; }); refreshDoveProgress(c); if (cb) cb(); });
     }).catch(function () { if (cb) cb(); });
   }
   function loadRealChats() {
