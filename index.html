@@ -4569,7 +4569,7 @@ body.sp-off #v-spot { display: none !important; }
       </div>
       <div class="au-top">
       <form id="au-form" autocomplete="on">
-        <div class="au-fld" id="au-mail"><input id="au-em" type="email" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="اسم المستخدم أو البريد الإلكتروني"></div>
+        <div class="au-fld" id="au-mail"><input id="au-em" type="text" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="اسم المستخدم أو البريد الإلكتروني"></div>
         <div class="au-fld" id="au-pwwrap"><input id="au-pw" type="password" autocomplete="current-password" placeholder="كلمة السر"></div>
         <label class="au-ck sm"><input id="au-remember" type="checkbox" checked><span></span><small class="au-lt">حفظ معلومات تسجيل الدخول</small></label>
         <p class="au-err" id="au-e1" hidden></p>
@@ -13186,9 +13186,10 @@ body.sp-off #v-spot { display: none !important; }
         }
         if (email.indexOf('@') === -1) {
           sb.rpc('email_for_username', { uname: email }).then(function (r) {
-            if (r.error || !r.data) { cb('اسم المستخدم أو الإيميل أو كلمة السر غير صحيحة.'); return; }
+            if (r.error) { cb('خطأ دالة اسم المستخدم: ' + (r.error.message || JSON.stringify(r.error))); return; }
+            if (!r.data) { cb('اسم المستخدم أو الإيميل أو كلمة السر غير صحيحة.'); return; }
             go(r.data);
-          }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
+          }).catch(function (e2) { cb('صار خطأ بالاتصال: ' + (e2 && e2.message ? e2.message : String(e2))); });
         } else {
           go(email);
         }
