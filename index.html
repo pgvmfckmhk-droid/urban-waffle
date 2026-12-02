@@ -10363,7 +10363,9 @@ window.addEventListener('pageshow', function (e) {
     loadRealShortsFor(uid, function (rows) {
       if (gen !== ACCT_GEN || !window.authUser || window.authUser.id !== uid) return;
       MY_SH.length = 0;
-      rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة' }); });
+      /* لازم نحط c (أعداد الإعجاب/التعليق/..) فاضية بالصفر من البداية، وإلا دالة cnts() اللي مبنية للمحتوى
+         الوهمي تشوفها غير موجودة وتولّد أرقام وهمية ضخمة (آلاف الإعجابات) بدل الصفر الحقيقي. */
+      rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة', c: { like: 0, cm: 0, rp: 0, sh: 0 }, liked: false }); });
       try { renderMyShorts(); } catch (e) {}
     });
   }
