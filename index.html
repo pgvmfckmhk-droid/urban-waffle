@@ -8357,7 +8357,9 @@ window.addEventListener('pageshow', function (e) {
   }
   function chPublish(c, txt, at, by, qt, att, existingId) {
     var tx = chTime(new Date(at || Date.now()));
-    c.posts.unshift([txt, 0, String((c.mem || []).length ? Math.ceil(c.mem.length * (0.5 + Math.random() * 0.5)) : 0), tx, att || null, by || null, qt || null]); c.t = tx; chLast(c);
+    /* قناة حقيقية: تبدأ بـ0 مشاهدة حقيقية (العداد يتحدّث لاحقاً من channel_post_views)، لا رقم وهمي.
+       قناة وهمية (ديمو): نبقي نفس الرقم التقديري القديم زي ما كان، ما نغيّر شي في الوهمي. */
+    c.posts.unshift([txt, 0, c.real ? '0' : String((c.mem || []).length ? Math.ceil(c.mem.length * (0.5 + Math.random() * 0.5)) : 0), tx, att || null, by || null, qt || null]); c.t = tx; chLast(c);
     if (c.real && sb && window.authUser && c.channelId) {
       if (existingId) sb.from('channel_posts').update({ status: 'published', published_at: new Date(at || Date.now()).toISOString() }).eq('id', existingId).then(function (r) { if (r.error) toast('تعذر نشر المحتوى: ' + r.error.message); });
       else sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: window.authUser.id, content: txt || null, attachment_url: att || null, status: 'published', published_at: new Date(at || Date.now()).toISOString() }).then(function (r) { if (r.error) toast('تعذر نشر المحتوى: ' + r.error.message); });
@@ -10735,12 +10737,28 @@ window.addEventListener('pageshow', function (e) {
     if (!sb || !c.channelId) return;
     sb.from('channel_posts').select('id,author_id,content,attachment_url,status,due_at,created_at,published_at').eq('channel_id', c.channelId).order('created_at', { ascending: false }).limit(200).then(function (r) {
       var rows = r.data || [];
-      c.posts = rows.filter(function (x) { return x.status === 'published'; }).map(function (x) {
-        return [x.content || '', 0, String((c.mem || []).length ? Math.ceil(c.mem.length * (0.5 + Math.random() * 0.5)) : 0), chTime(new Date(x.published_at || x.created_at)), x.attachment_url || null, null, null];
+      var pub = rows.filter(function (x) { return x.status === 'published'; });
+      /* نبدأ بعداد مشاهدات حقيقي = 0 لكل منشور، وبعدين نجيب الأرقام الفعلية من channel_post_views
+         (بدل الرقم العشوائي اللي كان يتحسب من Math.random() × عدد الأعضاء). */
+      c.posts = pub.map(function (x) {
+        return [x.content || '', 0, '0', chTime(new Date(x.published_at || x.created_at)), x.attachment_url || null, null, null, x.id];
       });
       if (c.own) c.queue = rows.filter(function (x) { return x.status === 'queued'; }).map(function (x) { return { txt: x.content || '', due: Date.parse(x.due_at) || Date.now(), att: x.attachment_url || null, id: x.id }; }).sort(function (a, b) { return a.due - b.due; });
       chLast(c);
       if (openItem === c) openThread(c); else { renderItems(); updateBadges(); }
+      var ids = pub.map(function (x) { return x.id; }).filter(Boolean);
+      if (ids.length) {
+        /* المشترك (غير المالك) يسجّل مشاهدته الحقيقية لكل منشور يفتحه */
+        if (!c.own && window.authUser) {
+          sb.from('channel_post_views').upsert(ids.map(function (pid) { return { post_id: pid, viewer_id: window.authUser.id }; }), { onConflict: 'post_id,viewer_id' }).then(function () {}).catch(function () {});
+        }
+        sb.rpc('get_channel_post_view_counts', { p_post_ids: ids }).then(function (rv) {
+          if (rv.error) return;
+          var cnt = {}; (rv.data || []).forEach(function (row) { cnt[row.post_id] = row.cnt; });
+          c.posts.forEach(function (p) { if (p[7] && cnt[p[7]] != null) p[2] = String(cnt[p[7]]); });
+          if (openItem === c) openThread(c); else renderItems();
+        }).catch(function () {});
+      }
     }).catch(function () {});
   }
   function loadRealChannels() {
@@ -10779,7 +10797,7 @@ window.addEventListener('pageshow', function (e) {
       var c = null; CHANNELS.forEach(function (x) { if (x.real && x.channelId === row.channel_id) c = x; });
       if (!c) return;
       var tx = chTime(new Date(row.published_at || row.created_at));
-      c.posts.unshift([row.content || '', 0, String((c.mem || []).length ? Math.ceil(c.mem.length * (0.5 + Math.random() * 0.5)) : 0), tx, row.attachment_url || null, null, null]);
+      c.posts.unshift([row.content || '', 0, '0', tx, row.attachment_url || null, null, null, row.id || null]);
       c.t = tx; chLast(c);
       var ci = CHANNELS.indexOf(c); if (ci > 0) { CHANNELS.splice(ci, 1); CHANNELS.unshift(c); }
       if (openItem === c && !msgsEl.hidden) openThread(c); else { c.u = (c.u || 0) + 1; }
@@ -14908,7 +14926,9 @@ window.addEventListener('pageshow', function (e) {
     }
   };
   function ntRun(force) {
-    var realAcct = !!(sb && window.authUser), fakeSocial = { nZ: 1, nStk: 1, nLike: 1, nFollow: 1 };
+    /* nVid: فيديو حقيقي من متابَع حقيقي صار له إشعار حقيقي (تريغر notif_on_video_upload) يوصل عبر قناة الإشعارات الحقيقية.
+       nAds: يحتاج نظام إعلانات/وظائف حقيقي (ما زال وهمي) قبل ما يصير له مقابل حقيقي. */
+    var realAcct = !!(sb && window.authUser), fakeSocial = { nZ: 1, nStk: 1, nLike: 1, nFollow: 1, nVid: 1, nAds: 1 };
     var keys = NTK.filter(function (k) { return sets[k] && !(realAcct && fakeSocial[k]); }); if (!keys.length) return;
     for (var tries = 0; tries < 6; tries++) {
       var k = ntPick(keys); if (keys.length > 1 && k === NTLAST) continue;
@@ -15760,59 +15780,98 @@ window.addEventListener('pageshow', function (e) {
   dragClose(pvwEl, function () { return $('pvw-body'); }, closePvw);
   $('o-bd').innerHTML = badgeSvg('');
   $('p-gs').querySelector('.gs-k').innerHTML = badgeSvg('gs-g', 'star') + badgeSvg('on gs-o', 'star');
-  /* ---------- الزواجل القريبة ---------- */
-  var nbp = $('nbp'), nbK = 'all', nbCur = 0, nbBusy = false, nbSeen = {}, nbGen = 0;
-  var NB_F = [['نورة', 'noura'], ['سالم', 'salem'], ['مها', 'maha'], ['خالد', 'khalid'], ['لينا', 'lina'], ['فيصل', 'faisal'], ['دانة', 'dana'], ['عمر', 'omar'], ['ريم', 'reem'], ['تركي', 'turki'], ['حصة', 'hessa'], ['يوسف', 'yousef'], ['غادة', 'ghada'], ['ماجد', 'majed'], ['عائشة', 'aisha'], ['زايد', 'zayed'], ['منى', 'mona'], ['راكان', 'rakan'], ['ليلى', 'layla'], ['حمد', 'hamad'], ['جود', 'joud'], ['بدر', 'badr'], ['أمل', 'amal'], ['سعود', 'saud']];
-  var NB_L = [['الحربي', 'harbi'], ['القحطاني', 'qahtani'], ['المطيري', 'mutairi'], ['الدوسري', 'dosari'], ['الشهري', 'shehri'], ['العتيبي', 'otaibi'], ['الغامدي', 'ghamdi'], ['الزهراني', 'zahrani'], ['الراشد', 'rashid'], ['العنزي', 'anazi']];
-  var NB_EN = { noura: 'Noura', salem: 'Salem', maha: 'Maha', khalid: 'Khalid', lina: 'Lina', faisal: 'Faisal', dana: 'Dana', omar: 'Omar', reem: 'Reem', turki: 'Turki', hessa: 'Hessa', yousef: 'Yousef', ghada: 'Ghada', majed: 'Majed', aisha: 'Aisha', zayed: 'Zayed', mona: 'Mona', rakan: 'Rakan', layla: 'Layla', hamad: 'Hamad', joud: 'Joud', badr: 'Badr', amal: 'Amal', saud: 'Saud' };
-  var NB_R = { all: [0.2, 150], vc: [0.2, 5], nr: [5, 25], fr: [25, 150] };
+  /* ---------- الزواجل القريبة: حقيقية بالكامل — موقع حقيقي (اختياري، بإذن المستخدم) + تبادل ظهور ---------- */
+  var nbp = $('nbp'), nbK = 'all', nbBusy = false, nbGen = 0, nbShown = 0;
+  var nbReal = [], nbMyFollowing = {}, nbLoaded = false;
+  var NB_R = { all: [0, 999999], vc: [0, 5], nr: [5, 25], fr: [25, 999999] };
   var NB_H = { all: 'مرتبين من الأقرب للأبعد', vc: 'قريب جداً: يبعدون 5 كم أو أقل', nr: 'قريب: من 5 إلى 25 كم', fr: 'بعيد: أكثر من 25 كم' };
-  function nbPick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function nbDist(d) { return d < 1 ? Math.max(1, Math.round(d * 10)) * 100 + ' م' : (Math.round(d * 10) / 10) + ' كم'; }
-  function nbGenBatch(n) {
-    var out = [], lo = NB_R[nbK][0], hi = NB_R[nbK][1], ds = [], i;
-    for (i = 0; i < n; i++) {
-      if (nbK === 'all') { nbCur = Math.min(hi, (nbCur || lo) * (1.12 + Math.random() * .3) + Math.random() * .3); ds.push(nbCur); }
-      else ds.push(lo + Math.random() * (hi - lo));
-    }
-    ds.sort(function (a, b) { return a - b; });
-    for (i = 0; i < n; i++) {
-      var f = nbPick(NB_F), l = nbPick(NB_L), hd = f[1] + '.' + l[1] + (10 + Math.floor(Math.random() * 89));
-      if (nbSeen[hd]) { i--; continue; } nbSeen[hd] = 1;
-      var en = Math.random() < .4, nm = en ? NB_EN[f[1]] + ' ' + l[1].charAt(0).toUpperCase() + l[1].slice(1) : f[0] + ' ' + l[0];
-      var pp = [nm, hd, Math.floor(Math.random() * 120)]; NBPOOL[hd] = pp;
-      out.push({ p: pp, d: ds[i], v: Math.random() < .15 });
-    }
-    return out;
+  function nbFilteredList() {
+    var lo = NB_R[nbK][0], hi = NB_R[nbK][1];
+    return nbReal.filter(function (u) { return u.d >= lo && u.d <= hi; });
   }
-  function nbRow(u) {
-    var li = el('li', 'person'), p = u.p, tier = u.d <= 5 ? 'vc' : u.d <= 25 ? 'nr' : 'fr';
-    var av = el('div', 'pav'); av.innerHTML = personAvatar(p[2]);
-    var tx = el('div', 'pn'), n = el('span', 'pname'); n.textContent = p[0]; if (u.v) n.appendChild(vbEl());
+  function nbSyncFollowState(cb) {
+    var ids = nbReal.map(function (u) { return u.uid; });
+    nbMyFollowing = {};
+    if (!ids.length || !sb || !window.authUser) { if (cb) cb(); return; }
+    sb.from('follows').select('following_id').eq('follower_id', window.authUser.id).in('following_id', ids).then(function (r) {
+      (r.data || []).forEach(function (row) { nbMyFollowing[row.following_id] = true; });
+      if (cb) cb();
+    }).catch(function () { if (cb) cb(); });
+  }
+  function nbFetchReal(cb) {
+    var gen = nbGen;
+    if (!sb || !window.authUser) { nbReal = []; if (cb) cb(); return; }
+    if (!navigator.geolocation) { nbReal = []; toast('متصفحك ما يدعم تحديد الموقع'); if (cb) cb(); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      if (gen !== nbGen) return;
+      var lat = pos.coords.latitude, lng = pos.coords.longitude;
+      sb.from('user_locations').upsert({ user_id: window.authUser.id, lat: Math.round(lat * 1000) / 1000, lng: Math.round(lng * 1000) / 1000, visible: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {
+        if (gen !== nbGen) return;
+        sb.rpc('get_nearby_users', { p_lat: lat, p_lng: lng }).then(function (r) {
+          if (gen !== nbGen) return;
+          if (r.error) { nbReal = []; toast('تعذر جلب القريبين: ' + r.error.message); if (cb) cb(); return; }
+          nbReal = (r.data || []).map(function (row) { return { uid: row.user_id, n: row.name || row.username, h: row.username, avatarUrl: row.avatar_url || '', verified: !!row.verified, d: Number(row.distance_km) || 0 }; });
+          nbLoaded = true;
+          nbSyncFollowState(cb);
+        }).catch(function () { if (gen === nbGen) { nbReal = []; if (cb) cb(); } });
+      }).catch(function () { if (gen === nbGen) { nbReal = []; if (cb) cb(); } });
+    }, function (err) {
+      if (gen !== nbGen) return;
+      nbReal = []; nbLoaded = true;
+      toast(err && err.code === 1 ? 'لازم تسمح بالوصول لموقعك عشان نلقى لك القريبين' : 'تعذر تحديد موقعك');
+      if (cb) cb();
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+  }
+  function nbRowReal(u) {
+    var li = el('li', 'person'), tier = u.d <= 5 ? 'vc' : u.d <= 25 ? 'nr' : 'fr', busy = false;
+    var av = el('div', 'pav'); av.innerHTML = avatarHtml({ real: true, avatarUrl: u.avatarUrl });
+    var tx = el('div', 'pn'), n = el('span', 'pname'); n.textContent = u.n; if (u.verified) n.appendChild(vbEl());
     var d = el('span', 'nb-d ' + tier); d.textContent = (tier === 'vc' ? 'قريب جداً · ' : '') + 'يبعد ' + nbDist(u.d);
     tx.appendChild(n); tx.appendChild(d);
     var act = el('div', 'pact'), b = el('button', 'pbtn add', ADD_ICO);
-    function paint() { var on = !!FOL[p[1]]; b.className = 'pbtn ' + (on ? 'on' : 'add'); b.innerHTML = on ? OK_ICO : ADD_ICO; b.setAttribute('aria-label', (on ? 'تمت إضافة ' : 'إضافة ') + p[0]); }
-    paint();
-    b.addEventListener('click', function (e) { e.stopPropagation(); if (sets.nearby === false) return; setFollow(p, !FOL[p[1]]); paint(); toast(FOL[p[1]] ? 'تمت إضافة ' + p[0] : 'انحذفت الإضافة'); });
+    function paintBtn() { var on = !!nbMyFollowing[u.uid]; b.className = 'pbtn ' + (on ? 'on' : 'add'); b.innerHTML = on ? OK_ICO : ADD_ICO; b.setAttribute('aria-label', (on ? 'تمت إضافة ' : 'إضافة ') + u.n); }
+    paintBtn();
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (busy || !sb || !window.authUser) return; busy = true;
+      var on = !!nbMyFollowing[u.uid];
+      if (on) {
+        nbMyFollowing[u.uid] = false; paintBtn();
+        sb.from('follows').delete().eq('follower_id', window.authUser.id).eq('following_id', u.uid).then(function () { busy = false; toast('انحذفت الإضافة'); }).catch(function () { busy = false; nbMyFollowing[u.uid] = true; paintBtn(); });
+      } else {
+        nbMyFollowing[u.uid] = true; paintBtn();
+        sb.from('follows').insert({ follower_id: window.authUser.id, following_id: u.uid }).then(function (r) { busy = false; if (r.error) { nbMyFollowing[u.uid] = false; paintBtn(); } else toast('تمت إضافة ' + u.n); }).catch(function () { busy = false; nbMyFollowing[u.uid] = false; paintBtn(); });
+      }
+    });
     act.appendChild(b);
     li.appendChild(av); li.appendChild(tx); li.appendChild(act);
-    li.addEventListener('click', function () { openUpf(p[1]); });
+    li.addEventListener('click', function () { openRealProfile({ real: true, otherId: u.uid, n: u.n, h: u.h, avatarUrl: u.avatarUrl, verified: u.verified, bio: '' }); });
     return li;
   }
   function nbMore(first) {
     var body = $('nbp-body'), ul = body.querySelector('ul'), gen = nbGen;
-    if (nbBusy || !ul) return; nbBusy = true;
+    if (nbBusy || !ul) return;
+    var list = nbFilteredList();
+    if (!first && nbShown >= list.length) return;
+    nbBusy = true;
     var ld = el('div', 'nbp-ld', '<span class="nbp-rd"><i></i><i></i><i></i></span><span></span>'); ld.lastChild.textContent = first ? 'يبحث عن زواجل قريبة…' : 'يبحث عن زواجل جديدة…';
     body.appendChild(ld);
     setTimeout(function () {
       if (gen !== nbGen) return;
-      ld.remove(); nbGenBatch(8).forEach(function (u) { ul.appendChild(nbRow(u)); }); nbBusy = false;
-      if (body.scrollHeight <= body.clientHeight + 120) nbMore();
-    }, first ? 1000 : 750);
+      ld.remove();
+      if (!list.length) {
+        if (!ul.children.length) { var e = el('li', 'usr-empty'); e.textContent = nbLoaded ? 'ما فيه زواجل قريبة منك الحين' : ''; ul.appendChild(e); }
+        nbBusy = false; return;
+      }
+      var batch = list.slice(nbShown, nbShown + 8); nbShown += batch.length;
+      batch.forEach(function (u) { ul.appendChild(nbRowReal(u)); }); nbBusy = false;
+      if (body.scrollHeight <= body.clientHeight + 120 && nbShown < list.length) nbMore();
+    }, first ? 900 : 500);
   }
   function nbRender() {
-    var on = sets.nearby !== false, body = $('nbp-body'); nbGen++; nbBusy = false; nbCur = 0; nbSeen = {};
+    var on = sets.nearby !== false, body = $('nbp-body'); nbGen++; nbBusy = false; nbShown = 0;
+    var gen = nbGen;
     $('nbp-vis').setAttribute('aria-checked', String(on)); $('nbp-seg').hidden = !on; $('nbp-hint').textContent = on ? NB_H[nbK] + ' · ارجع للأعلى يبحث من جديد' : '';
     body.innerHTML = ''; body.scrollTop = 0;
     if (!on) {
@@ -15821,28 +15880,33 @@ window.addEventListener('pageshow', function (e) {
       em.querySelector('button').addEventListener('click', function () { sets.nearby = true; saveSets(); toast('تم تفعيل الظهور'); nbRender(); });
       body.appendChild(em); return;
     }
-    var ul = el('ul', 'people'); ul.style.paddingBottom = '8px'; body.appendChild(ul); nbMore(true);
-  }
-  var nbTm = 0, nbSent = 0;
-  function nbIncoming(d, min, quiet) {
-    var u = nbGenBatch(1)[0]; u.d = d;
-    if (quiet) { NOTES.push({ t: 'near', k: 'bell', h: u.p[1], text: 'أضافك', d: nbDist(d), min: min, un: true }); ahwBadge(); if (!$('m-notes').hidden) notesRender(); }
-    else ntFire({ t: 'near', h: u.p[1], text: 'أضافك زاجل قريب · يبعد ' + nbDist(d), d: nbDist(d), go: function () { openUpf(u.p[1]); } });
+    if (!sb || !window.authUser) {
+      var e2 = el('div', 'nbp-em', '<h3>سجّل دخولك</h3><p>لازم تسجّل الدخول عشان تستخدم البحث القريب وتظهر للناس القريبين منك.</p>');
+      body.appendChild(e2); return;
+    }
+    var ul = el('ul', 'people'); ul.style.paddingBottom = '8px'; body.appendChild(ul);
+    nbFetchReal(function () { if (gen !== nbGen) return; nbMore(true); });
   }
   function nbStart() {
-    clearInterval(nbTm); nbSent = 0;
-    nbTm = setInterval(function () { if (nbp.hidden || sets.nearby === false || nbSent >= 3) { if (nbp.hidden || nbSent >= 3) clearInterval(nbTm); return; } nbSent++; nbIncoming(0.3 + Math.random() * 7, 0); }, 8000);
+    /* فعلياً ما فيه أي تفعيل تلقائي هنا — القريبين يتحدثون فقط لما المستخدم يفتح اللوحة بنفسه ويوافق على إذن الموقع.
+       لا إشعارات ولا أشخاص يظهرون بدون تفاعل حقيقي من المستخدمين الفعليين. */
   }
-  nbIncoming(0.8, 22, true);
   $('nb-open').addEventListener('click', function (e) { e.stopPropagation(); nbp.hidden = false; nbRender(); nbStart(); });
-  $('nbp-back').addEventListener('click', function () { nbp.hidden = true; nbGen++; nbBusy = false; clearInterval(nbTm); });
-  $('nbp-vis').addEventListener('click', function () { var on = sets.nearby !== false; sets.nearby = !on; saveSets(); toast(on ? 'تم إيقاف الظهور في البحث القريب' : 'تم تفعيل الظهور'); nbRender(); });
-  $('nbp-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; nbK = b.getAttribute('data-k'); [].forEach.call($('nbp-seg').children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); nbRender(); });
+  $('nbp-back').addEventListener('click', function () { nbp.hidden = true; nbGen++; nbBusy = false; });
+  $('nbp-vis').addEventListener('click', function () {
+    var on = sets.nearby !== false; sets.nearby = !on; saveSets();
+    toast(on ? 'تم إيقاف الظهور في البحث القريب' : 'تم تفعيل الظهور');
+    if (on && sb && window.authUser) sb.from('user_locations').update({ visible: false }).eq('user_id', window.authUser.id).then(function () {}).catch(function () {});
+    nbRender();
+  });
+  $('nbp-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; nbK = b.getAttribute('data-k'); [].forEach.call($('nbp-seg').children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); nbShown = 0; var body = $('nbp-body'), ul = body.querySelector('ul'); if (ul) { ul.innerHTML = ''; nbMore(true); } });
   var nbMax = 0, nbY0 = null;
   function nbRefresh() {
     var body = $('nbp-body'), ul = body.querySelector('ul'); if (!ul || sets.nearby === false) return;
-    nbGen++; nbBusy = false; nbCur = 0; nbMax = 0; ul.innerHTML = ''; var o = body.querySelector('.nbp-ld'); if (o) o.remove();
-    body.scrollTop = 0; nbMore(true);
+    nbGen++; nbBusy = false; nbShown = 0; nbMax = 0; ul.innerHTML = ''; var o = body.querySelector('.nbp-ld'); if (o) o.remove();
+    body.scrollTop = 0;
+    var gen = nbGen;
+    nbFetchReal(function () { if (gen !== nbGen) return; nbMore(true); });
   }
   $('nbp-body').addEventListener('scroll', function () {
     var b = $('nbp-body'); if (sets.nearby === false) return;
