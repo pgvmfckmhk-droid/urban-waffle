@@ -6564,17 +6564,24 @@ window.addEventListener('pageshow', function (e) {
     }).filter(function (x) { return matches(x); });
   }
   function myExploreItems() {
-    return myShortExplore().concat(myPosts.map(function (p) {
+    var out = myShortExplore().concat(myPosts.map(function (p) {
       if (!p.mk) p.mk = ++mkN;
       var it = { real: p, cap: p.cap || (p.type === 'video' ? 'فيديو جديد' : (p.text ? 'منشور' : 'صورة جديدة')), by: mineBy() };
       var x = px(it);
-      x.kind = 'post'; x.n = 0; x.url = p.text ? null : p.url; x.vtype = p.type; x.mine = true; x.multi = false; x.big = false;
+      x.kind = 'post'; x.n = 0; x.url = p.text ? null : p.url; x.vtype = p.type; x.mine = true;
       x.meta = 'الآن';
       /* نفس ملاحظة الشورتات فوق: لازم real:true ومعرّف حقيقي عشان الضغط على منشورك الحقيقي في استكشاف يفتحه
          بعارض المنشورات الحقيقي، مو عارض الوهمي القديم. */
       x.real = true; x.id = p.id;
       return x;
     }).filter(function (x) { return matches(x); }));
+    /* منشوراتك وشورتاتك الحقيقية كانت دايمًا تطلع بشكل مربّع ثابت (plain) لأن الأعلام (big/tall/alt/multi) كانت
+       مثبّتة يدويًا بدل ما تُحسب حسب ترتيب العنصر زي باقي عناصر استكشف الحقيقية (mapExploreRow). نحسبها هنا بنفس
+       المعادلة بالضبط حسب ترتيب العنصر بين عناصرك الخاصة، عشان منشورك/شورتك ياخذ نفس تنوع الأشكال مثل أي حساب ثاني. */
+    out.forEach(function (x, n) {
+      x.big = n % 13 === 5; x.tall = !x.big && n % 7 === 2; x.alt = x.big && Math.floor(n / 13) % 2 === 1; x.multi = n % 4 === 0;
+    });
+    return out;
   }
   var XQ_FETCHING = false;
   var XGRID_GEN = 0; /* يتزايد كل ما تصفّر شبكة الاستكشاف (renderAll)، عشان أي رد شبكة متأخر من نسخة قديمة من الشبكة ينترفض ويتجاهل بدل ما يتكرر فوق المحتوى الجديد */
@@ -10356,19 +10363,21 @@ window.addEventListener('pageshow', function (e) {
       try { renderMyShorts(); } catch (e) {}
     });
   }
-  function syncRealShort(dataUrl, caption) {
-    if (!sb || !window.authUser || !dataUrl) return;
+  function syncRealShort(dataUrl, caption, cb) {
+    /* cb(ok, errMsg) اختياري: يفيد المتصل يعرف فعليًا هل الرفع نجح قبل ما يبشّر المستخدم أو يحدّث الواجهة،
+       بدل ما نطلع توست "نجح" فوري وهمي والرفع لسى شغال بالخلفية وممكن يفشل بصمت. */
+    if (!sb || !window.authUser || !dataUrl) { if (cb) cb(false, 'لا يوجد اتصال'); return; }
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
       var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.mp4';
       return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
-        if (up.error) { toast('تعذر رفع الشورت: ' + up.error.message); return; }
+        if (up.error) { toast('تعذر رفع الشورت: ' + up.error.message); if (cb) cb(false, up.error.message); return; }
         var pub = sb.storage.from('chat-images').getPublicUrl(path);
         return sb.from('shorts').insert({ user_id: window.authUser.id, media_url: pub.data.publicUrl, caption: caption || null, created_at: new Date().toISOString() }).then(function (r) {
-          if (r.error) toast('تعذر نشر الشورت: ' + r.error.message);
-          else { toast('✓ انضاف الشورت للسيرفر'); syncMyShortsFromServer(); }
+          if (r.error) { toast('تعذر نشر الشورت: ' + r.error.message); if (cb) cb(false, r.error.message); }
+          else { syncMyShortsFromServer(); if (cb) cb(true); }
         });
       });
-    }).catch(function () { toast('تعذر رفع الشورت'); });
+    }).catch(function (e) { toast('تعذر رفع الشورت'); if (cb) cb(false, e && e.message); });
   }
   function deleteRealShort(id, cb) {
     if (!sb || !window.authUser || !id) { cb(false); return; }
@@ -10774,10 +10783,16 @@ window.addEventListener('pageshow', function (e) {
   function addShort() {
     var cap = $('pre-cap').value.trim();
     if (sb && window.authUser) {
-      syncRealShort(cur.url, cap);
-      finish('انرفع الشورت في Short SYW');
-      var tm0 = document.querySelector('.tab[data-view="me"]'); if (tm0) tm0.click();
-      showMeTab(1);
+      /* ما نبشّر بالنجاح ولا نروح لتبويب "أنا" إلا بعد ما يتأكد الرفع فعليًا نجح، عشان لو فشل (مشكلة شبكة أو صلاحيات)
+         يوصل توست الخطأ الحقيقي بدل توست نجاح وهمي والشورت أصلاً ما انرفع. */
+      toast('جاري رفع الشورت…');
+      syncRealShort(cur.url, cap, function (ok) {
+        if (!ok) return;
+        finish('انرفع الشورت في Short SYW');
+        var tm0 = document.querySelector('.tab[data-view="me"]'); if (tm0) tm0.click();
+        showMeTab(1);
+      });
+      closePre();
       return;
     }
     var it = { mine: true, real: true, ai: 0, by: mineBy(), title: cap || 'شورت جديد', seed: 5000 + (++shN) * 7, url: cur.url, meta: '0 مشاهدة' };
