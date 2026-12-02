@@ -5574,10 +5574,9 @@ body.sp-off #v-spot { display: none !important; }
       });
     }).catch(function () { toast('تعذر رفع المنشور'); });
   }
-  function loadRealPostsFor(userId, cb) {
+  function loadRealPostsFor(userId, cb, onErr) {
     if (!sb || !userId) { cb([]); return; }
-    sb.from('posts').select('id,kind,media_url,caption,created_at,pinned,view_count').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
-      var rows = r.data || [];
+    function finish(rows) {
       var textIds = rows.filter(function (row) { return row.kind === 'text'; }).map(function (row) { return row.id; });
       loadRealThreadParts(textIds, function (partsMap) {
         cb(rows.map(function (row) {
@@ -5595,7 +5594,18 @@ body.sp-off #v-spot { display: none !important; }
           };
         }));
       });
-    }).catch(function () { cb([]); });
+    }
+    sb.from('posts').select('id,kind,media_url,caption,created_at,pinned,view_count').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
+      if (r.error) {
+        /* عمود pinned/view_count قد ما يكون موجود بعد — نجرب استعلام أساسي بدون هالأعمدة بدل ما نفرّغ منشورات المستخدم بالغلط */
+        sb.from('posts').select('id,kind,media_url,caption,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r2) {
+          if (r2.error) { if (onErr) onErr(r2.error); else toast('تعذر تحميل منشوراتك: ' + r2.error.message); return; }
+          finish((r2.data || []).map(function (row) { row.pinned = false; row.view_count = 0; return row; }));
+        }).catch(function (e) { if (onErr) onErr(e); });
+        return;
+      }
+      finish(r.data || []);
+    }).catch(function (e) { if (onErr) onErr(e); });
   }
   function syncMyPostsFromServer() {
     if (!sb || !window.authUser) return;
@@ -10262,10 +10272,17 @@ body.sp-off #v-spot { display: none !important; }
   /* ---------- شورتات وفيديوهات حقيقية من السيرفر ---------- */
   function loadRealShortsFor(userId, cb) {
     if (!sb || !userId) { cb([]); return; }
+    function map(rows) { return rows.map(function (row) { return { id: row.id, url: row.media_url, title: row.caption || 'شورت', t: Date.parse(row.created_at), view_count: row.view_count || 0 }; }); }
     sb.from('shorts').select('id,media_url,caption,created_at,view_count').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
-      if (r.error) { cb([]); return; }
-      cb((r.data || []).map(function (row) { return { id: row.id, url: row.media_url, title: row.caption || 'شورت', t: Date.parse(row.created_at), view_count: row.view_count || 0 }; }));
-    }).catch(function () { cb([]); });
+      if (r.error) {
+        sb.from('shorts').select('id,media_url,caption,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r2) {
+          if (r2.error) { toast('تعذر تحميل شورتاتك: ' + r2.error.message); return; }
+          cb(map(r2.data || []));
+        }).catch(function () {});
+        return;
+      }
+      cb(map(r.data || []));
+    }).catch(function () {});
   }
   function syncMyShortsFromServer() {
     if (!sb || !window.authUser) return;
@@ -10295,10 +10312,17 @@ body.sp-off #v-spot { display: none !important; }
   }
   function loadRealVideosFor(userId, cb) {
     if (!sb || !userId) { cb([]); return; }
+    function map(rows) { return rows.map(function (row) { return { id: row.id, url: row.media_url, title: row.title || 'فيديو', t: Date.parse(row.created_at), view_count: row.view_count || 0 }; }); }
     sb.from('videos').select('id,media_url,title,created_at,view_count').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
-      if (r.error) { cb([]); return; }
-      cb((r.data || []).map(function (row) { return { id: row.id, url: row.media_url, title: row.title || 'فيديو', t: Date.parse(row.created_at), view_count: row.view_count || 0 }; }));
-    }).catch(function () { cb([]); });
+      if (r.error) {
+        sb.from('videos').select('id,media_url,title,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r2) {
+          if (r2.error) { toast('تعذر تحميل فيديوهاتك: ' + r2.error.message); return; }
+          cb(map(r2.data || []));
+        }).catch(function () {});
+        return;
+      }
+      cb(map(r.data || []));
+    }).catch(function () {});
   }
   var REAL_VIDEOS_CACHE = {};
   function cacheRealVideos(list) { list.forEach(function (v) { if (v.id) REAL_VIDEOS_CACHE[v.id] = v; }); }
