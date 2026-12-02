@@ -5481,10 +5481,8 @@ body.sp-off #v-spot { display: none !important; }
   })();
 
   function num(id) { var v = parseInt($(id).value, 10); return isNaN(v) || v < 0 ? 0 : v; }
-  $('save-btn').addEventListener('click', function () {
+  function finishSaveProfile(nu) {
     state.name = $('i-name').value.trim() || defaults.name;
-    var nu = $('i-user').value.trim().replace(/^@+/, '').replace(/\s+/g, '_') || defaults.user;
-    if (nu !== state.user && isReserved(nu)) { toast('هذا المعرّف محجوز، اختر غيره'); return; }
     state.user = nu;
     state.bio = $('i-bio').value.trim();
     state.followers = num('i-followers');
@@ -5500,12 +5498,30 @@ body.sp-off #v-spot { display: none !important; }
     closeSheet();
     toast(ok ? 'تم الحفظ' : 'تم التعديل، لكن ما انحفظ على هذا الجهاز');
     syncProfileToServer();
+  }
+  $('save-btn').addEventListener('click', function () {
+    var nu = $('i-user').value.trim().replace(/^@+/, '').replace(/\s+/g, '_') || defaults.user;
+    if (nu !== state.user && isReserved(nu)) { toast('هذا المعرّف محجوز، اختر غيره'); return; }
+    if (nu !== state.user && sb && window.authUser) {
+      var btn = $('save-btn'); var old = btn.textContent; btn.disabled = true; btn.textContent = 'جارٍ التحقق...';
+      sb.from('profiles').select('id').ilike('username', nu).neq('id', window.authUser.id).limit(1).then(function (chk) {
+        btn.disabled = false; btn.textContent = old;
+        if (chk.error) { toast('تعذر التحقق من اسم المستخدم: ' + chk.error.message); return; }
+        if (chk.data && chk.data.length) { toast('اسم المستخدم "@' + nu + '" مستخدم من حساب ثاني. اختر اسم غيره.'); return; }
+        finishSaveProfile(nu);
+      }).catch(function (e) { btn.disabled = false; btn.textContent = old; toast('خطأ اتصال: ' + (e && e.message ? e.message : 'unknown')); });
+      return;
+    }
+    finishSaveProfile(nu);
   });
   function syncProfileToServer() {
     if (!sb || !window.authUser) return;
     function doUpsert(avatarUrl, coverUrl) {
       sb.from('profiles').upsert({ id: window.authUser.id, name: state.name, username: state.user, bio: state.bio || '', avatar_url: avatarUrl || null, cover_url: coverUrl || null }).then(function (r) {
-        if (r.error) toast('تعذر مزامنة الملف: ' + r.error.message);
+        if (r.error) {
+          if (r.error.code === '23505' || /duplicate|unique/i.test(r.error.message || '')) toast('اسم المستخدم "@' + state.user + '" مستخدم من حساب ثاني. غيّره من تعديل الملف الشخصي.');
+          else toast('تعذر مزامنة الملف: ' + r.error.message);
+        }
       });
     }
     function uploadIfNeeded(val, tag, cb) {
@@ -13405,25 +13421,44 @@ body.sp-off #v-spot { display: none !important; }
     }
     ['au-nm', 'au-us', 'au-bd', 'au-ag'].forEach(function (id) { $(id).addEventListener('input', syncP); $(id).addEventListener('change', syncP); });
     $('au-pv').innerHTML = SILHOUETTE;
+    function finishNewAccount(nm, us) {
+      state.name = nm; state.user = us; if (pic) state.avatar = pic;
+      try { render(); renderAll(true); } catch (e) {}
+      persist();
+      try { localStorage.setItem(RK, '1'); } catch (e) {}
+      au.hidden = true; $('login').hidden = true;
+      toast('أهلاً فيك في Your World');
+    }
     function done() {
       if (mode === 'new') {
         var nm = $('au-nm').value.trim(), us = $('au-us').value.trim().replace(/^@+/, '');
         var bad = modCheck(nm + ' ' + us); if (bad) { $('au-e3').textContent = bad; $('au-e3').hidden = false; step('profile'); return; }
-        state.name = nm; state.user = us; if (pic) state.avatar = pic;
-        try { render(); renderAll(true); } catch (e) {}
-        persist();
-        if (sb && authUser) {
+        if (!sb || !authUser) { toast('تحذير: ' + (sb ? 'ما فيه جلسة مستخدم (authUser فاضي)' : 'ما فيه اتصال sb')); return; }
+        var goBtn = $('au-go'); goBtn.disabled = true; var goOld = goBtn.textContent; goBtn.textContent = 'جارٍ التحقق...';
+        sb.from('profiles').select('id').ilike('username', us).neq('id', authUser.id).limit(1).then(function (chk) {
+          if (chk.error) { goBtn.disabled = false; goBtn.textContent = goOld; toast('تعذر التحقق من اسم المستخدم: ' + chk.error.message); return; }
+          if (chk.data && chk.data.length) {
+            goBtn.disabled = false; goBtn.textContent = goOld;
+            $('au-e3').textContent = 'اسم المستخدم "@' + us + '" مستخدم من حساب ثاني. اختر اسم غيره.'; $('au-e3').hidden = false; step('profile');
+            return;
+          }
           sb.from('profiles').upsert({ id: authUser.id, name: nm, username: us }).then(function (rr) {
-            if (rr.error) { dbgShow('UPSERT ERROR: ' + rr.error.message + (rr.error.code ? ' (code=' + rr.error.code + ')' : '')); toast('خطأ بالحفظ: ' + rr.error.message); }
-            else dbgShow('UPSERT OK');
-          }).catch(function (e) { dbgShow('UPSERT CATCH: ' + (e && e.message ? e.message : String(e))); toast('خطأ اتصال: ' + (e && e.message ? e.message : 'unknown')); });
-        } else {
-          toast('تحذير: ' + (sb ? 'ما فيه جلسة مستخدم (authUser فاضي)' : 'ما فيه اتصال sb'));
-        }
+            goBtn.disabled = false; goBtn.textContent = goOld;
+            if (rr.error) {
+              if (rr.error.code === '23505' || /duplicate|unique/i.test(rr.error.message || '')) {
+                $('au-e3').textContent = 'اسم المستخدم "@' + us + '" مستخدم من حساب ثاني. اختر اسم غيره.'; $('au-e3').hidden = false; step('profile'); return;
+              }
+              dbgShow('UPSERT ERROR: ' + rr.error.message + (rr.error.code ? ' (code=' + rr.error.code + ')' : '')); toast('خطأ بالحفظ: ' + rr.error.message); return;
+            }
+            dbgShow('UPSERT OK');
+            finishNewAccount(nm, us);
+          }).catch(function (e) { goBtn.disabled = false; goBtn.textContent = goOld; dbgShow('UPSERT CATCH: ' + (e && e.message ? e.message : String(e))); toast('خطأ اتصال: ' + (e && e.message ? e.message : 'unknown')); });
+        }).catch(function (e) { goBtn.disabled = false; goBtn.textContent = goOld; toast('خطأ اتصال: ' + (e && e.message ? e.message : 'unknown')); });
+        return;
       }
       try { localStorage.setItem(RK, '1'); } catch (e) {}
       au.hidden = true; $('login').hidden = true;
-      toast(mode === 'new' ? 'أهلاً فيك في Your World' : 'أهلاً بعودتك');
+      toast('أهلاً بعودتك');
     }
     var DOCS = {
       terms: ['شروط الاستخدام', [
