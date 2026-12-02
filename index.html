@@ -5793,6 +5793,31 @@ window.addEventListener('pageshow', function (e) {
       if (cb) cb(true);
     }).catch(function () { toast('تعذر تحديث الجمهور'); if (cb) cb(false); });
   }
+  /* ---------- حكايات المتابَعين الحقيقية: حلقة الرئيسية + شبكة عالمك ---------- */
+  var WORLD_STORIES = [], WSTORY_GEN = 0;
+  function loadWorldStories(cb) {
+    if (!sb || !window.authUser) { WORLD_STORIES = []; if (cb) cb(); return; }
+    var gen = ++WSTORY_GEN;
+    sb.rpc('get_following_stories', { p_viewer: window.authUser.id }).then(function (r) {
+      if (gen !== WSTORY_GEN) return;
+      if (r.error) { WORLD_STORIES = []; if (cb) cb(); return; }
+      var byUser = {}, order = [];
+      (r.data || []).forEach(function (row) {
+        if (!byUser[row.user_id]) { byUser[row.user_id] = { real: true, otherId: row.user_id, name: row.name || row.username, handle: row.username, avatarUrl: row.avatar_url || '', verified: !!row.verified, items: [], hasUnseen: false }; order.push(byUser[row.user_id]); }
+        var g = byUser[row.user_id];
+        g.items.push({ id: row.story_id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, t: Date.parse(row.created_at), audience: row.audience || 'all' });
+        if (!row.seen) g.hasUnseen = true;
+      });
+      order.sort(function (a, b) { return (b.hasUnseen ? 1 : 0) - (a.hasUnseen ? 1 : 0); });
+      order.forEach(function (g, idx) { g.i = idx; g.ai = idx; g.key = 'rw' + g.otherId; g.seed = (idx + 1) * 43 + 500; });
+      WORLD_STORIES = order;
+      if (cb) cb();
+    }).catch(function () { if (gen === WSTORY_GEN) WORLD_STORIES = []; if (cb) cb(); });
+  }
+  function markStorySeen(storyId) {
+    if (!sb || !window.authUser || !storyId) return;
+    sb.from('story_views').upsert({ story_id: storyId, viewer_id: window.authUser.id }, { onConflict: 'story_id,viewer_id' }).then(function () {}).catch(function () {});
+  }
   /* ---------- الأوسمة الحقيقية: إهداء وعرض حقيقي بين المستخدمين ---------- */
   function giftRealBadge(toUid, toName, badge, note, cert) {
     if (!sb || !window.authUser || !toUid) return;
@@ -5967,13 +5992,7 @@ window.addEventListener('pageshow', function (e) {
     }).filter(function (q) { return !isBlocked(q.handle); }));
   }
   function queueFromMine() { return [{ me: true, q: true, name: 'قصتك', seed: 2002 }]; }
-  function queueFromWorld() {
-    var out = [];
-    FOLLOWING.forEach(function (p, i) {
-      if (fActive(i)) out.push({ me: false, i: i, ai: FOLLOWERS.length + i, name: p[0], handle: p[1], seed: (i + 1) * 43 + 500, key: 'w' + i });
-    });
-    return out;
-  }
+  function queueFromWorld() { return WORLD_STORIES; }
   var qa = 0, qs = 0, elapsed = 0, paused = false, lastT = 0, raf = 0, storyFocus = null;
   var PAL = ['#F4F4F5', '#D4D4D8', '#A1A1AA', '#71717A', '#3F3F46', '#18181B'];
 
@@ -6052,7 +6071,7 @@ window.addEventListener('pageshow', function (e) {
     $('s-time').textContent = q.real ? (q.items[qs] ? agoText(q.items[qs].t) : '') : q.q ? (myQ[qs] ? agoText(myQ[qs].t) + ' · ' + audText(myQ[qs].aud || { mode: 'all', ids: [] }) : '') : q.me ? (qs < myStories.length ? 'الآن · ' + audText(myStories[qs].aud || { mode: 'all', ids: [] }) : 'الآن') : q.key ? agoText(FPOST[q.i]) + (wAud(q.i) === 'some' ? ' · مجموعة محددة وأنت منها' : '') : 'قبل ' + (1 + ((q.i * 3 + qs) % 11)) + ' س';
     if (q.real) {
       media.innerHTML = '';
-      if (q.items[qs]) media.appendChild(mediaEl(q.items[qs], false));
+      if (q.items[qs]) { media.appendChild(mediaEl(q.items[qs], false)); markStorySeen(q.items[qs].id); }
     } else if (q.q) {
       media.innerHTML = '';
       if (myQ[qs]) media.appendChild(mediaEl(myQ[qs], false));
@@ -6206,36 +6225,38 @@ window.addEventListener('pageshow', function (e) {
   function fActive(i) { return FPOST[i] + STORY_TTL > Date.now() && wAud(i) !== 'hide'; }
   function agoText(ts) { var m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); return m < 1 ? 'الآن' : m < 60 ? 'قبل ' + m + ' د' : 'قبل ' + Math.floor(m / 60) + ' س'; }
   function pruneQ() { var n = Date.now(), k = myQ.length; myQ = myQ.filter(function (q) { return !q.t || q.t + STORY_TTL > n; }); return k !== myQ.length; }
-  function worldSig() { return FOLLOWING.map(function (p, i) { return fActive(i) ? 1 : 0; }).join('') + myQ.length; }
+  function worldSig() { return WORLD_STORIES.map(function (g) { return g.hasUnseen ? 1 : 0; }).join('') + '|' + WORLD_STORIES.length + '|' + myQ.length; }
   var wSig = '';
   function renderWorld() {
     var row = $('w-row'), grid = $('w-grid'), cards = [];
     row.innerHTML = ''; grid.innerHTML = '';
-    FOLLOWING.forEach(function (p, i) {
-      if (!fActive(i)) return;
-      var key = 'w' + i;
-      var open = function () { var q = queueFromWorld(), pos = 0; q.forEach(function (x, j) { if (x.i === i) pos = j; }); openStory(q, pos); };
+    WORLD_STORIES.forEach(function (g, i) {
+      var key = g.key;
+      var open = function () { var q = queueFromWorld(), pos = 0; q.forEach(function (x, j) { if (x.otherId === g.otherId) pos = j; }); openStory(q, pos); };
+      var av0 = g.avatarUrl ? '<img alt="" src="' + g.avatarUrl.replace(/"/g, '') + '">' : SILHOUETTE;
 
       var b = document.createElement('button');
       b.className = 'wstory';
       b.setAttribute('data-key', key);
-      b.innerHTML = '<span class="wring"><span class="wav">' + personAvatar(FOLLOWERS.length + i) + '</span></span><span class="wname"></span>';
-      b.querySelector('.wname').textContent = p[0].split(' ')[0];
+      b.innerHTML = '<span class="wring"><span class="wav">' + av0 + '</span></span><span class="wname"></span>';
+      b.querySelector('.wname').textContent = (g.name || '').split(' ')[0];
       b.addEventListener('click', open);
       row.appendChild(b);
 
       var c = document.createElement('button');
       c.className = 'wcard';
       c.setAttribute('data-key', key);
-      var n = 2 + (i % 2), segs = '';
+      var last = g.items[g.items.length - 1] || {};
+      var n = Math.max(1, g.items.length), segs = '';
       for (var k = 0; k < n; k++) segs += '<i></i>';
-      var wide = i >= 24, RW = [4, 3, 5, 3, 4, 3][Math.floor(i / 2) % 6];
-      if (wide) c.classList.add('wide'); else c.style.aspectRatio = '3 / ' + RW;
-      c.innerHTML = '<span class="art">' + (wide ? storyArt((i + 1) * 43 + 500, 6, 3) : storyArt((i + 1) * 43 + 500, 3, RW)) + '</span><span class="bsegs">' + segs + '</span>' +
-        '<span class="meta"><span class="mav">' + personAvatar(FOLLOWERS.length + i) + '</span><span class="mn"><span class="mname"></span><span class="mtime"></span></span>' +
+      var wide = i >= 24;
+      if (wide) c.classList.add('wide'); else c.style.aspectRatio = '3 / 4';
+      var artHtml = last.type === 'video' ? '<video src="' + (last.url || '').replace(/"/g, '&quot;') + '" muted playsinline preload="metadata"></video>' : '<img alt="" src="' + (last.url || '').replace(/"/g, '&quot;') + '">';
+      c.innerHTML = '<span class="art">' + artHtml + '</span><span class="bsegs">' + segs + '</span>' +
+        '<span class="meta"><span class="mav">' + av0 + '</span><span class="mn"><span class="mname"></span><span class="mtime"></span></span>' +
         '<span class="bchip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span class="t-new">مشاهدة</span><span class="t-seen">شوهدت</span></span></span>';
-      c.querySelector('.mname').textContent = p[0];
-      c.querySelector('.mtime').textContent = agoText(FPOST[i]);
+      c.querySelector('.mname').textContent = g.name || '';
+      c.querySelector('.mtime').textContent = last.t ? agoText(last.t) : '';
       c.addEventListener('click', open);
       cards[i] = c;
     });
@@ -6249,19 +6270,23 @@ window.addEventListener('pageshow', function (e) {
       row.insertBefore(mb, row.firstChild);
     }
     /* إيقاع مريح للعين: بطاقتان بارتفاعين مختلفين ثم بانر عريض، ويتكرر */
-    var nm = 24;
-    for (var g = 0; g * 2 < nm; g++) {
-      [2 * g, 2 * g + 1, nm + g].forEach(function (ix) { if (cards[ix]) grid.appendChild(cards[ix]); });
+    var nm = cards.length;
+    for (var g2 = 0; g2 * 2 < nm; g2++) {
+      [2 * g2, 2 * g2 + 1, nm + g2].forEach(function (ix) { if (cards[ix]) grid.appendChild(cards[ix]); });
     }
+    [].forEach.call(document.querySelectorAll('[data-key]'), function (el) {
+      var k = el.getAttribute('data-key'), g = null;
+      for (var z = 0; z < WORLD_STORIES.length; z++) if (WORLD_STORIES[z].key === k) { g = WORLD_STORIES[z]; break; }
+      if (g) el.classList.toggle('seen', !g.hasUnseen);
+    });
     refreshViewed();
     wSig = worldSig();
   }
   function buildWorld() {
     $('avatar').addEventListener('click', function () { if (myQ.length) openStory(queueFromMine(), 0); else paintQ(); });
     $('avatar').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && myQ.length) { e.preventDefault(); openStory(queueFromMine(), 0); } });
-    renderWorld();
-    paintQ();
-    setInterval(function () { pruneQ(); if (worldSig() !== wSig) { paintQ(); if (!storyEl.hidden && queue[qa] && queue[qa].q && !myQ.length) closeStory(); } }, 15000);
+    loadWorldStories(function () { paintQ(); });
+    setInterval(function () { pruneQ(); loadWorldStories(function () { if (worldSig() !== wSig) paintQ(); if (!storyEl.hidden && queue[qa] && queue[qa].q && !myQ.length) closeStory(); }); }, 15000);
   }
   buildWorld();
 
@@ -14109,7 +14134,7 @@ window.addEventListener('pageshow', function (e) {
       if (!session || !session.user) { showWelcome(); return; }
       if (authUser && authUser.id && authUser.id !== session.user.id) {
         ACCT_GEN++;
-        CHATS.length = 0; REAL_PEOPLE = []; __rtSub = false; __rtGroupSub = false; __rtNotifSub = false; __rtMentionSub = false; REAL_GROUPS_LOADED = false;
+        CHATS.length = 0; REAL_PEOPLE = []; WORLD_STORIES = []; __rtSub = false; __rtGroupSub = false; __rtNotifSub = false; __rtMentionSub = false; REAL_GROUPS_LOADED = false;
         __rtChannelSub = false; REAL_CHANNELS_LOADED = false; CHANNELS = CHANNELS.filter(function (c) { return !c.real; });
         /* لازم نمسح منشورات/شورتات/فيديوهات الحساب القديم فوراً عند تبديل الحساب على نفس الجهاز،
            غير كذا لو فشل تحميل الحساب الجديد (ولو لمرة وحدة) تضل منشورات الحساب الأول ظاهرة عند الثاني.
@@ -14135,6 +14160,7 @@ window.addEventListener('pageshow', function (e) {
           if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); }
           loadRealLiveSet(); setupRealtimeLive();
           syncMyStoriesFromServer();
+          loadWorldStories(function () { try { paintQ(); } catch (e) {} });
           syncMyPostsFromServer();
           loadGlobalFeedPosts(function () { try { renderFeed(true); } catch (e) {} });
           syncMyShortsFromServer();
