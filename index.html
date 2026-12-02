@@ -7881,18 +7881,27 @@ window.addEventListener('pageshow', function (e) {
   function startRealChat(x) {
     if (x.chat) { renderItems(); loadConvMessages(x.chat, function () { openThread(x.chat); }); return; }
     if (!sb || !window.authUser) return;
+    var already = null;
+    CHATS.forEach(function (ch) { if (ch.real && ch.otherId === x.id) already = ch; });
+    if (already) { renderItems(); loadConvMessages(already, function () { openThread(already); }); return; }
     var u1 = window.authUser.id < x.id ? window.authUser.id : x.id, u2 = window.authUser.id < x.id ? x.id : window.authUser.id;
     sb.from('conversations').select('id,streak,streak_credited_date').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r) {
       function withConv(row) {
+        var exist = null; CHATS.forEach(function (ch) { if (ch.real && ch.convId === row.id) exist = ch; });
+        if (exist) { renderItems(); loadConvMessages(exist, function () { openThread(exist); }); return; }
         var c = { real: true, convId: row.id, otherId: x.id, n: x.n, h: x.h, u: 0, t: '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() };
         CHATS.unshift(c);
         renderItems();
         loadConvMessages(c, function () { openThread(c); });
       }
       if (r.data) { withConv(r.data); return; }
-      sb.from('conversations').insert({ user1: u1, user2: u2 }).select('id,streak,streak_credited_date').single().then(function (ins) {
-        if (ins.error || !ins.data) { toast('تعذر بدء المحادثة'); return; }
-        withConv(ins.data);
+      /* نستخدم upsert على الزوج (user1,user2) عشان لو صار تسابق (الطرفين يفتحون المحادثة بنفس اللحظة)
+         ما ينطلع صفين مختلفين لنفس المحادثة — يحتاج فهرس unique على (user1,user2) بقاعدة البيانات. */
+      sb.from('conversations').upsert({ user1: u1, user2: u2 }, { onConflict: 'user1,user2', ignoreDuplicates: true }).then(function () {
+        sb.from('conversations').select('id,streak,streak_credited_date').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r2) {
+          if (!r2.data) { toast('تعذر بدء المحادثة'); return; }
+          withConv(r2.data);
+        });
       });
     });
   }
