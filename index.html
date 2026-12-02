@@ -9914,7 +9914,7 @@ body.sp-off #v-spot { display: none !important; }
   function useSound(m) {
     openMngRaw(function (sheet, close) {
       var h = el('h3', '', ''); h.textContent = 'استخدم "' + muName(m) + '" في لوحة'; sheet.appendChild(h);
-      var mine = myPosts.map(function (q) { return q; }).concat(JR_DEMO);
+      var mine = myPosts.map(function (q) { return q; });
       mine.forEach(function (q, i) {
         var cap = q.cap || (q.type === 'video' ? 'فيديو جديد' : 'صورة جديدة');
         var r = murow(sheet, q.a ? '<span class="mi-art">' + storyArt(q.a, 2, 2) + '</span>' : NOTE_I, cap.length > 34 ? cap.slice(0, 34) + '…' : cap, q.mus ? 'عليها الآن: ' + muName(q.mus) : 'بدون موسيقى', false, '', function () {
@@ -10200,7 +10200,7 @@ body.sp-off #v-spot { display: none !important; }
     b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') go(e); });
     return b;
   }
-  function PIN_ALL() { return myPosts.concat(JR_DEMO); }
+  function PIN_ALL() { return myPosts; }
   function jrCard(it, i, feat, redraw, canPin) {
     var tx0 = !!(it.real && it.real.text), t = el('div', 'jr-c' + (feat ? ' feat' : '') + (tx0 ? ' txt' : ''));
     t.setAttribute('role', 'button'); t.setAttribute('tabindex', '0'); t.setAttribute('aria-label', it.cap);
@@ -10261,9 +10261,11 @@ body.sp-off #v-spot { display: none !important; }
     box.innerHTML = '';
     var items = [];
     myPosts.slice().forEach(function (p) { if (!p.mk) p.mk = ++mkN; items.push({ real: p, key: 'r' + p.mk, cap: p.cap || (p.type === 'video' ? 'فيديو جديد' : 'صورة جديدة'), l: 0, c: 0, d: 'الآن', m: 0, v: p.type === 'video' }); });
-    /* ما نعرض منشورات العرض التجريبي (JR_DEMO) إلا بعد ما نتأكد إن ما فيه جلسة حقيقية فعلاً (AUTH_SETTLED صارت true).
-       قبل ما تتأكد حالة الدخول (أول تحميل للصفحة أو لحظة تبديل حساب)، نسيبها فاضية بدل ما تومض منشورات وهمية لحساب حقيقي. */
-    if (typeof AUTH_SETTLED !== 'undefined' ? (AUTH_SETTLED && !(sb && window.authUser)) : !(sb && window.authUser)) JR_DEMO.forEach(function (x, i) { x.key = 'd' + i; items.push(x); });
+    /* شلنا منشورات العرض التجريبي (JR_DEMO) نهائياً — كل شي بالتطبيق صار حقيقي. لو ما فيه جلسة دخول، تطلع رسالة تسجيل دخول بدل منشورات وهمية. */
+    if (typeof AUTH_SETTLED !== 'undefined' ? (AUTH_SETTLED && !(sb && window.authUser)) : !(sb && window.authUser)) {
+      box.appendChild(el('p', 'jr-empty', 'سجّل دخولك عشان تشوف وتنشر منشوراتك'));
+      return;
+    }
     var h = el('div', 'jr-h', '<b>منشوراتي</b><button class="jr-new" type="button" aria-label="انشر منشور"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><div class="jr-sw"><button type="button" data-m="board" aria-label="لوحة"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11" rx="1.5"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="16" y="10" width="5" height="4" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/><rect x="12" y="16" width="9" height="5" rx="1"/></svg></button><button type="button" data-m="list" aria-label="دفتر"><svg viewBox="0 0 24 24"><path d="M4 6h3M4 12h3M4 18h3"/><path d="M11 6h9M11 12h9M11 18h9"/></svg></button></div>');
     [].forEach.call(h.querySelectorAll('.jr-sw button'), function (bt) {
       bt.setAttribute('aria-pressed', String(bt.getAttribute('data-m') === jrMode));
