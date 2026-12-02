@@ -13729,6 +13729,10 @@ body.sp-off #v-spot { display: none !important; }
     try { localStorage.removeItem('yw-registered'); } catch (e) {}
     for (var k in defaults) state[k] = defaults[k];
     state.id = randomId();
+    myPosts = []; myFeed = []; MY_SH.length = 0; myVideos.length = 0;
+    try { renderMyTiles(); } catch (e) {}
+    try { renderMyShorts(); } catch (e) {}
+    try { renderMyVideos(); } catch (e) {}
     try { render(); renderAll(true); } catch (e) {}
     $('login').hidden = true;
     if (window.showWelcome) window.showWelcome(); else location.reload();
@@ -14030,6 +14034,12 @@ body.sp-off #v-spot { display: none !important; }
       if (authUser && authUser.id && authUser.id !== session.user.id) {
         CHATS.length = 0; REAL_PEOPLE = []; __rtSub = false; __rtGroupSub = false; __rtNotifSub = false; __rtMentionSub = false; REAL_GROUPS_LOADED = false;
         __rtChannelSub = false; REAL_CHANNELS_LOADED = false; CHANNELS = CHANNELS.filter(function (c) { return !c.real; });
+        /* لازم نمسح منشورات/شورتات/فيديوهات الحساب القديم فوراً عند تبديل الحساب على نفس الجهاز،
+           غير كذا لو فشل تحميل الحساب الجديد (ولو لمرة وحدة) تضل منشورات الحساب الأول ظاهرة عند الثاني */
+        myPosts = []; myFeed = []; MY_SH.length = 0; myVideos.length = 0;
+        try { renderMyTiles(); } catch (e) {}
+        try { renderMyShorts(); } catch (e) {}
+        try { renderMyVideos(); } catch (e) {}
       }
       authUser = session.user; window.authUser = authUser;
       sb.from('profiles').select('name,username').eq('id', authUser.id).maybeSingle().then(function (r) {
