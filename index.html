@@ -5576,14 +5576,45 @@ body.sp-off #v-spot { display: none !important; }
   function loadRealPostsFor(userId, cb) {
     if (!sb || !userId) { cb([]); return; }
     sb.from('posts').select('id,kind,media_url,caption,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
-      cb((r.data || []).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, cap: row.caption || '' }; }));
+      var rows = r.data || [];
+      var textIds = rows.filter(function (row) { return row.kind === 'text'; }).map(function (row) { return row.id; });
+      loadRealThreadParts(textIds, function (partsMap) {
+        cb(rows.map(function (row) {
+          var isText = row.kind === 'text';
+          return {
+            id: row.id,
+            type: row.kind === 'video' ? 'video' : (isText ? 'text' : 'image'),
+            url: row.media_url,
+            cap: row.caption || '',
+            text: isText ? (row.caption || '') : null,
+            parts: isText ? (partsMap[row.id] || []) : [],
+            ts: Date.parse(row.created_at) || Date.now()
+          };
+        }));
+      });
     }).catch(function () { cb([]); });
   }
   function syncMyPostsFromServer() {
     if (!sb || !window.authUser) return;
     loadRealPostsFor(window.authUser.id, function (posts) {
-      myPosts = posts.map(function (p) { return { id: p.id, type: p.type, url: p.url, cap: p.cap, mk: ++mkN }; });
+      myPosts = posts.map(function (p) { return { id: p.id, type: p.type, url: p.url, cap: p.cap, text: p.text || null, mk: ++mkN }; });
+      try {
+        var textPosts = posts.filter(function (p) { return p.type === 'text'; });
+        myFeed = textPosts.map(function (p, idx) {
+          var pp = myPosts[posts.indexOf(p)];
+          var feedItem = {
+            kind: p.parts && p.parts.length ? 'thread' : 'flash', mine: true, ai: 0, text: p.text || '',
+            replies: (p.parts || []).map(function (t) { return { mine: true, text: t }; }),
+            n: 9000 + idx, by: mineBy(), time: agoText(p.ts), ts: p.ts, art: false,
+            realPostId: p.id, counts: { c: (p.parts || []).length, s: 0, l: 0, v: 0 }
+          };
+          if (pp) { feedItem.post = pp; pp.feed = feedItem; }
+          return feedItem;
+        });
+      } catch (e) {}
       try { renderMyTiles(); } catch (e) {}
+      try { renderFeed(true); } catch (e) {}
+      try { renderAll(true); } catch (e) {}
     });
   }
   function deleteRealPost(id, cb) {
