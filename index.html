@@ -4594,6 +4594,21 @@ body.sp-off #v-spot { display: none !important; }
         </form>
       </div>
     </section>
+    <section class="au-s" data-s="forgot" hidden>
+      <header class="au-h"><button class="au-bk" type="button" data-back="welcome" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></header>
+      <div class="au-body">
+        <h2>نسيت كلمة المرور؟</h2><p class="au-sub">اكتب إيميلك وبنرسل لك رابط تسوي فيه كلمة سر جديدة.</p>
+        <form id="fp-form" autocomplete="on">
+          <div class="au-fld"><input id="fp-em" type="email" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="البريد الإلكتروني"></div>
+          <p class="au-err" id="fp-e1" hidden></p>
+          <div class="au-act"><button class="au-b pri" id="fp-go" type="submit">إرسال الرابط</button></div>
+        </form>
+        <div id="fp-done" hidden>
+          <p class="au-sub">أرسلنا رابط تغيير كلمة السر إلى إيميلك. افتح بريدك واضغط الرابط لتسوي كلمة سر جديدة.</p>
+          <div class="au-act"><button class="au-b outline" type="button" data-back="welcome">رجوع لتسجيل الدخول</button></div>
+        </div>
+      </div>
+    </section>
     <section class="au-s" data-s="code" hidden>
       <header class="au-h"><button class="au-bk" type="button" data-back="contact" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><span class="au-dots" aria-hidden="true"><i></i><i class="on"></i><i></i></span></header>
       <div class="au-body">
@@ -13190,16 +13205,23 @@ body.sp-off #v-spot { display: none !important; }
     });
     $('au-forgot').addEventListener('click', function (e) {
       e.preventDefault();
-      var email = contactTxt();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { $('au-e1').textContent = 'اكتب إيميلك فوق أول، وبعدين اضغط هنا.'; $('au-e1').hidden = false; try { $('au-em').focus(); } catch (err) {} return; }
-      if (!sb) { toast('ما قدرنا نوصل للسيرفر.'); return; }
+      $('fp-em').value = contactTxt() || '';
+      $('fp-e1').hidden = true; $('fp-done').hidden = true; $('fp-form').hidden = false;
+      step('forgot');
+    });
+    $('fp-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = $('fp-em').value.trim();
+      $('fp-e1').hidden = true;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { $('fp-e1').textContent = 'اكتب إيميلك صح أول.'; $('fp-e1').hidden = false; try { $('fp-em').focus(); } catch (err) {} return; }
+      if (!sb) { $('fp-e1').textContent = 'ما قدرنا نوصل للسيرفر.'; $('fp-e1').hidden = false; return; }
       var redirect = window.location.href.split('#')[0];
-      $('au-forgot').disabled = true;
+      var btn = $('fp-go'); var old = btn.textContent; btn.disabled = true; btn.textContent = 'جارٍ الإرسال...';
       sb.auth.resetPasswordForEmail(email, { redirectTo: redirect }).then(function (r) {
-        $('au-forgot').disabled = false;
-        if (r.error) { toast(r.error.message || 'صار خطأ، جرّب مرة ثانية.'); return; }
-        toast('أرسلنا رابط تغيير كلمة السر إلى إيميلك');
-      }).catch(function () { $('au-forgot').disabled = false; toast('صار خطأ بالاتصال.'); });
+        btn.disabled = false; btn.textContent = old;
+        if (r.error) { $('fp-e1').textContent = r.error.message || 'صار خطأ، جرّب مرة ثانية.'; $('fp-e1').hidden = false; return; }
+        $('fp-form').hidden = true; $('fp-done').hidden = false;
+      }).catch(function () { btn.disabled = false; btn.textContent = old; $('fp-e1').textContent = 'صار خطأ بالاتصال.'; $('fp-e1').hidden = false; });
     });
     function startTimer() {
       var n = 30, b = $('au-rs'); b.disabled = true; $('au-rt').textContent = n; b.innerHTML = 'إعادة الإرسال بعد <span id="au-rt">30</span> ث';
