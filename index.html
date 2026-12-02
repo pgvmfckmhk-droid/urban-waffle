@@ -13156,7 +13156,12 @@ body.sp-off #v-spot { display: none !important; }
       step(m === 'new' ? 'signup' : 'welcome');
     }
     function digits(v) { return String(v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\D/g, ''); }
-    function contactOk() { return /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test($('au-em').value.trim()) && $('au-pw').value.length >= 6; }
+    function identOk(v) {
+      v = (v || '').trim();
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v)) return true;
+      return /^[A-Za-z0-9_.]{3,20}$/.test(v);
+    }
+    function contactOk() { return identOk($('au-em').value) && $('au-pw').value.length >= 6; }
     function contactTxt() { return $('au-em').value.trim(); }
     function passTxt() { return $('au-pw').value; }
     function syncC() { $('au-c1').disabled = !contactOk(); $('au-e1').hidden = true; }
@@ -13173,10 +13178,20 @@ body.sp-off #v-spot { display: none !important; }
     function authenticate(targetMode, email, pw, cb) {
       if (!sb) { cb('ما قدرنا نوصل للسيرفر. تأكد من اتصال الإنترنت.'); return; }
       if (targetMode === 'login') {
-        sb.auth.signInWithPassword({ email: email, password: pw }).then(function (r) {
-          if (r.error) { cb(/invalid/i.test(r.error.message || '') ? 'الإيميل أو كلمة السر غير صحيحة.' : (r.error.message || 'صار خطأ، جرّب مرة ثانية.')); return; }
-          cb(null, r.data.session);
-        }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
+        function go(resolvedEmail) {
+          sb.auth.signInWithPassword({ email: resolvedEmail, password: pw }).then(function (r) {
+            if (r.error) { cb(/invalid/i.test(r.error.message || '') ? 'اسم المستخدم أو الإيميل أو كلمة السر غير صحيحة.' : (r.error.message || 'صار خطأ، جرّب مرة ثانية.')); return; }
+            cb(null, r.data.session);
+          }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
+        }
+        if (email.indexOf('@') === -1) {
+          sb.rpc('email_for_username', { uname: email }).then(function (r) {
+            if (r.error || !r.data) { cb('اسم المستخدم أو الإيميل أو كلمة السر غير صحيحة.'); return; }
+            go(r.data);
+          }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
+        } else {
+          go(email);
+        }
       } else {
         sb.auth.signUp({ email: email, password: pw }).then(function (r) {
           if (r.error) { cb(/regist/i.test(r.error.message || '') ? 'هذا الإيميل مسجّل من قبل. جرّب "تسجيل الدخول".' : (r.error.message || 'صار خطأ، جرّب مرة ثانية.')); return; }
@@ -13187,8 +13202,10 @@ body.sp-off #v-spot { display: none !important; }
     }
     function doAuth(targetMode, email, pw, btn, errEl, focusEm, focusPw) {
       mode = targetMode;
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) {
-        errEl.textContent = 'اكتب إيميلك فوق أول.'; errEl.hidden = false;
+      var identValid = targetMode === 'login' ? identOk(email) : /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email);
+      if (!identValid) {
+        errEl.textContent = targetMode === 'login' ? 'اكتب اسم المستخدم أو إيميلك فوق أول.' : 'اكتب إيميلك فوق أول.';
+        errEl.hidden = false;
         try { focusEm.focus(); } catch (e) {}
         return;
       }
