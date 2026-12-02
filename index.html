@@ -6321,11 +6321,16 @@ body.sp-off #v-spot { display: none !important; }
     if (!sb) { cb([]); return; }
     var key = kind || 'all';
     if (REAL_X_DONE[key] && !q) { cb([]); return; }
+    var done = false;
+    function finish(items) { if (done) return; done = true; cb(items); }
+    /* حارس زمني: أي استعلام استكشاف حقيقي ما يرد خلال 8 ثواني نعتبره معلّق ونكمل بدونه، عشان ما يعلّق الواجهة أبداً */
+    var guardTimer = setTimeout(function () { finish([]); }, 8000);
     sb.rpc('explore_feed', { p_exclude_uid: window.authUser ? window.authUser.id : null, p_kind: kind || null, p_limit: limit, p_offset: q ? 0 : REAL_X_OFF[key], p_query: q || null }).then(function (r) {
-      if (r.error || !r.data) { cb([]); return; }
+      clearTimeout(guardTimer);
+      if (r.error || !r.data) { finish([]); return; }
       if (!q) { REAL_X_OFF[key] += r.data.length; if (r.data.length < limit) REAL_X_DONE[key] = true; }
-      cb(r.data.map(mapExploreRow));
-    }).catch(function () { cb([]); });
+      finish(r.data.map(mapExploreRow));
+    }).catch(function () { clearTimeout(guardTimer); finish([]); });
   }
   function openRealExploreItem(it) {
     if (it.kind === 'reel') { ensureRealInteract(it, 'short'); openShv([it], 0); }
@@ -6560,7 +6565,13 @@ body.sp-off #v-spot { display: none !important; }
     var guard = 0;
     while (!query && guard++ < 4 && $('xsent').getBoundingClientRect().top < sywView.getBoundingClientRect().bottom + 800) appendPosts();
   }
+  var SYW_INIT_DONE = false, SYW_DIRTY = true;
   function renderAll(keepScroll) {
+    /* السايدبار/الاستكشاف الحقيقي يكلّف طلبات شبكة حقيقية الآن، فما نسويها إلا إذا كان المستخدم فعلاً فاتح تبويب "عالمك"
+       حتى لو انجر استدعاء renderAll من مكان ثاني بالتطبيق (نشر منشور، تسجيل دخول، حذف...). غير هذا نعلّمها "محتاجة تحديث"
+       وتتحدث تلقائياً أول ما يفتح التبويب فعلاً (شوف setActive). */
+    if (typeof currentPage !== 'undefined' && currentPage && currentPage !== 'info') { SYW_DIRTY = true; return; }
+    SYW_DIRTY = false; SYW_INIT_DONE = true;
     var raw = $('q').value;
     query = norm(raw);
     $('q-clear').hidden = !raw;
@@ -6600,7 +6611,12 @@ body.sp-off #v-spot { display: none !important; }
     if (!keepScroll) sywView.scrollTop = 0;
     fillIfNeeded();
   }
-  renderAll(true);
+  function sywRefreshIfNeeded(force) {
+    if (force || SYW_DIRTY || !SYW_INIT_DONE) renderAll(true);
+  }
+  window.__sywRefreshIfNeeded = sywRefreshIfNeeded;
+  /* ما نجيب بيانات الاستكشاف الحقيقية إلا أول ما يدخل المستخدم تبويب "عالمك" فعلاً — مو عند فتح التطبيق مباشرة،
+     عشان ما نثقّل تسجيل الدخول ولا نشر المنشورات بطلبات شبكة ما يحتاجها أغلب المستخدمين كل مرة. */
 
   var qTimer;
   $('q').addEventListener('input', function () {
@@ -8866,7 +8882,7 @@ body.sp-off #v-spot { display: none !important; }
     if (typeof ntDot === 'function') ntDot(id, false);
     var prevPage = currentPage;
     currentPage = id;
-    if (id === 'info' && prevPage !== 'info') { var _w = window.__sywWant; window.__sywWant = null; sywSet(_w || 'shorts'); }
+    if (id === 'info' && prevPage !== 'info') { var _w = window.__sywWant; window.__sywWant = null; sywSet(_w || 'shorts'); if (typeof window.__sywRefreshIfNeeded === 'function') window.__sywRefreshIfNeeded(true); }
     if (id !== 'me' && typeof setMeMode === 'function') { setMeMode(false); if (stOpen) closeSettings(); }
     tabs.forEach(function (t) {
       if (t.getAttribute('data-view') === id) t.setAttribute('aria-current', 'page');
@@ -15554,8 +15570,17 @@ body.sp-off #v-spot { display: none !important; }
     body.appendChild(hh);
     if (vdpQ && vdpQ.items.some(function (x) { return x.id === it.id; })) body.insertBefore(pqNode(it), hh);
     var rel = el('div', 'vrels');
-    var rl = vcat().filter(function (o) { return o.id !== it.id && o.title !== it.title; }).sort(function (a, b) { return ((a.by[1] === it.by[1]) ? 0 : 1) - ((b.by[1] === it.by[1]) ? 0 : 1) || a.days - b.days; }).slice(0, 4);
-    rl.forEach(function (o) { rel.appendChild(relCard(o)); });
+    if (it.real && sb) {
+      /* فيديوهات ذات صلة حقيقية: نفس دالة الاستكشاف الحقيقي، بدون ما نلمس ترقيم صفحات شبكة الاستكشاف الرئيسية */
+      sb.rpc('explore_feed', { p_exclude_uid: window.authUser ? window.authUser.id : null, p_kind: 'video', p_limit: 8, p_offset: 0, p_query: null }).then(function (r) {
+        if (r.error || !r.data) return;
+        var rl2 = r.data.map(mapExploreRow).filter(function (o) { return o.id !== it.id; }).slice(0, 4);
+        rl2.forEach(function (o) { rel.appendChild(relCard(o)); });
+      }).catch(function () {});
+    } else {
+      var rl = vcat().filter(function (o) { return o.id !== it.id && o.title !== it.title; }).sort(function (a, b) { return ((a.by[1] === it.by[1]) ? 0 : 1) - ((b.by[1] === it.by[1]) ? 0 : 1) || a.days - b.days; }).slice(0, 4);
+      rl.forEach(function (o) { rel.appendChild(relCard(o)); });
+    }
     body.appendChild(rel); body.scrollTop = 0;
   }
   function openVdp(it, q) { vdpQ = q || null; vdpEl.hidden = false; vdpRender(it); $('vdp-back').focus({ preventScroll: true }); }
