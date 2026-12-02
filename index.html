@@ -6300,6 +6300,38 @@ body.sp-off #v-spot { display: none !important; }
     if (n % 17 === 9) { var v = mkVideo(n + 5); v.n = n; v.kind = 'video'; return v; }
     return { ai: ai, by: AUTHORS[ai], title: pick(T_POST, n), seed: 12000 + gen * 131 + n * 29, n: n, kind: 'post', multi: n % 4 === 0, big: false, alt: false };
   }
+  /* ---------- استكشاف حقيقي: منشورات/شورتات/فيديوهات حقيقية من كل المستخدمين ---------- */
+  function hashSeed(s) { var h = 0; s = String(s); for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h) % 97 + 1; }
+  function mapExploreRow(row) {
+    var k = row.kind === 'short' ? 'reel' : (row.kind === 'video' ? 'video' : 'post');
+    var isVid = row.kind !== 'post' || row.media_kind === 'video';
+    var days = Math.max(0, Math.floor((Date.now() - (Date.parse(row.created_at) || Date.now())) / 86400000));
+    return {
+      real: true, id: row.id, uid: row.user_id, realKind: row.kind, kind: k, mine: false,
+      url: row.media_url || null, vtype: isVid ? 'video' : null,
+      title: row.title || '', seed: hashSeed(row.kind + row.id),
+      by: [row.author_name || row.author_username || 'مستخدم', row.author_username || '', 0],
+      avatarUrl: row.author_avatar || '', verified: !!row.author_verified, ai: 0,
+      meta: fmtCount(row.view_count || 0) + ' مشاهدة', age: ageText(Math.min(999, days + 1)), dur: '',
+      c: { like: row.like_count || 0, cm: row.comment_count || 0, rp: 0, sh: 0 }, liked: false, rp: false
+    };
+  }
+  var REAL_X_OFF = { all: 0, post: 0, short: 0, video: 0 }, REAL_X_DONE = { all: false, post: false, short: false, video: false };
+  function fetchExploreRows(kind, limit, cb, q) {
+    if (!sb) { cb([]); return; }
+    var key = kind || 'all';
+    if (REAL_X_DONE[key] && !q) { cb([]); return; }
+    sb.rpc('explore_feed', { p_exclude_uid: window.authUser ? window.authUser.id : null, p_kind: kind || null, p_limit: limit, p_offset: q ? 0 : REAL_X_OFF[key], p_query: q || null }).then(function (r) {
+      if (r.error || !r.data) { cb([]); return; }
+      if (!q) { REAL_X_OFF[key] += r.data.length; if (r.data.length < limit) REAL_X_DONE[key] = true; }
+      cb(r.data.map(mapExploreRow));
+    }).catch(function () { cb([]); });
+  }
+  function openRealExploreItem(it) {
+    if (it.kind === 'reel') { ensureRealInteract(it, 'short'); openShv([it], 0); }
+    else if (it.kind === 'video') { ensureRealInteract(it, 'video'); openVdp(it); }
+    else { var p = { real: { id: it.id, type: it.vtype === 'video' ? 'video' : 'image', url: it.url }, cap: it.title, own: false, d: it.age || 'الآن', by: it.by, avatarUrl: it.avatarUrl }; openPf([p], 0); }
+  }
   function matches(it) {
     return !query || norm(it.title + ' ' + it.by[0] + ' ' + it.by[1]).indexOf(query) !== -1;
   }
@@ -6332,13 +6364,23 @@ body.sp-off #v-spot { display: none !important; }
     return b;
   }
   function videoCard(it) {
-    var b = el('button', 'vcard', '<span class="vthumb">' + storyArt(it.seed, 6, 3) + '<span class="vdur"></span></span>' +
-      '<span class="vmeta"><span class="vav">' + personAvatar(it.ai) + '</span><span class="vtext"><span class="vtitle"></span><span class="vsub"></span></span></span>');
+    var b = el('button', 'vcard', '<span class="vthumb">' + (it.real ? '' : storyArt(it.seed, 6, 3)) + '<span class="vdur"></span></span>' +
+      '<span class="vmeta"><span class="vav">' + (it.real ? SILHOUETTE : personAvatar(it.ai)) + '</span><span class="vtext"><span class="vtitle"></span><span class="vsub"></span></span></span>');
+    if (it.real && it.url) {
+      var vv = document.createElement('video'); vv.src = it.url + '#t=0.1'; vv.muted = true; vv.preload = 'metadata'; vv.playsInline = true;
+      b.querySelector('.vthumb').insertBefore(vv, b.querySelector('.vthumb').firstChild);
+      vv.addEventListener('loadedmetadata', function () { if (isFinite(vv.duration)) { it.dur = mmss(vv.duration * 1000); b.querySelector('.vdur').textContent = it.dur; } });
+    }
+    if (it.real && it.avatarUrl) setAvatar(b.querySelector('.vav'), it.avatarUrl);
     b.querySelector('.vdur').textContent = it.dur;
     b.querySelector('.vtitle').textContent = it.title;
     b.querySelector('.vsub').textContent = it.by[0] + ' · ' + it.meta + ' · ' + it.age;
     b.addEventListener('click', function () { openVdp(it); });
-    b.querySelector('.vav').addEventListener('click', function (e) { e.stopPropagation(); openUpf(it.by[1]); });
+    b.querySelector('.vav').addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (it.real) openRealProfile({ real: true, id: it.uid, n: it.by[0], h: it.by[1], avatarUrl: it.avatarUrl, verified: it.verified, bio: '' });
+      else openUpf(it.by[1]);
+    });
     return b;
   }
   function myVideoCard(mv) {
@@ -6460,7 +6502,7 @@ body.sp-off #v-spot { display: none !important; }
     var b = el('button', 'xt xk-' + k + (it.big ? ' big' : '') + (it.big && it.alt ? ' alt' : '') + (it.tall ? ' tall' : ''), '<span class="art">' + art + '</span>' + ov);
     b.setAttribute('aria-label', it.title);
     var fk = k === 'reel' ? 'short' : (k === 'video' ? 'video' : 'explore');
-    b.addEventListener('click', function () { openXpv(it); });
+    b.addEventListener('click', function () { if (it.real) openRealExploreItem(it); else openXpv(it); });
     return b;
   }
   function myShortExplore() {
@@ -6480,13 +6522,34 @@ body.sp-off #v-spot { display: none !important; }
       return x;
     }).filter(function (x) { return matches(x); }));
   }
+  var XQ_FETCHING = false;
   function appendPosts() {
     var grid = $('xgrid'), frag = document.createDocumentFragment();
     if (postsN === 0) myExploreItems().forEach(function (it) { frag.appendChild(postTile(it)); });
     if (query) {
       if (postsN > 0) return;
-      collect(mkPost, 60, 400).forEach(function (it) { frag.appendChild(postTile(it)); });
       postsN = 400;
+      if (sb) {
+        fetchExploreRows(null, 60, function (items) {
+          var f2 = document.createDocumentFragment();
+          items.filter(matches).forEach(function (it) { f2.appendChild(postTile(it)); });
+          grid.appendChild(f2);
+          $('syw-explore-sec').hidden = !grid.children.length;
+          $('q-empty').hidden = !!($('srow').children.length || $('vlist').children.length || grid.children.length);
+        }, $('q').value);
+      } else collect(mkPost, 60, 400).forEach(function (it) { frag.appendChild(postTile(it)); });
+    } else if (sb) {
+      if (XQ_FETCHING) { grid.appendChild(frag); return; }
+      XQ_FETCHING = true;
+      fetchExploreRows(null, 24, function (items) {
+        XQ_FETCHING = false;
+        var f2 = document.createDocumentFragment();
+        items.forEach(function (it) { f2.appendChild(postTile(it)); });
+        grid.appendChild(f2);
+        $('syw-explore-sec').hidden = !grid.children.length;
+        $('q-empty').hidden = !!($('srow').children.length || $('vlist').children.length || grid.children.length);
+      });
+      postsN += 24;
     } else {
       for (var k = 0; k < 24; k++) frag.appendChild(postTile(mkPost(postsN + k)));
       postsN += 24;
@@ -6501,24 +6564,39 @@ body.sp-off #v-spot { display: none !important; }
     var raw = $('q').value;
     query = norm(raw);
     $('q-clear').hidden = !raw;
-    var shorts = collect(mkShort, 8, query ? 120 : 8);
-    if (!query && MY_SH.length) shorts = MY_SH.filter(function (x) { return x.real; }).concat(shorts);
-    var videos = vcatFeed(query ? 12 : 10);
-    shorts = shorts.filter(function (x) { return !itBlocked(x, 's'); }); videos = videos.filter(function (x) { return !itBlocked(x, 'v'); });
+    REAL_X_OFF = { all: 0, post: 0, short: 0, video: 0 }; REAL_X_DONE = { all: false, post: false, short: false, video: false };
     sywView.classList.toggle('has-q', !!query);
     var row = $('srow'), list = $('vlist'), grid = $('xgrid');
     row.innerHTML = ''; list.innerHTML = ''; grid.innerHTML = '';
+    var shorts = MY_SH.filter(function (x) { return x.real; });
     curShorts = shorts;
     shorts.forEach(function (it, ix) { row.appendChild(shortCard(it, ix)); });
     if (!query) myVideos.forEach(function (mv) { list.appendChild(myVideoCard(mv)); });
-    videos.forEach(function (it) { list.appendChild(videoCard(it)); });
     postsN = 0;
     appendPosts();
-    $('syw-shorts-sec').hidden = !shorts.length;
-    $('syw-videos-sec').hidden = !videos.length;
-    $('syw-explore-sec').hidden = !grid.children.length;
+    function finishEmpty() {
+      $('syw-shorts-sec').hidden = !row.children.length;
+      $('syw-videos-sec').hidden = !list.children.length;
+      $('syw-explore-sec').hidden = !grid.children.length;
+      $('q-empty').hidden = !!(row.children.length || list.children.length || grid.children.length);
+    }
     $('xsent').hidden = !!query;
-    $('q-empty').hidden = !!(shorts.length || videos.length || grid.children.length);
+    if (sb) {
+      fetchExploreRows('short', query ? 60 : 8, function (items) {
+        items.filter(function (x) { return !itBlocked(x, 's'); }).filter(matches).forEach(function (it) { curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
+        finishEmpty();
+      }, query ? raw : null);
+      fetchExploreRows('video', query ? 30 : 10, function (items) {
+        items.filter(function (x) { return !itBlocked(x, 'v'); }).filter(matches).forEach(function (it) { list.appendChild(videoCard(it)); });
+        finishEmpty();
+      }, query ? raw : null);
+    } else {
+      var shortsFB = collect(mkShort, 8, query ? 120 : 8).filter(function (x) { return !itBlocked(x, 's'); });
+      shortsFB.forEach(function (it) { curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
+      var videosFB = vcatFeed(query ? 12 : 10).filter(function (x) { return !itBlocked(x, 'v'); });
+      videosFB.forEach(function (it) { list.appendChild(videoCard(it)); });
+    }
+    finishEmpty();
     if (!keepScroll) sywView.scrollTop = 0;
     fillIfNeeded();
   }
@@ -9978,8 +10056,8 @@ body.sp-off #v-spot { display: none !important; }
   }
   function pxSend(it) { openShs(px(it), 'post'); }
   /* ---------- تفاعل حقيقي عام: شورت/فيديو (إعجاب، تعليق، إعادة نشر، مشاركة) ---------- */
-  var LIKE_TBL = { short: ['short_likes', 'short_id'], video: ['video_likes', 'video_id'] };
-  var CM_TBL = { short: ['short_comments', 'short_id'], video: ['video_comments', 'video_id'] };
+  var LIKE_TBL = { short: ['short_likes', 'short_id'], video: ['video_likes', 'video_id'], post: ['post_likes', 'post_id'] };
+  var CM_TBL = { short: ['short_comments', 'short_id'], video: ['video_comments', 'video_id'], post: ['post_comments', 'post_id'] };
   function realLoadLikes(kind, id, cb) {
     var t = LIKE_TBL[kind]; if (!t || !sb || !id) { cb(0, false); return; }
     var tbl = t[0], col = t[1];
