@@ -4699,6 +4699,28 @@ body.sp-off #v-spot { display: none !important; }
       <div class="au-act"><button class="au-b pri" id="pc-fin" type="button">تم</button></div>
     </section>
   </div>
+  <div class="del" id="emch" hidden role="dialog" aria-modal="true" aria-label="البريد الإلكتروني">
+    <section class="dl-s" data-d="form">
+      <header class="au-h"><button class="au-bk" type="button" id="em-x" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></header>
+      <div class="dl-body">
+        <h2>البريد الإلكتروني</h2>
+        <p class="dl-sub" id="em-cur"></p>
+        <form id="em-form" autocomplete="on">
+          <div class="au-fld"><input id="em-new" type="email" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="البريد الإلكتروني الجديد"></div>
+          <p class="au-err" id="em-e1" hidden></p>
+        </form>
+      </div>
+      <div class="au-act"><button class="au-b pri" id="em-go" type="button">تحديث البريد الإلكتروني</button></div>
+    </section>
+    <section class="dl-s" data-d="done" hidden>
+      <div class="dl-body mid">
+        <svg class="dl-geo ok" viewBox="0 0 120 120" aria-hidden="true"><path class="a" d="M14 0H106L120 14V106L106 120H14L0 106V14z"/><path class="b" d="M32 62l19 19 38-40"/></svg>
+        <h2>تحقق من بريدك الجديد</h2>
+        <p class="dl-sub">أرسلنا رابط تأكيد لبريدك الجديد. افتحه واضغط الرابط عشان يكتمل تغيير البريد الإلكتروني لحسابك.</p>
+      </div>
+      <div class="au-act"><button class="au-b pri" id="em-fin" type="button">تم</button></div>
+    </section>
+  </div>
   <div class="story" id="story" hidden role="dialog" aria-modal="true" aria-label="القصص">
     <div class="story-media" id="story-media"></div>
     <div class="story-hit" id="story-hit"></div>
@@ -13052,10 +13074,7 @@ body.sp-off #v-spot { display: none !important; }
 
     stBody.appendChild(stSec('الحساب', [
       stRowLink('user', 'تعديل الملف الشخصي', '', function () { closeSettings(); setTimeout(openSheet, 260); }),
-      stRowLink('mail', 'البريد الإلكتروني', (window.authUser && window.authUser.email) || '—', function () {
-        var em = window.authUser && window.authUser.email; if (!em) return;
-        try { navigator.clipboard.writeText(em).then(function () { toast('تم نسخ البريد الإلكتروني'); }, function () { toast(em); }); } catch (e) { toast(em); }
-      }),
+      stRowLink('mail', 'البريد الإلكتروني', '', function () { closeSettings(); setTimeout(function () { window.__emch(); }, 260); }),
       stRowLink('key', 'تغيير كلمة السر', '', function () { closeSettings(); setTimeout(function () { window.__pwch(); }, 260); }),
       stRowLink('id', 'المعرّف ID', state.id, function () {
         try { navigator.clipboard.writeText(String(state.id)).then(function () { toast('اننسخ المعرّف'); }, function () { toast('ID: ' + state.id); }); } catch (e) { toast('ID: ' + state.id); }
@@ -13548,6 +13567,34 @@ body.sp-off #v-spot { display: none !important; }
     }
     $('pc-go').addEventListener('click', submitPw);
     $('pc-form').addEventListener('submit', function (e) { e.preventDefault(); submitPw(); });
+  })();
+  /* ---------- تغيير البريد الإلكتروني ---------- */
+  (function () {
+    var d = $('emch');
+    function show(n) { [].forEach.call(d.querySelectorAll('.dl-s'), function (x) { x.hidden = x.getAttribute('data-d') !== n; }); }
+    function open() {
+      $('em-cur').textContent = (window.authUser && window.authUser.email) ? ('بريدك الحالي: ' + window.authUser.email) : '';
+      $('em-new').value = ''; $('em-e1').hidden = true; show('form'); d.hidden = false;
+    }
+    function close() { d.hidden = true; }
+    window.__emch = open;
+    $('em-x').addEventListener('click', close);
+    $('em-fin').addEventListener('click', close);
+    function submitEmail() {
+      var ne = $('em-new').value.trim();
+      $('em-e1').hidden = true;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(ne)) { $('em-e1').textContent = 'اكتب بريد إلكتروني صحيح.'; $('em-e1').hidden = false; try { $('em-new').focus(); } catch (e) {} return; }
+      if (window.authUser && ne.toLowerCase() === (window.authUser.email || '').toLowerCase()) { $('em-e1').textContent = 'هذا هو بريدك الحالي.'; $('em-e1').hidden = false; return; }
+      if (!sb) { $('em-e1').textContent = 'ما قدرنا نوصل للسيرفر.'; $('em-e1').hidden = false; return; }
+      var btn = $('em-go'); var old = btn.textContent; btn.disabled = true; btn.textContent = 'جارٍ الإرسال...';
+      sb.auth.updateUser({ email: ne }).then(function (r) {
+        btn.disabled = false; btn.textContent = old;
+        if (r.error) { $('em-e1').textContent = /regist/i.test(r.error.message || '') ? 'هذا الإيميل مستخدم من حساب ثاني.' : (r.error.message || 'صار خطأ، جرّب مرة ثانية.'); $('em-e1').hidden = false; return; }
+        show('done');
+      }).catch(function () { btn.disabled = false; btn.textContent = old; $('em-e1').textContent = 'صار خطأ بالاتصال.'; $('em-e1').hidden = false; });
+    }
+    $('em-go').addEventListener('click', submitEmail);
+    $('em-form').addEventListener('submit', function (e) { e.preventDefault(); submitEmail(); });
   })();
   function openSettings() {
     buildSettings();
