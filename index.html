@@ -3964,8 +3964,19 @@ body.sp-off #v-spot { display: none !important; }
 .cm-x { appearance: none; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13.5px; font-weight: 600; padding: 15px 8px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; } .cm-x + .cm-x { border-inline-start: 1px solid var(--hair); }
 .cm-x.pri { background: var(--orange); color: #fff; } .cm-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .cm-x:not(.pri) svg { stroke: var(--orange); }
 .cm-n { margin: 0 4px 6px; font-size: 12.5px; color: var(--muted); line-height: 1.7; text-align: center; }
+.rot-lock { display: none; }
+@media (orientation: landscape) and (max-width: 926px) {
+  .shell { display: none; }
+  .rot-lock { position: fixed; inset: 0; z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--bg, #fff); color: var(--fg, #141414); text-align: center; padding: 24px; }
+  .rot-lock svg { width: 56px; height: 56px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+  .rot-lock p { margin: 0; font-size: 15px; max-width: 280px; line-height: 1.8; }
+}
 </style>
 
+<div class="rot-lock" aria-hidden="true">
+  <svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="16" rx="2"/><path d="M12 22l3-3h-6l3 3z"/><path d="M19 9a7 7 0 1 1-2-4.9" stroke-dasharray="2 2"/></svg>
+  <p>رجاءً أرجع جوالك للوضع العمودي عشان يشتغل التطبيق صح</p>
+</div>
 <div class="shell" dir="rtl" lang="ar">
   <div class="pbird" id="pbird" aria-hidden="true">
     <svg viewBox="0 0 64 48"><g fill="#C8651F">
