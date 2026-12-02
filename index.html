@@ -2063,7 +2063,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .shv-rb { appearance: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(255,255,255,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); cursor: pointer; }
 .shv-rb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .shv-ttl { font-size: 15px; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
-.shv-cnt { min-width: 40px; text-align: center; font-size: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); direction: ltr; font-variant-numeric: tabular-nums; }
+.shv-cnt { display: none; min-width: 40px; text-align: center; font-size: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); direction: ltr; font-variant-numeric: tabular-nums; }
 .shv-info { position: absolute; z-index: 2; right: 16px; left: 88px; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px; }
 .shv-au { display: flex; align-items: center; gap: 10px; width: 100%; }
 .shv-a { appearance: none; border: 0; background: none; color: inherit; font: inherit; padding: 0; display: flex; align-items: center; gap: 10px; text-align: start; cursor: pointer; min-width: 0; }
@@ -10783,16 +10783,13 @@ window.addEventListener('pageshow', function (e) {
   function addShort() {
     var cap = $('pre-cap').value.trim();
     if (sb && window.authUser) {
-      /* ما نبشّر بالنجاح ولا نروح لتبويب "أنا" إلا بعد ما يتأكد الرفع فعليًا نجح، عشان لو فشل (مشكلة شبكة أو صلاحيات)
-         يوصل توست الخطأ الحقيقي بدل توست نجاح وهمي والشورت أصلاً ما انرفع. */
-      toast('جاري رفع الشورت…');
-      syncRealShort(cur.url, cap, function (ok) {
-        if (!ok) return;
-        finish('انرفع الشورت في Short SYW');
-        var tm0 = document.querySelector('.tab[data-view="me"]'); if (tm0) tm0.click();
-        showMeTab(1);
-      });
-      closePre();
+      /* نفس نمط باقي الوجهات (منشور/فيديو...): ننشر متفائلين فورًا بدون ما ننتظر تأكيد السيرفر، عشان ما نكسر
+         عدّاد "تم النشر في X أماكن" لما ينشر من قائمة إرسال مع وجهات ثانية (snpSend يعتمد إن كل وجهة تنادي
+         finish() فورًا ومتزامن). لو فشل الرفع فعليًا بالخلفية، syncRealShort نفسها تطلع توست الخطأ الحقيقي. */
+      syncRealShort(cur.url, cap);
+      finish('انرفع الشورت في Short SYW');
+      var tm0 = document.querySelector('.tab[data-view="me"]'); if (tm0) tm0.click();
+      showMeTab(1);
       return;
     }
     var it = { mine: true, real: true, ai: 0, by: mineBy(), title: cap || 'شورت جديد', seed: 5000 + (++shN) * 7, url: cur.url, meta: '0 مشاهدة' };
@@ -15338,7 +15335,9 @@ window.addEventListener('pageshow', function (e) {
   });
   function railHtml(it) {
     var c = cnts(it);
-    return (FOL[it.by[1]] ? '' : '<button class="shr-b shr-add" data-a="add" type="button" aria-label="إضافة">' + ADD_ICO + '</button>') +
+    /* لازم نتحقق it.mine كمان، مو بس هل متابَع (FOL) — لأن زر "إضافة" (متابعة) ما ينفع يظهر على شورتك/فيديوك
+       انت نفسك، حتى لو ما كان بحسابك "متابعة" مسجلة لاسم حسابك. */
+    return ((FOL[it.by[1]] || it.mine) ? '' : '<button class="shr-b shr-add" data-a="add" type="button" aria-label="إضافة">' + ADD_ICO + '</button>') +
       '<button class="shr-b' + (it.liked ? ' on' : '') + '" data-a="like" type="button" aria-label="إعجاب"><i class="ai ai-like"></i><span>' + fmtK(c.like + (it.liked ? 1 : 0)) + '</span></button>' +
       '<button class="shr-b" data-a="cm" type="button" aria-label="التعليقات"><i class="ai ai-comment"></i><span>' + fmtK(c.cm) + '</span></button>' +
       '<button class="shr-b' + (it.rp ? ' on' : '') + '" data-a="rp" type="button" aria-label="إعادة نشر"><i class="ai ai-repost"></i><span>' + fmtK(c.rp + (it.rp ? 1 : 0)) + '</span></button>' +
