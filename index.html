@@ -6562,6 +6562,8 @@ window.addEventListener('pageshow', function (e) {
     }).filter(function (x) { return matches(x); }));
   }
   var XQ_FETCHING = false;
+  var XGRID_GEN = 0; /* يتزايد كل ما تصفّر شبكة الاستكشاف (renderAll)، عشان أي رد شبكة متأخر من نسخة قديمة من الشبكة ينترفض ويتجاهل بدل ما يتكرر فوق المحتوى الجديد */
+  var XSEEN_IDS = {}; /* لمنع تكرار نفس العنصر (نفس id) أكثر من مرة في نفس شبكة الاستكشاف */
   function appendPosts() {
     var grid = $('xgrid'), frag = document.createDocumentFragment();
     if (postsN === 0) myExploreItems().forEach(function (it) { frag.appendChild(postTile(it)); });
@@ -6569,9 +6571,11 @@ window.addEventListener('pageshow', function (e) {
       if (postsN > 0) return;
       postsN = 400;
       if (sb) {
+        var qGen = XGRID_GEN;
         fetchExploreRows(null, 60, function (items) {
+          if (qGen !== XGRID_GEN) return;
           var f2 = document.createDocumentFragment();
-          items.filter(matches).forEach(function (it) { f2.appendChild(postTile(it)); });
+          items.filter(matches).forEach(function (it) { if (it.id && XSEEN_IDS[it.realKind + ':' + it.id]) return; if (it.id) XSEEN_IDS[it.realKind + ':' + it.id] = true; f2.appendChild(postTile(it)); });
           grid.appendChild(f2);
           $('syw-explore-sec').hidden = !grid.children.length;
           $('q-empty').hidden = !!($('srow').children.length || $('vlist').children.length || grid.children.length);
@@ -6580,10 +6584,12 @@ window.addEventListener('pageshow', function (e) {
     } else if (sb) {
       if (XQ_FETCHING) { grid.appendChild(frag); return; }
       XQ_FETCHING = true;
+      var pGen = XGRID_GEN;
       fetchExploreRows(null, 24, function (items) {
         XQ_FETCHING = false;
+        if (pGen !== XGRID_GEN) return;
         var f2 = document.createDocumentFragment();
-        items.forEach(function (it) { f2.appendChild(postTile(it)); });
+        items.forEach(function (it) { if (it.id && XSEEN_IDS[it.realKind + ':' + it.id]) return; if (it.id) XSEEN_IDS[it.realKind + ':' + it.id] = true; f2.appendChild(postTile(it)); });
         grid.appendChild(f2);
         $('syw-explore-sec').hidden = !grid.children.length;
         $('q-empty').hidden = !!($('srow').children.length || $('vlist').children.length || grid.children.length);
@@ -6606,6 +6612,7 @@ window.addEventListener('pageshow', function (e) {
        وتتحدث تلقائياً أول ما يفتح التبويب فعلاً (شوف setActive). */
     if (typeof currentPage !== 'undefined' && currentPage && currentPage !== 'info') { SYW_DIRTY = true; return; }
     SYW_DIRTY = false; SYW_INIT_DONE = true;
+    XGRID_GEN++; XSEEN_IDS = {}; XQ_FETCHING = false;
     var raw = $('q').value;
     query = norm(raw);
     $('q-clear').hidden = !raw;
@@ -6627,12 +6634,15 @@ window.addEventListener('pageshow', function (e) {
     }
     $('xsent').hidden = !!query;
     if (sb) {
+      var sGen = XGRID_GEN, vGen = XGRID_GEN;
       fetchExploreRows('short', query ? 60 : 8, function (items) {
-        items.filter(function (x) { return !itBlocked(x, 's'); }).filter(matches).forEach(function (it) { curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
+        if (sGen !== XGRID_GEN) return;
+        items.filter(function (x) { return !itBlocked(x, 's'); }).filter(matches).forEach(function (it) { if (it.id && XSEEN_IDS['short:' + it.id]) return; if (it.id) XSEEN_IDS['short:' + it.id] = true; curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
         finishEmpty();
       }, query ? raw : null);
       fetchExploreRows('video', query ? 30 : 10, function (items) {
-        items.filter(function (x) { return !itBlocked(x, 'v'); }).filter(matches).forEach(function (it) { list.appendChild(videoCard(it)); });
+        if (vGen !== XGRID_GEN) return;
+        items.filter(function (x) { return !itBlocked(x, 'v'); }).filter(matches).forEach(function (it) { if (it.id && XSEEN_IDS['video:' + it.id]) return; if (it.id) XSEEN_IDS['video:' + it.id] = true; list.appendChild(videoCard(it)); });
         finishEmpty();
       }, query ? raw : null);
     } else {
