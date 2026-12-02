@@ -12517,7 +12517,8 @@ body.sp-off #v-spot { display: none !important; }
     doc: stIcon('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'),
     info: stIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.8" r=".5"/>'),
     broom: stIcon('<path d="M14 3l7 7M13 7l-9 9 4 4 9-9"/><path d="M8 12l4 4"/>'),
-    out: stIcon('<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/>')
+    out: stIcon('<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/>'),
+    mail: stIcon('<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4.500 7l7.500 6 7.500-6"/>')
   };
   var CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg>';
   var THEME_LBL = { auto: 'تلقائي', light: 'فاتح', dark: 'داكن' };
@@ -13051,6 +13052,10 @@ body.sp-off #v-spot { display: none !important; }
 
     stBody.appendChild(stSec('الحساب', [
       stRowLink('user', 'تعديل الملف الشخصي', '', function () { closeSettings(); setTimeout(openSheet, 260); }),
+      stRowLink('mail', 'البريد الإلكتروني', (window.authUser && window.authUser.email) || '—', function () {
+        var em = window.authUser && window.authUser.email; if (!em) return;
+        try { navigator.clipboard.writeText(em).then(function () { toast('تم نسخ البريد الإلكتروني'); }, function () { toast(em); }); } catch (e) { toast(em); }
+      }),
       stRowLink('key', 'تغيير كلمة السر', '', function () { closeSettings(); setTimeout(function () { window.__pwch(); }, 260); }),
       stRowLink('id', 'المعرّف ID', state.id, function () {
         try { navigator.clipboard.writeText(String(state.id)).then(function () { toast('اننسخ المعرّف'); }, function () { toast('ID: ' + state.id); }); } catch (e) { toast('ID: ' + state.id); }
