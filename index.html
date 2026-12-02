@@ -14926,7 +14926,9 @@ window.addEventListener('pageshow', function (e) {
     }
   };
   function ntRun(force) {
-    var realAcct = !!(sb && window.authUser), fakeSocial = { nZ: 1, nStk: 1, nLike: 1, nFollow: 1 };
+    /* nVid: فيديو حقيقي من متابَع حقيقي صار له إشعار حقيقي (تريغر notif_on_video_upload) يوصل عبر قناة الإشعارات الحقيقية.
+       nAds: يحتاج نظام إعلانات/وظائف حقيقي (ما زال وهمي) قبل ما يصير له مقابل حقيقي. */
+    var realAcct = !!(sb && window.authUser), fakeSocial = { nZ: 1, nStk: 1, nLike: 1, nFollow: 1, nVid: 1, nAds: 1 };
     var keys = NTK.filter(function (k) { return sets[k] && !(realAcct && fakeSocial[k]); }); if (!keys.length) return;
     for (var tries = 0; tries < 6; tries++) {
       var k = ntPick(keys); if (keys.length > 1 && k === NTLAST) continue;
