@@ -91,6 +91,10 @@ body {
   font-family: var(--font-body);
   font-size: 15px;
   line-height: 1.4;
+  /* نمنع اللمس الأفقي من يفعّل رجوع/تقدّم المتصفح نفسه (سحبة من حافة الشاشة يمين/يسار)، لأنها كانت تتفعّل وانت
+     داخل الشورت وتوديك لصفحة ثانية في التطبيق وكأنك ضغطت على تبويب، بدون ما يوقف الفيديو أو صوته. */
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
 }
 button, input, textarea { font: inherit; color: inherit; }
 /* منع تكبير الصفحة تلقائياً لما تركّز على خانة كتابة (الجوال يكبّر لو الخط أقل من 16px)، ومنع تكبير الضغط المزدوج */
@@ -15407,6 +15411,10 @@ window.addEventListener('pageshow', function (e) {
     });
   }
   function closeShv() { if (shvEl.classList.contains('emb')) return; shvEl.hidden = true; shvSync(); if (sywTab === 'shorts') sywEmbed(); }
+  /* شبكة أمان: لو الصفحة اختفت لأي سبب (سحبة رجوع من المتصفح، تبديل تطبيق، تبديل تبويب...) نوقف كل فيديو شغال
+     فورًا، عشان صوت الشورت/الفيديو ما يضل شغال بالخلفية وانت خارج العارض. */
+  document.addEventListener('visibilitychange', function () { if (document.hidden) [].forEach.call(document.querySelectorAll('video'), function (v) { try { v.pause(); } catch (e) {} }); });
+  window.addEventListener('pagehide', function () { [].forEach.call(document.querySelectorAll('video'), function (v) { try { v.pause(); } catch (e) {} }); });
   $('shv-back').addEventListener('click', closeShv);
   var shvT = 0;
   $('shv-list').addEventListener('scroll', function () { $('shv-cnt').textContent = (shvIdx() + 1) + ' / ' + shvItems.length; clearTimeout(shvT); shvT = setTimeout(shvSync, 120); }, { passive: true });
