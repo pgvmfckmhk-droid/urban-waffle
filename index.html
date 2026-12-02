@@ -6332,13 +6332,18 @@ window.addEventListener('pageshow', function (e) {
     var k = row.kind === 'short' ? 'reel' : (row.kind === 'video' ? 'video' : 'post');
     var isVid = row.kind !== 'post' || row.media_kind === 'video';
     var days = Math.max(0, Math.floor((Date.now() - (Date.parse(row.created_at) || Date.now())) / 86400000));
+    var hs = hashSeed(row.kind + row.id);
+    /* نفس فكرة تنويع أشكال البلاطات (كبيرة/طويلة) اللي كانت موجودة في العرض التجريبي (mkPost)، بس هنا محسوبة من هاش ثابت
+       على id المنشور نفسه عشان الشكل يضل نفسه كل ما تحدّث الصفحة، مو عشوائي يتغير كل مرة. */
+    var big = hs % 13 === 5, tall = !big && hs % 7 === 2, alt = big && Math.floor(hs / 13) % 2 === 1, multi = hs % 4 === 0;
     return {
       real: true, id: row.id, uid: row.user_id, realKind: row.kind, kind: k, mine: false,
       url: row.media_url || null, vtype: isVid ? 'video' : null,
-      title: row.title || '', seed: hashSeed(row.kind + row.id),
+      title: row.title || '', seed: hs,
       by: [row.author_name || row.author_username || 'مستخدم', row.author_username || '', 0],
       avatarUrl: row.author_avatar || '', verified: !!row.author_verified, ai: 0,
       meta: fmtCount(row.view_count || 0) + ' مشاهدة', age: ageText(Math.min(999, days + 1)), dur: '',
+      big: big, tall: tall, alt: alt, multi: multi,
       c: { like: row.like_count || 0, cm: row.comment_count || 0, rp: 0, sh: 0 }, liked: false, rp: false
     };
   }
