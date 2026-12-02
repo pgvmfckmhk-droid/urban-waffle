@@ -6557,6 +6557,9 @@ window.addEventListener('pageshow', function (e) {
     return MY_SH.filter(function (x) { return x.real; }).map(function (sh) {
       if (!sh.xi) sh.xi = { kind: 'reel', mine: true, ai: 0, seed: sh.seed, n: 0, tall: true, big: false, c: { like: 0, cm: 0, rp: 0, sh: 0 }, liked: false, vtype: 'video' };
       var x = sh.xi; x.by = mineBy(); x.title = sh.title; x.url = sh.url; x.meta = sh.meta || '0 مشاهدة';
+      /* لازم نعلّم العنصر حقيقي (real) ونحط معرّفه الحقيقي، غير كذا الضغط عليه في استكشاف يوديه لعارض الشورتات
+         الوهمي (openXpv) بدل العارض الحقيقي (openRealExploreItem)، لأن الزر يفرّق بينهم بـ it.real بس. */
+      x.real = true; x.id = sh.id;
       return x;
     }).filter(function (x) { return matches(x); });
   }
@@ -6567,6 +6570,9 @@ window.addEventListener('pageshow', function (e) {
       var x = px(it);
       x.kind = 'post'; x.n = 0; x.url = p.text ? null : p.url; x.vtype = p.type; x.mine = true; x.multi = false; x.big = false;
       x.meta = 'الآن';
+      /* نفس ملاحظة الشورتات فوق: لازم real:true ومعرّف حقيقي عشان الضغط على منشورك الحقيقي في استكشاف يفتحه
+         بعارض المنشورات الحقيقي، مو عارض الوهمي القديم. */
+      x.real = true; x.id = p.id;
       return x;
     }).filter(function (x) { return matches(x); }));
   }
