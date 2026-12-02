@@ -7837,7 +7837,10 @@ window.addEventListener('pageshow', function (e) {
     var t = fmtMsgTime(row.created_at), media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
     var msg = ['in', row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t, null, media];
     media.msg = msg; c.zq = c.zq || []; c.zq.push(media); c.m.push(msg);
-    c.k = c.zq[0].type; c.zn = c.zq.length; c.t = t; toTop(c);
+    c.k = c.zq[0].type; c.zn = c.zq.length; c.t = t;
+    c.last = row.kind === 'video' ? '🎥 زاجلة فيديو' : '🖼️ زاجلة صورة';
+    if (!threadLive(c)) c.u = (c.u || 0) + 1;
+    toTop(c);
     updateBadges();
     if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
     refreshDoveProgress(c);
@@ -7877,6 +7880,95 @@ window.addEventListener('pageshow', function (e) {
         });
       });
     }).subscribe();
+  }
+  /* ---------- أوسمة حقيقية توصل عبر البريد الزاجل (بدل هدايا الشركات الوهمية) ---------- */
+  function getOrCreateConvId(otherId, cb) {
+    if (!sb || !window.authUser || !otherId) { cb(null); return; }
+    var u1 = window.authUser.id < otherId ? window.authUser.id : otherId, u2 = window.authUser.id < otherId ? otherId : window.authUser.id;
+    sb.from('conversations').select('id,streak,streak_credited_date').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r) {
+      if (r.data) { cb(r.data); return; }
+      sb.from('conversations').upsert({ user1: u1, user2: u2 }, { onConflict: 'user1,user2', ignoreDuplicates: true }).then(function () {
+        sb.from('conversations').select('id,streak,streak_credited_date').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r2) { cb(r2.data || null); });
+      });
+    }).catch(function () { cb(null); });
+  }
+  function ensureRealChatFor(otherId, cb) {
+    var exist = null; CHATS.forEach(function (x) { if (x.real && x.otherId === otherId) exist = x; });
+    if (exist) { cb(exist); return; }
+    sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url,verified').eq('id', otherId).maybeSingle().then(function (pr) {
+      var prof = pr.data || { name: 'مستخدم', username: '' };
+      getOrCreateConvId(otherId, function (row) {
+        if (!row) { cb(null); return; }
+        var exist2 = null; CHATS.forEach(function (x) { if (x.real && x.convId === row.id) exist2 = x; });
+        if (exist2) { cb(exist2); return; }
+        var c = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', verified: !!prof.verified, u: 0, t: '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() };
+        CHATS.unshift(c); cb(c);
+      });
+    }).catch(function () { cb(null); });
+  }
+  function addIncomingRealBadge(c, row) {
+    var already = false; (c.m || []).forEach(function (m) { if (m[3] && m[3].k === 'badge' && m[3].gid === row.id) already = true; });
+    if (already) return;
+    var t = fmtMsgTime(row.created_at);
+    var att = { k: 'badge', title: row.name, badge: { n: row.name, g: row.glyph, img: row.img_url }, gid: row.id, real: true, status: row.status || 'pending' };
+    c.m.push(['in', row.note || '', t, att]);
+    c.last = 'وسام · ' + row.name; c.t = t;
+    if (!threadLive(c)) c.u = (c.u || 0) + 1;
+    toTop(c);
+    updateBadges();
+    if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+    if (threadLive(c)) openThread(c);
+  }
+  function loadPendingBadges() {
+    if (!sb || !window.authUser) return;
+    sb.from('real_badges').select('id,from_user,from_name,name,glyph,img_url,note,cert,status,created_at').eq('to_user', window.authUser.id).eq('status', 'pending').order('created_at', { ascending: true }).then(function (r) {
+      (r.data || []).forEach(function (row) {
+        if (!row.from_user) return;
+        ensureRealChatFor(row.from_user, function (c) { if (c) addIncomingRealBadge(c, row); });
+      });
+    }).catch(function () {});
+  }
+  var __rtBadgeSub = false;
+  function setupRealtimeBadges() {
+    if (__rtBadgeSub || !sb || !window.authUser) return;
+    __rtBadgeSub = true;
+    sb.channel('badges-' + window.authUser.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'real_badges' }, function (payload) {
+      var row = payload.new;
+      if (!row || row.to_user !== window.authUser.id || !row.from_user) return;
+      ensureRealChatFor(row.from_user, function (c) { if (c) addIncomingRealBadge(c, row); });
+    }).subscribe();
+  }
+  function openRealBgq(att) {
+    if (!sb || !att || att.gid == null) return;
+    var body = $('bgq-body'), act = $('bgq-act'); body.innerHTML = ''; act.innerHTML = '';
+    body.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
+    bgqEl.style.transform = ''; bgqEl.hidden = false; body.scrollTop = 0;
+    sb.from('real_badges').select('id,from_user,from_name,name,glyph,img_url,note,cert,status,created_at').eq('id', att.gid).maybeSingle().then(function (r) {
+      if (!r.data) { body.innerHTML = ''; body.appendChild(el('p', 'usr-empty', 'تعذر فتح الوسام')); return; }
+      var g = r.data;
+      body.innerHTML = '';
+      var hero = el('div', 'bgq-hero', badgeSvg(g.status === 'declined' ? 'off' : 'on', g.glyph, g.img_url)); body.appendChild(hero);
+      body.appendChild(el('p', 'bgq-kick')).textContent = 'حصلت على وسام';
+      body.appendChild(el('h2', 'bgq-name')).textContent = g.name;
+      var fr = el('div', 'bgq-from', '<span class="bgq-av"></span><b></b>');
+      fr.querySelector('b').textContent = 'من ' + (g.from_name || 'مستخدم');
+      body.appendChild(fr);
+      if (g.note) { var m = el('div', 'bgq-msg', '<small>رسالة مع الوسام</small><p></p>'); m.querySelector('p').textContent = g.note; body.appendChild(m); }
+      function updateAttStatus() { att.status = g.status; CHATS.forEach(function (c) { (c.m || []).forEach(function (mm) { if (mm[3] && mm[3].k === 'badge' && mm[3].gid === g.id) mm[3].status = g.status; }); }); }
+      function paint() {
+        act.innerHTML = '';
+        var old = body.querySelector('.bgq-st'); if (old) old.remove();
+        if (g.status === 'pending') {
+          var y = el('button', 'bgq-yes'); y.textContent = 'قبول'; var n = el('button', 'bgq-no'); n.textContent = 'رفض';
+          y.addEventListener('click', function () { sb.from('real_badges').update({ status: 'accepted' }).eq('id', g.id).then(function (rr) { if (!rr.error) { g.status = 'accepted'; updateAttStatus(); paint(); toast('أضيف الوسام إلى أوسمتك'); } }); });
+          n.addEventListener('click', function () { sb.from('real_badges').update({ status: 'declined' }).eq('id', g.id).then(function (rr) { if (!rr.error) { g.status = 'declined'; updateAttStatus(); hero.innerHTML = badgeSvg('off', g.glyph, g.img_url); paint(); toast('رفضت الوسام'); } }); });
+          act.appendChild(y); act.appendChild(n);
+        } else {
+          body.appendChild(el('div', 'bgq-st ' + (g.status === 'accepted' ? 'ok' : 'no'), g.status === 'accepted' ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>تم قبول الوسام وصار في أوسمتك' : '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>رفضت هذا الوسام'));
+        }
+      }
+      paint();
+    }).catch(function () { body.innerHTML = ''; body.appendChild(el('p', 'usr-empty', 'تعذر فتح الوسام')); });
   }
   function startRealChat(x) {
     if (x.chat) { renderItems(); loadConvMessages(x.chat, function () { openThread(x.chat); }); return; }
@@ -8027,7 +8119,7 @@ window.addEventListener('pageshow', function (e) {
     c.querySelector('.att-t').textContent = a.title;
     c.querySelector('.att-s').textContent = a.by ? '@' + a.by[1] : '';
     c.addEventListener('click', function () {
-      if (a.k === 'badge') { if (a.gid != null) openBgq(a.gid); return; }
+      if (a.k === 'badge') { if (a.real) { openRealBgq(a); } else if (a.gid != null) openBgq(a.gid); return; }
       if (a.k === 'short' && a.ref) openShv([a.ref], 0);
       else if (a.k === 'video' && a.ref) openVdp(a.ref);
       else openPvw(a);
@@ -14192,7 +14284,7 @@ window.addEventListener('pageshow', function (e) {
     window.__auth = { show: showAuth };
     $('lg-btn').addEventListener('click', function () { showAuth('login'); });
     $('lg-new').addEventListener('click', function () { pic = ''; $('au-pv').innerHTML = SILHOUETTE; ['au-em','au-pw','su-em','su-pw','au-code','au-nm','au-us'].forEach(function (i) { $(i).value = ''; }); window.__bdReset(); $('au-ag').checked = false; syncC(); syncP(); showAuth('new'); });
-    function showWelcome() { authResolved = true; AUTH_SETTLED = true; $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
+    function showWelcome() { authResolved = true; AUTH_SETTLED = true; if (window.seedDemoBadgeGifts) window.seedDemoBadgeGifts(); $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
     window.showWelcome = showWelcome;
     var authResolved = false;
     function handleSession(session, isFresh) {
@@ -14220,6 +14312,7 @@ window.addEventListener('pageshow', function (e) {
           try { localStorage.setItem(RK, '1'); } catch (e) {}
           au.hidden = true; $('login').hidden = true;
           loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
+          loadPendingBadges(); setupRealtimeBadges();
           loadRealGroups(); setupRealtimeGroupMessages();
           loadRealChannels(); setupRealtimeChannelPosts();
           loadMyNotifications(); setupRealtimeNotifications();
@@ -16044,14 +16137,20 @@ window.addEventListener('pageshow', function (e) {
   sywSet('shorts');
   dragClose(crtEl, function () { return $('crt-body'); }, function () { crtEl.hidden = true; });
   dragClose(bgqEl, function () { return $('bgq-body'); }, function () { bgqEl.hidden = true; });
-  (function () {
+  /* هدايا الأوسمة التجريبية (Nova Sport / Emma Carter / Lumen Labs) وهمية بالكامل — حسابات خيالية ما لها مقابل حقيقي
+     بقاعدة البيانات، فتنزرع بس في وضع المعاينة (ما فيه جلسة حقيقية). الحساب الحقيقي يشوف بدالها هدايا الأوسمة
+     الحقيقية المتبادلة فعلاً بين المستخدمين (giftRealBadge/loadPendingBadges/setupRealtimeBadges). */
+  var __demoGiftsSeeded = false;
+  function seedDemoBadgeGifts() {
+    if (__demoGiftsSeeded) return; __demoGiftsSeeded = true;
     var nova = logoUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#141416"/><circle cx="50" cy="50" r="30" fill="none" stroke="#fff" stroke-width="7"/><path d="M26 66L74 34" stroke="#C8651F" stroke-width="9" stroke-linecap="round"/></svg>');
     var lumen = logoUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#F4F1EC"/><path d="M20 70a30 30 0 0 1 60 0" fill="none" stroke="#141416" stroke-width="7" stroke-linecap="round"/><path d="M32 70a18 18 0 0 1 36 0" fill="none" stroke="#C8651F" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="70" r="6" fill="#141416"/></svg>');
     incomingGift({ n: 'Nova Sport', co: true, ver: true, img: nova }, { n: 'شريك نوفا', g: '', img: nova }, 'شكراً لتفاعلك مع علامتنا طول السنة. هذا الوسام تقدير منا لك.', 6).cert = 'شريك نوفا الرسمي، تقديراً لحضورك وتفاعلك مع علامة Nova Sport على مدار العام.';
     incomingGift({ n: 'Emma Carter', ver: true, ai: 1 }, { n: 'وسام الإلهام', g: 'hex' }, 'إبداعك في القصص يلهمنا. تستاهل!', 48, personByHandle('emma.carter')).cert = 'تُمنح لصاحب الإلهام الذي يجعل القصص أجمل كل يوم.';
     incomingGift({ n: 'Lumen Labs', co: true, ver: true, img: lumen }, { n: 'سفير لومن', g: '', img: lumen }, '', 190);
     updateBadges(); ahwBadge();
-  })();
+  }
+  window.seedDemoBadgeGifts = seedDemoBadgeGifts;
 
   var stripBtns = [].slice.call(document.querySelectorAll('.strip button'));
   stripBtns.forEach(function (b) {
