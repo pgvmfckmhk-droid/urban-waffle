@@ -9995,6 +9995,14 @@ body.sp-off #v-spot { display: none !important; }
     var q = next ? sb.from(tbl).insert(row) : sb.from(tbl).delete().eq(col, id).eq('user_id', window.authUser.id);
     q.then(function (r) { if (r.error) { toast('تعذر حفظ الإعجاب: ' + r.error.message); return; } realLoadLikes(kind, id, cb); });
   }
+  function realLoadCommentCount(kind, id, cb) {
+    var t = CM_TBL[kind]; if (!t || !sb || !id) { cb(0); return; }
+    sb.from(t[0]).select('id', { count: 'exact', head: true }).eq(t[1], id).then(function (r) { cb(r.count || 0); });
+  }
+  function realLoadShareCount(kind, id, cb) {
+    if (!sb || !id) { cb(0); return; }
+    sb.from('shares').select('id', { count: 'exact', head: true }).eq('content_type', kind).eq('content_id', id).then(function (r) { cb(r.count || 0); });
+  }
   function realLoadComments(kind, id, cb) {
     var t = CM_TBL[kind]; if (!t || !sb || !id) { cb([]); return; }
     var tbl = t[0], col = t[1];
@@ -10050,6 +10058,8 @@ body.sp-off #v-spot { display: none !important; }
     if (it._rlDone) return; it._rlDone = true;
     realLoadLikes(kind, it.id, function (n, liked) { it.c.like = n; it.liked = liked; if (repaint) repaint(); });
     realLoadRepost(kind, it.id, function (n, mine) { it.c.rp = n; it.rp = mine; if (repaint) repaint(); });
+    realLoadCommentCount(kind, it.id, function (n) { it.c.cm = n; if (repaint) repaint(); });
+    realLoadShareCount(kind, it.id, function (n) { it.c.sh = n; if (repaint) repaint(); });
   }
   /* ---------- التثبيت ---------- */
   var PIN_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.500h6l-.8 5.200 3 3.300v2h-4.700v5.500l-.5.800-.5-.8V14h-4.700v-2l3-3.300z"/></svg>';
@@ -10158,16 +10168,16 @@ body.sp-off #v-spot { display: none !important; }
   /* ---------- شورتات وفيديوهات حقيقية من السيرفر ---------- */
   function loadRealShortsFor(userId, cb) {
     if (!sb || !userId) { cb([]); return; }
-    sb.from('shorts').select('id,media_url,caption,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
+    sb.from('shorts').select('id,media_url,caption,created_at,view_count').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
       if (r.error) { cb([]); return; }
-      cb((r.data || []).map(function (row) { return { id: row.id, url: row.media_url, title: row.caption || 'شورت', t: Date.parse(row.created_at) }; }));
+      cb((r.data || []).map(function (row) { return { id: row.id, url: row.media_url, title: row.caption || 'شورت', t: Date.parse(row.created_at), view_count: row.view_count || 0 }; }));
     }).catch(function () { cb([]); });
   }
   function syncMyShortsFromServer() {
     if (!sb || !window.authUser) return;
     loadRealShortsFor(window.authUser.id, function (rows) {
       MY_SH.length = 0;
-      rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, meta: '0 مشاهدة' }); });
+      rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة' }); });
       try { renderMyShorts(); } catch (e) {}
     });
   }
@@ -10191,9 +10201,9 @@ body.sp-off #v-spot { display: none !important; }
   }
   function loadRealVideosFor(userId, cb) {
     if (!sb || !userId) { cb([]); return; }
-    sb.from('videos').select('id,media_url,title,created_at').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
+    sb.from('videos').select('id,media_url,title,created_at,view_count').eq('user_id', userId).order('created_at', { ascending: false }).then(function (r) {
       if (r.error) { cb([]); return; }
-      cb((r.data || []).map(function (row) { return { id: row.id, url: row.media_url, title: row.title || 'فيديو', t: Date.parse(row.created_at) }; }));
+      cb((r.data || []).map(function (row) { return { id: row.id, url: row.media_url, title: row.title || 'فيديو', t: Date.parse(row.created_at), view_count: row.view_count || 0 }; }));
     }).catch(function () { cb([]); });
   }
   var REAL_VIDEOS_CACHE = {};
@@ -10202,7 +10212,7 @@ body.sp-off #v-spot { display: none !important; }
     if (!sb || !window.authUser) return;
     loadRealVideosFor(window.authUser.id, function (rows) {
       myVideos.length = 0;
-      rows.forEach(function (v, k) { myVideos.push({ mine: true, real: true, id: v.id, url: v.url, title: v.title, dur: '', seed: 11000 + k * 13, ai: 0, meta: '0 مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } }); });
+      rows.forEach(function (v, k) { myVideos.push({ mine: true, real: true, id: v.id, url: v.url, title: v.title, dur: '', seed: 11000 + k * 13, ai: 0, view_count: v.view_count || 0, meta: fmtBig(v.view_count || 0) + ' مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } }); });
       cacheRealVideos(myVideos);
       try { renderMyVideos(); } catch (e) {}
     });
@@ -13109,7 +13119,7 @@ body.sp-off #v-spot { display: none !important; }
         postsWrap.hidden = i !== 0; pSh.hidden = i !== 1; pVd.hidden = i !== 2;
         if (i === 1 && !doneSh) {
           doneSh = true; pSh.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
-          loadRealShortsFor(uid, function (rows) { if (!live()) return; pSh.innerHTML = ''; var list = rows.map(function (s, k) { return { ai: 0, by: [c.n, c.h, 0], avatarUrl: c.avatarUrl, id: s.id, url: s.url, title: s.title, seed: 5000 + k * 7, meta: '0 مشاهدة' }; }); if (!list.length) pSh.appendChild(el('p', 'usr-empty', 'ما فيه شورتات بعد')); else pSh.appendChild(shortsNode(list, false)); });
+          loadRealShortsFor(uid, function (rows) { if (!live()) return; pSh.innerHTML = ''; var list = rows.map(function (s, k) { return { ai: 0, by: [c.n, c.h, 0], avatarUrl: c.avatarUrl, id: s.id, url: s.url, title: s.title, seed: 5000 + k * 7, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة' }; }); if (!list.length) pSh.appendChild(el('p', 'usr-empty', 'ما فيه شورتات بعد')); else pSh.appendChild(shortsNode(list, false)); });
         }
         if (i === 2 && !doneVd) {
           doneVd = true; pVd.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
@@ -13117,7 +13127,7 @@ body.sp-off #v-spot { display: none !important; }
           function render3() {
             if (vRows === null || plRows === null || !live()) return;
             pVd.innerHTML = '';
-            var list = vRows.map(function (v, k) { return { ai: 0, by: [c.n, c.h, 0], id: v.id, url: v.url, title: v.title, dur: '', seed: 11000 + k * 13, meta: '0 مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } }; });
+            var list = vRows.map(function (v, k) { return { ai: 0, by: [c.n, c.h, 0], id: v.id, url: v.url, title: v.title, dur: '', seed: 11000 + k * 13, view_count: v.view_count || 0, meta: fmtBig(v.view_count || 0) + ' مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } }; });
             cacheRealVideos(list);
             pVd.appendChild(videoTab(function () { return list; }, function () { return plRows; }, false));
           }
@@ -15162,7 +15172,15 @@ body.sp-off #v-spot { display: none !important; }
     var cu = shvIdx();
     [].forEach.call($('shv-list').querySelectorAll('.shv-it'), function (n, i) {
       var v = n.querySelector('video'); if (!v) return;
-      if (i === cu && !shvEl.hidden) { v.muted = false; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { v.muted = true; var q = v.play(); if (q && q.catch) q.catch(function () {}); }); } else v.pause();
+      if (i === cu && !shvEl.hidden) {
+        v.muted = false; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { v.muted = true; var q = v.play(); if (q && q.catch) q.catch(function () {}); });
+        var it = shvItems[i];
+        if (it && it.id != null && sb && !it._viewed) {
+          it._viewed = true; it.view_count = (it.view_count || 0) + 1; it.meta = fmtBig(it.view_count) + ' مشاهدة';
+          var vwSpan = n.querySelector('.shv-v span'); if (vwSpan) vwSpan.textContent = it.meta;
+          sb.rpc('increment_short_view', { p_short_id: it.id }).catch(function () {});
+        }
+      } else v.pause();
     });
   }
   function closeShv() { if (shvEl.classList.contains('emb')) return; shvEl.hidden = true; shvSync(); if (sywTab === 'shorts') sywEmbed(); }
@@ -15379,6 +15397,10 @@ body.sp-off #v-spot { display: none !important; }
   function vdpSync() { if (vdpVid) { if ($('vdp-pl').classList.contains('playing')) { var pr = vdpVid.play(); if (pr && pr.catch) pr.catch(function () {}); } else vdpVid.pause(); } vpState(); }
   function vdpRender(it) {
     vdpIt = it;
+    if (it.id != null && sb && !it._viewed) {
+      it._viewed = true; it.view_count = (it.view_count || 0) + 1; it.meta = fmtBig(it.view_count) + ' مشاهدة';
+      sb.rpc('increment_video_view', { p_video_id: it.id }).catch(function () {});
+    }
     var c = cnts(it), pl = $('vdp-pl');
     pl.classList.remove('playing'); $('vdp-prog').style.animation = 'none'; void $('vdp-prog').offsetWidth; $('vdp-prog').style.animation = '';
     $('vdp-art').innerHTML = it.url ? '' : storyArt(it.seed, 6, 3); vdpVid = null; VP.it = it; VP.t = 0; VP.dur = secOf(it.dur); VP.drag = false; clearInterval(VP.timer); $('vdp-pl').classList.add('ctl'); vpPaint();
