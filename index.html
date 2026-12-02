@@ -10809,7 +10809,13 @@ window.addEventListener('pageshow', function (e) {
     list.forEach(function (it, i) {
       var t = el('button', 'sh-t'); t.type = 'button'; t.setAttribute('aria-label', it.title);
       var art = el('span', 'sh-a', storyArt(it.seed, 3, 5));
-      if (it.url) { var v = document.createElement('video'); v.src = it.url + '#t=0.1'; v.muted = true; v.preload = 'metadata'; v.playsInline = true; art.appendChild(v); }
+      if (it.url) {
+        /* preload="metadata" لوحده كثير مرات ما يكفي يرسم فريم فعلي من الفيديو (يضل يبين خلفية الشكل الهندسي
+           اللي وراه فاضي بدون صورة)، فنجبر المتصفح يحمّل فريم ويرسمه بدون ما يشغّل الفيديو فعلياً. */
+        var v = document.createElement('video'); v.src = it.url + '#t=0.1'; v.muted = true; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', '');
+        v.addEventListener('loadeddata', function () { try { v.currentTime = 0.1; } catch (e) {} });
+        art.appendChild(v);
+      }
       t.appendChild(art);
       t.insertAdjacentHTML('beforeend', '<span class="sh-v">' + DOVE_SM + '<b></b></span><span class="sh-i"><i></i></span>');
       t.querySelector('.sh-v b').textContent = it.meta.replace(' مشاهدة', '');
@@ -15367,7 +15373,13 @@ window.addEventListener('pageshow', function (e) {
       n.querySelector('small').textContent = '@' + it.by[1];
       if (it.mine) setAvatar(n.querySelector('.shv-av'), state.avatar); else if (it.avatarUrl) setAvatar(n.querySelector('.shv-av'), it.avatarUrl);
       if (!it.mine && it.by[1] !== state.user) n.querySelector('.shv-au').appendChild(moBtn({ kind: 'شورت', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['s' + it.seed] = 1; n.remove(); try { renderAll(true); } catch (e) {} }, afterBlock: closeShv }));
-      if (it.url) { var vv = document.createElement('video'); vv.src = it.url; vv.loop = true; vv.playsInline = true; vv.setAttribute('playsinline', ''); vv.className = 'shv-vid'; n.querySelector('.art').appendChild(vv); }
+      if (it.url) {
+        var vv = document.createElement('video'); vv.src = it.url; vv.loop = true; vv.playsInline = true; vv.setAttribute('playsinline', ''); vv.className = 'shv-vid';
+        /* نمنع أي واجهة تحكم أصلية من المتصفح/النظام (AirPlay، تحميل، تشغيل عن بُعد) تظهر فوق الفيديو —
+           ممكن تبين كنقطة/أيقونة صغيرة غريبة فوق الفيديو مالها علاقة بتصميمنا. */
+        vv.controls = false; vv.setAttribute('controlsList', 'nodownload noremoteplayback nofullscreen'); vv.setAttribute('disableRemotePlayback', ''); vv.setAttribute('x-webkit-airplay', 'deny'); vv.disableRemotePlayback = true;
+        n.querySelector('.art').appendChild(vv);
+      }
       n.querySelector('.shv-t').textContent = it.title;
       n.querySelector('.shv-v span').textContent = it.meta;
       n.setAttribute('data-ix', ix);
