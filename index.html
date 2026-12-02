@@ -13293,9 +13293,9 @@ window.addEventListener('pageshow', function (e) {
     var avWrap = arow.querySelector('.avatar');
     if (uid && REAL_LIVE[uid]) {
       avWrap.classList.add('lv-on');
-      avWrap.addEventListener('click', function (e) { if (lvDotHit(avWrap, e)) { e.stopImmediatePropagation(); e.preventDefault(); toast('📡 ' + c.n + ' يسوي بث مباشر الآن · البث نفسه (الفيديو) قيد التطوير'); } }, true);
+      avWrap.addEventListener('click', function (e) { if (lvDotHit(avWrap, e)) { e.stopImmediatePropagation(); e.preventDefault(); openRealLive(uid, c.n, avatarHtml(c), !!c.verified); } }, true);
       var lline = el('span', 'lv-line'), lhit = el('button', 'lv-hit'); lhit.type = 'button'; lhit.setAttribute('aria-label', 'بث مباشر الآن');
-      lhit.addEventListener('click', function (e) { e.stopPropagation(); toast('📡 ' + c.n + ' يسوي بث مباشر الآن · البث نفسه (الفيديو) قيد التطوير'); });
+      lhit.addEventListener('click', function (e) { e.stopPropagation(); openRealLive(uid, c.n, avatarHtml(c), !!c.verified); });
       lline.appendChild(lhit); cv.appendChild(lline);
     }
     if (sb && uid) {
@@ -14175,7 +14175,7 @@ window.addEventListener('pageshow', function (e) {
           loadRealGroups(); setupRealtimeGroupMessages();
           loadRealChannels(); setupRealtimeChannelPosts();
           loadMyNotifications(); setupRealtimeNotifications();
-          if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); }
+          if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); sb.from('live_viewers').delete().eq('host_id', window.authUser.id).then(function () {}); sb.from('live_viewers').delete().eq('viewer_id', window.authUser.id).then(function () {}); }
           loadRealLiveSet(); setupRealtimeLive();
           syncMyStoriesFromServer();
           loadWorldStories(function () { try { paintQ(); } catch (e) {} });
@@ -14940,6 +14940,41 @@ window.addEventListener('pageshow', function (e) {
 
   /* ---------- البث المباشر: خط أحمر تحت الغلاف، جمهور محدد، وتعليقات ---------- */
   var LIVE = {}, myLive = null, lvCur = null, lvTm = 0, lvCmT = 0, lvSeed = 0;
+  /* ---------- بث مباشر حقيقي: مشاهدون وتعليقات حقيقية فوق نفس واجهة البث ---------- */
+  var LV_REAL_PROFCACHE = {}, LV_REAL_HOST_SUB = null, LV_REAL_HOST_VSUB = null, LV_REAL_VIEW_SUB = null, LV_REAL_VIEW_VSUB = null;
+  function refreshRealViewerCount(uid) {
+    if (!sb) return;
+    sb.from('live_viewers').select('viewer_id', { count: 'exact', head: true }).eq('host_id', uid).then(function (r) { if (lvCur && lvCur.real && lvCur.hostUid === uid) $('lv-n').textContent = String(r.count || 0); });
+  }
+  function renderRealLiveComment(row) {
+    if (!row) return;
+    var mine = window.authUser && row.user_id === window.authUser.id;
+    function paint(prof) { lvAdd(mine ? (state.name || 'أنت') : (prof ? (prof.name || prof.username || 'مستخدم') : 'مستخدم'), row.text, false, mine); }
+    if (mine) { paint(null); return; }
+    var a = LV_REAL_PROFCACHE[row.user_id];
+    if (a) { paint(a); return; }
+    sb.from('profiles').select('id,name,username,avatar_url,verified').eq('id', row.user_id).maybeSingle().then(function (r) { if (r.data) LV_REAL_PROFCACHE[row.user_id] = r.data; paint(r.data); });
+  }
+  function closeRealLiveSubs() {
+    if (LV_REAL_VIEW_SUB) { try { sb.removeChannel(LV_REAL_VIEW_SUB); } catch (e) {} LV_REAL_VIEW_SUB = null; }
+    if (LV_REAL_VIEW_VSUB) { try { sb.removeChannel(LV_REAL_VIEW_VSUB); } catch (e) {} LV_REAL_VIEW_VSUB = null; }
+  }
+  function openRealLive(uid, name, avInner, verified) {
+    if (!sb || !window.authUser || !uid) return;
+    lvStopTimers(); closeRealLiveSubs();
+    lvCur = { real: true, hostUid: uid, mine: false };
+    $('lv-av').innerHTML = avInner || SILHOUETTE; $('lv-av').classList.remove('st');
+    $('lv-name').textContent = name || 'مستخدم'; $('lv-sub').textContent = '';
+    $('lv-art').innerHTML = storyArt(hashOf(uid), 4, 6);
+    $('lv-cm').innerHTML = ''; $('lv-hearts').innerHTML = ''; $('lv-lk').textContent = '0'; $('lv-in').value = ''; $('lv-s').disabled = true;
+    $('lv-form').hidden = false; $('lv-host').hidden = true; $('lv-ask').hidden = true; $('lv-over').hidden = true; $('lv-n').textContent = '0';
+    $('lv').hidden = false;
+    sb.from('live_viewers').upsert({ host_id: uid, viewer_id: window.authUser.id }, { onConflict: 'host_id,viewer_id' }).then(function () {});
+    refreshRealViewerCount(uid);
+    LV_REAL_VIEW_VSUB = sb.channel('lv-viewers-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: 'live_viewers', filter: 'host_id=eq.' + uid }, function () { refreshRealViewerCount(uid); }).subscribe();
+    LV_REAL_VIEW_SUB = sb.channel('lv-comments-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_comments', filter: 'host_id=eq.' + uid }, function (payload) { renderRealLiveComment(payload.new); }).subscribe();
+    sb.from('live_comments').select('user_id,text,created_at').eq('host_id', uid).order('created_at', { ascending: true }).limit(20).then(function (r) { (r.data || []).forEach(renderRealLiveComment); });
+  }
   var LV_TXT = ['ما شاء الله', 'تحفة', 'وين هذا المكان؟', 'Love it', 'صوتك واضح', 'السلام عليكم', 'Hello from Riyadh', 'استمر', 'ممتاز', 'Great stream', 'الله يعطيك العافية', 'جميل جداً', 'Can you hear me?', 'أبدعت'];
   function lvDotHit(av, e) { var r = av.getBoundingClientRect(), dx = e.clientX - (r.right - 1), dy = e.clientY - (r.top + 14); return dx * dx + dy * dy <= 18 * 18; }
   function lvIdx(h) { for (var i = 0; i < FOLLOWING.length; i++) if (FOLLOWING[i][1] === h) return i; return -1; }
@@ -14980,6 +15015,7 @@ window.addEventListener('pageshow', function (e) {
   function lvAv(name) {
     for (var i = 0; i < CHATS.length; i++) if (CHATS[i].n === name && !CHATS[i].me) return avatarHtml(CHATS[i]);
     for (var k = 0; k < POOL.length; k++) if (POOL[k][0] === name) return personAvatar(POOL[k][2]);
+    for (var uidk in LV_REAL_PROFCACHE) { var pr = LV_REAL_PROFCACHE[uidk]; if (pr && (pr.name === name || pr.username === name)) return pr.avatar_url ? '<img alt="" src="' + pr.avatar_url + '">' : SILHOUETTE; }
     return SILHOUETTE;
   }
   $('lv-eye').innerHTML = DOVE_HEAD;
@@ -15096,7 +15132,11 @@ window.addEventListener('pageshow', function (e) {
     if (currentPage === 'info') { sywSet('live'); return; }
     window.__sywWant = 'live'; show('info');
   }
-  function lvClose(noNav) { var w = lvCur; lvStopTimers(); $('lv').hidden = true; lvCur = null; if (!noNav && w && !w.mine) lvGoSyw(); else if (sywTab === 'live') lvListRender(); }
+  function lvClose(noNav) {
+    var w = lvCur; lvStopTimers();
+    if (w && w.real && !w.mine && sb && window.authUser) { sb.from('live_viewers').delete().eq('host_id', w.hostUid).eq('viewer_id', window.authUser.id).then(function () {}); closeRealLiveSubs(); }
+    $('lv').hidden = true; lvCur = null; if (!noNav && w && !w.mine) lvGoSyw(); else if (sywTab === 'live') lvListRender();
+  }
   function lvOver(t) { lvStopTimers(); $('lv-over-t').textContent = t; $('lv-over').hidden = false; }
   $('lv-x').addEventListener('click', function () { var m = lvCur && lvCur.mine; lvClose(); if (m) toast('بثك مستمر · اضغط الخط الأحمر تحت الغلاف'); });
   $('lv-back').addEventListener('click', function () { lvClose(); });
@@ -15105,18 +15145,32 @@ window.addEventListener('pageshow', function (e) {
   $('lv-form').addEventListener('submit', function (e) {
     e.preventDefault(); var inp = $('lv-in'), v = inp.value.trim(); if (!v) return; var bad = modCheck(v); if (bad) { toast(bad); return; } inp.value = ''; $('lv-s').disabled = true;
     lvAdd(state.name || 'أنت', v, false, true); lvHeart();
+    if (lvCur && lvCur.real && sb && window.authUser) sb.from('live_comments').insert({ host_id: lvCur.hostUid, user_id: window.authUser.id, text: v }).then(function (r) { if (r.error) toast('تعذر إرسال التعليق'); });
   });
   $('lv-end').addEventListener('click', function () { $('lv-ask').hidden = false; });
   $('lv-no').addEventListener('click', function () { $('lv-ask').hidden = true; });
   $('lv-yes').addEventListener('click', function () {
-    var L = myLive, sec = L ? Math.floor((Date.now() - L.t0) / 1000) : 0; myLive = null; lvClose(); paintMyLive();
+    var L = myLive, sec = L ? Math.floor((Date.now() - L.t0) / 1000) : 0, finalN = $('lv-n').textContent || (L ? L.n : 0);
+    myLive = null; lvClose(); paintMyLive();
     setRealLive(false);
-    toast('انتهى بثك · ' + (L ? L.n : 0) + ' مشاهد · ' + fmtDur(sec));
+    if (LV_REAL_HOST_SUB) { try { sb.removeChannel(LV_REAL_HOST_SUB); } catch (e) {} LV_REAL_HOST_SUB = null; }
+    if (LV_REAL_HOST_VSUB) { try { sb.removeChannel(LV_REAL_HOST_VSUB); } catch (e) {} LV_REAL_HOST_VSUB = null; }
+    if (sb && window.authUser) sb.from('live_viewers').delete().eq('host_id', window.authUser.id).then(function () {});
+    toast('انتهى بثك · ' + finalN + ' مشاهد · ' + fmtDur(sec));
   });
   function startMyLive(aud) {
     myLive = { t0: Date.now(), n: 0, aud: aud, seed: 4000 + (++lvSeed) * 29 };
     paintMyLive(); openLive(null, true);
     setRealLive(true);
+    if (sb && window.authUser) {
+      lvCur.real = true; lvCur.hostUid = window.authUser.id;
+      lvStopTimers();
+      $('lv-n').textContent = '0'; $('lv-cm').innerHTML = '';
+      refreshRealViewerCount(window.authUser.id);
+      LV_REAL_HOST_VSUB = sb.channel('lv-hviewers-' + window.authUser.id).on('postgres_changes', { event: '*', schema: 'public', table: 'live_viewers', filter: 'host_id=eq.' + window.authUser.id }, function () { refreshRealViewerCount(window.authUser.id); }).subscribe();
+      LV_REAL_HOST_SUB = sb.channel('lv-hcomments-' + window.authUser.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_comments', filter: 'host_id=eq.' + window.authUser.id }, function (payload) { renderRealLiveComment(payload.new); }).subscribe();
+      lvTm = setInterval(function () { if (lvCur && lvCur.mine && myLive) $('lv-t').textContent = fmtDur(Math.floor((Date.now() - myLive.t0) / 1000)); }, 1000);
+    }
   }
   /* الضغط المطوّل على الغلاف يبدأ البث (أو يرجع لبثك لو شغّال) */
   (function () {
