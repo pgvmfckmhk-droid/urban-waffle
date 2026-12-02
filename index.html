@@ -6328,14 +6328,17 @@ window.addEventListener('pageshow', function (e) {
   }
   /* ---------- استكشاف حقيقي: منشورات/شورتات/فيديوهات حقيقية من كل المستخدمين ---------- */
   function hashSeed(s) { var h = 0; s = String(s); for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h) % 97 + 1; }
-  function mapExploreRow(row) {
+  function mapExploreRow(row, idx) {
     var k = row.kind === 'short' ? 'reel' : (row.kind === 'video' ? 'video' : 'post');
     var isVid = row.kind !== 'post' || row.media_kind === 'video';
     var days = Math.max(0, Math.floor((Date.now() - (Date.parse(row.created_at) || Date.now())) / 86400000));
     var hs = hashSeed(row.kind + row.id);
-    /* نفس فكرة تنويع أشكال البلاطات (كبيرة/طويلة) اللي كانت موجودة في العرض التجريبي (mkPost)، بس هنا محسوبة من هاش ثابت
-       على id المنشور نفسه عشان الشكل يضل نفسه كل ما تحدّث الصفحة، مو عشوائي يتغير كل مرة. */
-    var big = hs % 13 === 5, tall = !big && hs % 7 === 2, alt = big && Math.floor(hs / 13) % 2 === 1, multi = hs % 4 === 0;
+    /* نفس فكرة تنويع أشكال البلاطات (كبيرة/طويلة) اللي كانت موجودة في العرض التجريبي (mkPost) — هناك كانت تعتمد على
+       ترتيب العنصر (n % 13، n % 7...) عشان يضمن تنويع منتظم حتى لو قليل عدد المنشورات. هنا نفس الفكرة بالضبط بس على
+       ترتيب المنشور الحقيقي (idx) بدل رقم وهمي، عشان الشكل يتنوع فعليًا حتى لو المنشورات الحقيقية قليلة، ويضل نفسه
+       (ثابت) كل ما تحدّث الصفحة لأنه مبني على ترتيب العنصر مو على عشوائية تتغير. */
+    var n = idx || 0;
+    var big = n % 13 === 5, tall = !big && n % 7 === 2, alt = big && Math.floor(n / 13) % 2 === 1, multi = n % 4 === 0;
     return {
       real: true, id: row.id, uid: row.user_id, realKind: row.kind, kind: k, mine: false,
       url: row.media_url || null, vtype: isVid ? 'video' : null,
@@ -6357,14 +6360,15 @@ window.addEventListener('pageshow', function (e) {
     function finish(items) { if (done) return; done = true; cb(items); }
     /* حارس زمني: أي استعلام استكشاف حقيقي ما يرد خلال 8 ثواني نعتبره معلّق ونكمل بدونه، عشان ما يعلّق الواجهة أبداً */
     var guardTimer = setTimeout(function () { finish([]); }, 8000);
-    sb.rpc('explore_feed', { p_exclude_uid: window.authUser ? window.authUser.id : null, p_kind: kind || null, p_limit: limit, p_offset: q ? 0 : REAL_X_OFF[key], p_query: q || null }).then(function (r) {
+    var startOff = q ? 0 : REAL_X_OFF[key];
+    sb.rpc('explore_feed', { p_exclude_uid: window.authUser ? window.authUser.id : null, p_kind: kind || null, p_limit: limit, p_offset: startOff, p_query: q || null }).then(function (r) {
       clearTimeout(guardTimer);
       if (r.error || !r.data) {
         if (r.error && !EXPLORE_ERR_SHOWN) { EXPLORE_ERR_SHOWN = true; toast('تعذر تحميل الاستكشاف: ' + r.error.message); }
         finish([]); return;
       }
       if (!q) { REAL_X_OFF[key] += r.data.length; if (r.data.length < limit) REAL_X_DONE[key] = true; }
-      finish(r.data.map(mapExploreRow));
+      finish(r.data.map(function (row, i) { return mapExploreRow(row, startOff + i); }));
     }).catch(function (e) {
       clearTimeout(guardTimer);
       if (!EXPLORE_ERR_SHOWN) { EXPLORE_ERR_SHOWN = true; toast('تعذر تحميل الاستكشاف: ' + (e && e.message ? e.message : 'خطأ اتصال')); }
