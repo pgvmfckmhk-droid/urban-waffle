@@ -5277,7 +5277,14 @@ body.sp-off #v-spot { display: none !important; }
     if (panelFocus && panelFocus.focus) panelFocus.focus({ preventScroll: true });
   }
   [].forEach.call(document.querySelectorAll('.stat[data-panel]'), function (b) {
-    b.addEventListener('click', function () { openPanel(b.getAttribute('data-panel')); });
+    b.addEventListener('click', function () {
+      var kind = b.getAttribute('data-panel');
+      if ((kind === 'followers' || kind === 'following') && sb && window.authUser) {
+        openRealFollowList(window.authUser.id, kind, state.name || '');
+        return;
+      }
+      openPanel(kind);
+    });
   });
   $('p-close').addEventListener('click', closePanel);
   $('p-scrim').addEventListener('click', closePanel);
