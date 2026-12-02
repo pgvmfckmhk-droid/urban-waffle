@@ -13204,10 +13204,12 @@ body.sp-off #v-spot { display: none !important; }
       if (!sb) { cb('ما قدرنا نوصل للسيرفر. تأكد من اتصال الإنترنت.'); return; }
       if (targetMode === 'login') {
         function go(resolvedEmail) {
-          sb.auth.signInWithPassword({ email: resolvedEmail, password: pw }).then(function (r) {
-            if (r.error) { cb(/invalid/i.test(r.error.message || '') ? 'اسم المستخدم أو الإيميل أو كلمة السر غير صحيحة.' : (r.error.message || 'صار خطأ، جرّب مرة ثانية.')); return; }
-            cb(null, r.data.session);
-          }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
+          sb.auth.signOut().catch(function () {}).then(function () {
+            sb.auth.signInWithPassword({ email: resolvedEmail, password: pw }).then(function (r) {
+              if (r.error) { cb(/invalid/i.test(r.error.message || '') ? 'اسم المستخدم أو الإيميل أو كلمة السر غير صحيحة.' : (r.error.message || 'صار خطأ، جرّب مرة ثانية.')); return; }
+              cb(null, r.data.session);
+            }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
+          });
         }
         if (email.indexOf('@') === -1) {
           sb.rpc('email_for_username', { uname: email }).then(function (r) {
@@ -13219,11 +13221,16 @@ body.sp-off #v-spot { display: none !important; }
           go(email);
         }
       } else {
-        sb.auth.signUp({ email: email, password: pw }).then(function (r) {
-          if (r.error) { cb(/regist/i.test(r.error.message || '') ? 'هذا الإيميل مسجّل من قبل. جرّب "تسجيل الدخول".' : (r.error.message || 'صار خطأ، جرّب مرة ثانية.')); return; }
-          if (!r.data.session) { cb('تأكيد الإيميل مفعّل بإعدادات السيرفر. لازم نوقفه عشان الدخول يصير فوري.'); return; }
-          cb(null, r.data.session);
-        }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
+        sb.auth.signOut().catch(function () {}).then(function () {
+          sb.auth.signUp({ email: email, password: pw }).then(function (r) {
+            if (r.error) { cb(/regist/i.test(r.error.message || '') ? 'هذا الإيميل مسجّل من قبل. جرّب "تسجيل الدخول".' : (r.error.message || 'صار خطأ، جرّب مرة ثانية.')); return; }
+            if (!r.data.session) { cb('تأكيد الإيميل مفعّل بإعدادات السيرفر. لازم نوقفه عشان الدخول يصير فوري.'); return; }
+            var newSession = r.data.session;
+            sb.auth.setSession({ access_token: newSession.access_token, refresh_token: newSession.refresh_token }).then(function () {
+              cb(null, newSession);
+            }).catch(function () { cb(null, newSession); });
+          }).catch(function () { cb('صار خطأ بالاتصال، جرّب مرة ثانية.'); });
+        });
       }
     }
     function doAuth(targetMode, email, pw, btn, errEl, focusEm, focusPw) {
@@ -13433,6 +13440,9 @@ body.sp-off #v-spot { display: none !important; }
     function handleSession(session, isFresh) {
       authResolved = true;
       if (!session || !session.user) { showWelcome(); return; }
+      if (authUser && authUser.id && authUser.id !== session.user.id) {
+        CHATS.length = 0; REAL_PEOPLE = []; __rtSub = false;
+      }
       authUser = session.user; window.authUser = authUser;
       sb.from('profiles').select('name,username').eq('id', authUser.id).maybeSingle().then(function (r) {
         if (r.data && r.data.username) {
