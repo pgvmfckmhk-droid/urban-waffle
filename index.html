@@ -7063,19 +7063,23 @@ window.addEventListener('pageshow', function (e) {
   function rpgList(it) {
     if (it.realPostId) {
       if (!it.rp) it.rp = [];
-      if (!it._rpLoaded && sb) {
-        it._rpLoaded = true;
+      if ((!it._rpLoaded || it._rpLoadedGen !== ACCT_GEN) && sb) {
+        it._rpLoaded = true; it._rpLoadedGen = ACCT_GEN;
+        var rpGen = ACCT_GEN;
         sb.from('post_comments').select('id,user_id,text,created_at').eq('post_id', it.realPostId).order('created_at', { ascending: true }).then(function (r) {
+          if (rpGen !== ACCT_GEN) return;
           if (r.error || !r.data) return;
           var rows = r.data, have = {};
           (typeof REAL_PEOPLE !== 'undefined' ? REAL_PEOPLE : []).forEach(function (q) { have[q.id] = q; });
-          var need = rows.filter(function (row) { return (!window.authUser || row.user_id !== window.authUser.id) && !have[row.user_id]; }).map(function (row) { return row.user_id; });
+          /* نجيب اسم المعلّق الحقيقي دايمًا من جدول profiles، حتى لو كان المعلّق نفسه هو المستخدم الحالي —
+             عشان الاسم المعروض يصير ثابت (ما يتبدّل حسب مين فاتح حسابه الحين) بدل ما يعتمد على mineBy()/state الحيّة. */
+          var need = rows.filter(function (row) { return !have[row.user_id]; }).map(function (row) { return row.user_id; });
           function finish() {
+            if (rpGen !== ACCT_GEN) return;
             it.rp = rows.map(function (row) {
               var mine = window.authUser && row.user_id === window.authUser.id;
-              if (mine) return { realId: row.id, mine: true, text: row.text, time: agoText(Date.parse(row.created_at)), likes: 0 };
               var a = have[row.user_id] || {};
-              return { realId: row.id, real: true, n: a.n || 'مستخدم', avatarUrl: a.avatarUrl || '', text: row.text, time: agoText(Date.parse(row.created_at)), likes: 0 };
+              return { realId: row.id, real: true, mine: mine, n: a.n || 'مستخدم', avatarUrl: a.avatarUrl || '', text: row.text, time: agoText(Date.parse(row.created_at)), likes: 0 };
             });
             it.counts.c = it.rp.length;
             if (rpgCur && rpgCur.it === it) rpgPaint();
@@ -7111,8 +7115,8 @@ window.addEventListener('pageshow', function (e) {
     if (!list.length) box.appendChild(el('div', 'rpg-empty', 'ما فيه ردود للحين، كن أول من يرد'));
     list.forEach(function (r) {
       var row = el('div', 'rpg-r', '<span class="rpg-av"></span><span class="rpg-rb"><span class="rpg-rn"></span><span class="rpg-rt"></span><button type="button" class="rpg-rl" aria-pressed="false"><i class="ai ai-like" aria-hidden="true"></i><b></b></button></span>');
-      var a = row.querySelector('.rpg-av'); if (r.mine) setAvatar(a, state.avatar); else if (r.real) a.innerHTML = avatarHtml({ real: true, avatarUrl: r.avatarUrl }); else a.innerHTML = personAvatar(r.ai);
-      var nm = row.querySelector('.rpg-rn'); nm.textContent = r.mine ? mineBy()[0] : (r.real ? (r.n || 'مستخدم') : AUTHORS[r.ai][0]);
+      var a = row.querySelector('.rpg-av'); if (r.real) a.innerHTML = avatarHtml({ real: true, avatarUrl: r.avatarUrl }); else if (r.mine) setAvatar(a, state.avatar); else a.innerHTML = personAvatar(r.ai);
+      var nm = row.querySelector('.rpg-rn'); nm.textContent = r.real ? (r.n || 'مستخدم') : (r.mine ? mineBy()[0] : AUTHORS[r.ai][0]);
       var tm = document.createElement('span'); tm.textContent = r.time || 'الآن'; nm.appendChild(tm);
       row.querySelector('.rpg-rt').textContent = r.text;
       var lb = row.querySelector('.rpg-rl'), lc = row.querySelector('b'); lc.textContent = r.likes || '';
@@ -7130,7 +7134,7 @@ window.addEventListener('pageshow', function (e) {
     if (it.realPostId && sb && window.authUser) {
       syncPostCommentAdd(it.realPostId, text, function (saved) {
         var l = rpgList(it);
-        l.push({ realId: saved && saved.id, mine: true, text: text, time: 'الآن', likes: 0 });
+        l.push({ realId: saved && saved.id, real: true, mine: true, n: mineBy()[0], avatarUrl: state.avatar, text: text, time: 'الآن', likes: 0 });
         it.counts.c = l.length;
         var cs = card.querySelector('.fb span'); if (cs) cs.textContent = fmtK(it.counts.c);
         if (rpgCur && rpgCur.it === it && !$('rpg').hidden) { rpgPaint(); $('rpg-body').scrollTop = $('rpg-body').scrollHeight; }
@@ -10056,13 +10060,14 @@ window.addEventListener('pageshow', function (e) {
     sb.from('post_comments').select('id,user_id,text,created_at').eq('post_id', realId).order('created_at', { ascending: true }).then(function (r) {
       if (r.error || !r.data) return;
       var rows = r.data, have = {}; (typeof REAL_PEOPLE !== 'undefined' ? REAL_PEOPLE : []).forEach(function (q) { have[q.id] = q; });
-      var need = rows.filter(function (row) { return (!window.authUser || row.user_id !== window.authUser.id) && !have[row.user_id]; }).map(function (row) { return row.user_id; });
+      /* نجيب اسم المعلّق من profiles دايمًا، حتى لو كان المعلّق هو نفس المستخدم الحالي —
+         عشان ما يعتمد اسم التعليق على مين فاتح حسابه الحين (مثل باقّي أماكن هذا الملف). */
+      var need = rows.filter(function (row) { return !have[row.user_id]; }).map(function (row) { return row.user_id; });
       function finish() {
         p.cm = rows.map(function (row) {
           var mine = window.authUser && row.user_id === window.authUser.id;
-          if (mine) return { realId: row.id, mine: true, t: row.text, min: 0, likes: 0, liked: false };
           var a = have[row.user_id];
-          return { realId: row.id, real: true, n: a ? a.n : 'مستخدم', h: a ? a.h : '', avatarUrl: a ? a.avatarUrl : '', t: row.text, min: 0, likes: 0, liked: false };
+          return { realId: row.id, real: true, mine: mine, n: a ? a.n : 'مستخدم', h: a ? a.h : '', avatarUrl: a ? a.avatarUrl : '', t: row.text, min: 0, likes: 0, liked: false };
         }).reverse();
         p.c.cm = rows.length; p.sync();
         if (shcIt === p) shcRender();
@@ -10137,13 +10142,12 @@ window.addEventListener('pageshow', function (e) {
     sb.from(tbl).select('id,user_id,text,created_at').eq(col, id).order('created_at', { ascending: true }).then(function (r) {
       if (r.error || !r.data) { cb([]); return; }
       var rows = r.data, have = {}; (typeof REAL_PEOPLE !== 'undefined' ? REAL_PEOPLE : []).forEach(function (q) { have[q.id] = q; });
-      var need = rows.filter(function (row) { return (!window.authUser || row.user_id !== window.authUser.id) && !have[row.user_id]; }).map(function (row) { return row.user_id; });
+      var need = rows.filter(function (row) { return !have[row.user_id]; }).map(function (row) { return row.user_id; });
       function finish() {
         cb(rows.map(function (row) {
           var mine = window.authUser && row.user_id === window.authUser.id;
-          if (mine) return { realId: row.id, mine: true, t: row.text, min: 0, likes: 0, liked: false };
           var a = have[row.user_id];
-          return { realId: row.id, real: true, n: a ? a.n : 'مستخدم', h: a ? a.h : '', avatarUrl: a ? a.avatarUrl : '', t: row.text, min: 0, likes: 0, liked: false };
+          return { realId: row.id, real: true, mine: mine, n: a ? a.n : 'مستخدم', h: a ? a.h : '', avatarUrl: a ? a.avatarUrl : '', t: row.text, min: 0, likes: 0, liked: false };
         }).reverse());
       }
       if (!need.length) { finish(); return; }
@@ -12705,7 +12709,7 @@ window.addEventListener('pageshow', function (e) {
       if (tot > 2) { var more = el('button', 'pf-cl', ''); more.type = 'button'; more.textContent = 'عرض كل ' + fmtK(tot) + ' تعليق'; more.addEventListener('click', function () { openShc(pxx, pxx.sync); }); cmBox.appendChild(more); }
       arr.slice(0, 2).forEach(function (c) {
         var r = el('div', 'pf-cr', '<i></i><b></b><span></span>');
-        r.querySelector('b').textContent = c.mine ? (state.name || 'اسمك') : (AUTHORS[c.ai] ? AUTHORS[c.ai][0] : 'Your World');
+        r.querySelector('b').textContent = c.real ? (c.n || 'مستخدم') : (c.mine ? (state.name || 'اسمك') : (AUTHORS[c.ai] ? AUTHORS[c.ai][0] : 'مستخدم'));
         r.querySelector('span').textContent = c.t; r.addEventListener('click', function () { openShc(pxx, pxx.sync); });
         cmBox.appendChild(r);
       });
@@ -15457,9 +15461,11 @@ window.addEventListener('pageshow', function (e) {
     $('shc-n').textContent = fmtK(c.cm);
     if (!shcIt.cm.length) { box.appendChild(el('p', 'shc-empty', '<i></i><span>ما فيه تعليقات للحين<br>كن أول من يعلّق</span>')); return; }
     cmFill(box, shcIt.cm, { inp: 'shc-in', send: 'shc-send', bar: 'shc-rt', repaint: shcRender,
-      name: function (m) { return m.mine ? (state.name || 'أنت') : (m.real ? m.n : AUTHORS[m.ai][0]); },
-      h: function (m) { return m.mine ? null : (m.real ? m.h : AUTHORS[m.ai][1]); },
-      av: function (av, m) { if (m.mine) setAvatar(av, state.avatar); else if (m.real) av.innerHTML = m.avatarUrl ? '<img alt="" src="' + m.avatarUrl + '">' : SILHOUETTE; else av.innerHTML = personAvatar(m.ai); } });
+      /* نتأكد من .real قبل .mine — عشان اسم المعلّق الحقيقي (المجلوب من profiles) ما ينبدّل باسم
+         صاحب الحساب الحالي لو تغيّر الحساب بعد ما انجلب التعليق (نفس إصلاح rpgList/syncPostCommentsLoad). */
+      name: function (m) { return m.real ? (m.n || 'مستخدم') : (m.mine ? (state.name || 'أنت') : AUTHORS[m.ai][0]); },
+      h: function (m) { return m.real ? m.h : (m.mine ? null : AUTHORS[m.ai][1]); },
+      av: function (av, m) { if (m.real) av.innerHTML = m.avatarUrl ? '<img alt="" src="' + m.avatarUrl + '">' : SILHOUETTE; else if (m.mine) setAvatar(av, state.avatar); else av.innerHTML = personAvatar(m.ai); } });
   }
   function openShc(it, done, kind) {
     shcIt = it; shcDone = done || null; cmClear();
