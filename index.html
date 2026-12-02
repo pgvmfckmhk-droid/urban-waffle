@@ -13280,7 +13280,15 @@ body.sp-off #v-spot { display: none !important; }
           $('au-art').innerHTML = storyArt(8800, 4, 8);
           mode = 'new'; au.hidden = false; $('login').hidden = true; step('profile');
         }
-      }).catch(function (e) { dbgShow('CATCH in handleSession: ' + (e && e.message ? e.message : String(e))); toast('خطأ بجلب الملف: ' + (e && e.message ? e.message : 'unknown')); au.hidden = true; $('login').hidden = true; });
+      }).catch(function (e) {
+        dbgShow('CATCH in handleSession: ' + (e && e.message ? e.message : String(e)));
+        if (!isFresh) {
+          setTimeout(function () { handleSession(session, true); }, 1200);
+          return;
+        }
+        toast('تعذر التحقق من حسابك، حاول مرة ثانية: ' + (e && e.message ? e.message : 'unknown'));
+        showWelcome();
+      });
     }
     try { if (location.hash && location.hash.length > 1) dbgShow('hash: ' + location.hash.slice(0, 160)); } catch (e) {}
     if (sb) {
