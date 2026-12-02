@@ -5106,21 +5106,33 @@ window.addEventListener('pageshow', function (e) {
   function gsSet(dx, max) { var gs = $('p-gs'), pr = Math.max(0, Math.min(1, dx / max)); gs.style.setProperty('--dx', dx + 'px'); gs.style.setProperty('--p', pr); gs.querySelector('.gs-fill').style.width = Math.round(dx + 24 * pr) + 'px'; gs.classList.toggle('go', pr > 0.7); }
   function gsReset() { var gs = $('p-gs'), k = gs.querySelector('.gs-k'), f = gs.querySelector('.gs-fill'); k.style.transition = 'transform .22s ease-out'; f.style.transition = 'width .22s ease-out'; gsSet(0, 1); gs.style.setProperty('--p', 0); setTimeout(function () { k.style.transition = f.style.transition = ''; }, 240); }
   (function () {
-    var gs = $('p-gs'), k = gs.querySelector('.gs-k'), f = gs.querySelector('.gs-fill'), x0 = 0, max = 54, moved = false;
-    k.addEventListener('pointerdown', function (e) { gsDrag = true; moved = false; x0 = e.clientX; k.setPointerCapture(e.pointerId); k.style.transition = f.style.transition = 'none'; gs.classList.remove('nudge'); });
+    var gs = $('p-gs'), k = gs.querySelector('.gs-k'), f = gs.querySelector('.gs-fill'), x0 = 0, max = 54, moved = false, fired = false, watchdog = null;
+    function clearWatchdog() { if (watchdog) { clearTimeout(watchdog); watchdog = null; } }
+    function armWatchdog() { clearWatchdog(); watchdog = setTimeout(function () { if (gsDrag) { gsDrag = false; gsReset(); } }, 2500); }
+    function complete() {
+      if (fired) return; fired = true; clearWatchdog(); gsDrag = false; gsReset();
+      if (gsTarget && gsTarget.real) openRealGift(gsTarget.uid, gsTarget.who); else openGft(gsTarget ? gsTarget.u : null, gsTarget ? gsTarget.who : '');
+    }
+    k.addEventListener('pointerdown', function (e) { gsDrag = true; moved = false; fired = false; x0 = e.clientX; k.setPointerCapture(e.pointerId); k.style.transition = f.style.transition = 'none'; gs.classList.remove('nudge'); armWatchdog(); });
     k.addEventListener('pointermove', function (e) {
       if (!gsDrag) return;
       var dx = Math.max(0, Math.min(max, e.clientX - x0)); if (dx > 4) moved = true;
-      gsSet(dx, max);
+      gsSet(dx, max); armWatchdog();
+      if (dx >= max) complete();
     });
     k.addEventListener('pointerup', function (e) {
-      if (!gsDrag) return; gsDrag = false;
+      if (!gsDrag) { if (!moved) complete(); return; }
+      gsDrag = false; clearWatchdog();
       var dx = Math.max(0, Math.min(max, e.clientX - x0));
       var open = dx > max * 0.7 || !moved;
-      gsReset();
-      if (open) { if (gsTarget && gsTarget.real) openRealGift(gsTarget.uid, gsTarget.who); else openGft(gsTarget ? gsTarget.u : null, gsTarget ? gsTarget.who : ''); }
+      if (open) complete(); else gsReset();
     });
-    k.addEventListener('pointercancel', function () { gsDrag = false; gsReset(); });
+    k.addEventListener('lostpointercapture', function () {
+      if (!gsDrag) return; gsDrag = false; clearWatchdog();
+      if (!moved) complete(); else gsReset();
+    });
+    k.addEventListener('click', function () { if (!fired && !moved) complete(); });
+    k.addEventListener('pointercancel', function () { gsDrag = false; clearWatchdog(); gsReset(); });
   })();
   var gftEl = null, gftSel = -1, gftU = null, gftWho = '', gftTarget = 'new';
   var UP_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V5M7.5 9.5L12 5l4.5 4.5"/><rect x="4" y="13" width="16" height="7" rx="3"/></svg>';
@@ -9642,17 +9654,29 @@ window.addEventListener('pageshow', function (e) {
     } $('snp-q').value = ''; snpBuild(); $('snp').hidden = false; }
   /* نفس شريط أوسمة الإهداء: الطير يتسحب لليمين على الخط وينفتح «إرسال إلى» */
   (function () {
-    var gs = $('pre-send'), k = gs.querySelector('.gs-k'), f = gs.querySelector('.gs-fill'), x0 = 0, max = 54, moved = false, drag = false;
+    var gs = $('pre-send'), k = gs.querySelector('.gs-k'), f = gs.querySelector('.gs-fill'), x0 = 0, max = 54, moved = false, drag = false, fired = false, watchdog = null;
     function set(dx) { var pr = Math.max(0, Math.min(1, dx / max)); gs.style.setProperty('--dx', dx + 'px'); gs.style.setProperty('--p', pr); f.style.width = Math.round(dx + 24 * pr) + 'px'; gs.classList.toggle('go', pr > .7); }
     function reset() { k.style.transition = 'transform .22s ease-out'; f.style.transition = 'width .22s ease-out'; set(0); setTimeout(function () { k.style.transition = f.style.transition = ''; gs.classList.remove('drag'); }, 240); }
-    k.addEventListener('pointerdown', function (e) { drag = true; moved = false; x0 = e.clientX; try { k.setPointerCapture(e.pointerId); } catch (x) {} k.style.transition = f.style.transition = 'none'; gs.classList.add('drag'); });
-    k.addEventListener('pointermove', function (e) { if (!drag) return; var dx = Math.max(0, Math.min(max, e.clientX - x0)); if (dx > 4) moved = true; set(dx); });
-    k.addEventListener('pointerup', function (e) {
-      if (!drag) return; drag = false;
-      var dx = Math.max(0, Math.min(max, e.clientX - x0)), open = dx > max * .7 || !moved;
-      reset(); if (open) openSnp();
+    function clearWatchdog() { if (watchdog) { clearTimeout(watchdog); watchdog = null; } }
+    function armWatchdog() { clearWatchdog(); watchdog = setTimeout(function () { if (drag) { drag = false; reset(); } }, 2500); }
+    function complete() { if (fired) return; fired = true; clearWatchdog(); drag = false; reset(); openSnp(); }
+    k.addEventListener('pointerdown', function (e) { drag = true; moved = false; fired = false; x0 = e.clientX; try { k.setPointerCapture(e.pointerId); } catch (x) {} k.style.transition = f.style.transition = 'none'; gs.classList.add('drag'); armWatchdog(); });
+    k.addEventListener('pointermove', function (e) {
+      if (!drag) return; var dx = Math.max(0, Math.min(max, e.clientX - x0)); if (dx > 4) moved = true; set(dx); armWatchdog();
+      if (dx >= max) complete();
     });
-    k.addEventListener('pointercancel', function () { drag = false; reset(); });
+    k.addEventListener('pointerup', function (e) {
+      if (!drag) { if (!moved) complete(); return; }
+      drag = false; clearWatchdog();
+      var dx = Math.max(0, Math.min(max, e.clientX - x0)), open = dx > max * .7 || !moved;
+      if (open) complete(); else reset();
+    });
+    k.addEventListener('lostpointercapture', function () {
+      if (!drag) return; drag = false; clearWatchdog();
+      if (!moved) complete(); else reset();
+    });
+    k.addEventListener('click', function () { if (!fired && !moved) complete(); });
+    k.addEventListener('pointercancel', function () { drag = false; clearWatchdog(); reset(); });
   })();
   $('snp-x').addEventListener('click', function () { $('snp').hidden = true; });
   $('snp-q').addEventListener('input', snpBuild);
