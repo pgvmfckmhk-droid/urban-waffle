@@ -1048,6 +1048,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .ch-by { color: var(--orange); font-size: 12px; font-weight: 600; }
 button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; cursor: pointer; }
 .ch-qa .ch-ok { background: var(--fg); color: var(--bg); }
+.ch-ctx-bk { position: fixed; inset: 0; z-index: 120; background: transparent; }
+.ch-ctx { position: fixed; z-index: 121; min-width: 170px; max-width: 230px; background: var(--surface-2); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: ctxin .16s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes ctxin { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+.ch-ctx button { appearance: none; border: 0; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: none; color: var(--fg); font: inherit; font-size: 14.5px; cursor: pointer; text-align: start; }
+.ch-ctx button + button { border-top: 1px solid var(--divider, rgba(128,128,128,.18)); }
+.ch-ctx button svg { flex: none; width: 19px; height: 19px; fill: none; stroke: var(--orange); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ch-rm { appearance: none; border: 0; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--surface-2); color: #D0453B; font: inherit; font-size: 12.5px; cursor: pointer; }
 .ch-add { margin-top: 10px; }
 .ch-intro { text-align: center; padding: 18px 8px; }
@@ -7356,14 +7362,7 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- البريد الزاجل: دردشات وقنوات ---------- */
   var msgsEl = $('msgs'), mTab = 'chats', openItem = null, msgFocus = null, replyN = 0;
   var CHATS = [];
-  var CHANNELS = [
-    { n: 'أخبار التقنية', seed: 41, subs: '48.2K', u: 0, t: '3:02', posts: [['إطلاق نسخة جديدة من نظام التشغيل مع تحسينات في البطارية.', 1, '31K', '3:02'], ['أدوات تساعدك على تنظيم أفكارك قبل ما تكتب أول سطر.', 0, '24K', '9:40']] },
-    { n: 'Design Daily', open: 1, seed: 42, subs: '12.9K', u: 1, t: '1:48', posts: [['Three layouts that never fail, and why they work.', 1, '9.8K', '1:48'], ['Spacing is the quietest part of any interface.', 0, '7.1K', '8:15']] },
-    { n: 'وصفات سريعة', seed: 43, subs: '86K', u: 0, t: 'أمس', posts: [['معكرونة بالطماطم في عشر دقائق، بدون تعقيد.', 1, '52K', '7:30']] },
-    { n: 'الرياض اليوم', seed: 44, subs: '210K', u: 0, t: 'أمس', posts: [['أجواء الليلة معتدلة، وفعاليات المساء تبدأ بعد المغرب.', 0, '140K', '6:00']] },
-    { n: 'Photo Walks', open: 1, seed: 45, subs: '5.4K', u: 0, t: 'الأحد', posts: [['Blue hour at the old town, shot on a phone.', 1, '3.2K', '5:12']] },
-    { n: 'كتب وقراءة', seed: 46, subs: '33.7K', u: 0, t: 'السبت', posts: [['خمسة كتب قصيرة تنهيها في أسبوع.', 0, '18K', '4:05']] }
-  ];
+  var CHANNELS = [];
   CHATS.unshift({ me: true, get n() { return (state.name || 'اسمك') + ' (أنت)'; }, u: 0, t: 'الآن', zq: [], m: [['out', 'محادثتك الخاصة: جرّب الزاجلة والرسائل هنا', '9:00']] });
   var REPLIES = ['تمام', 'أكيد!', 'Got it', 'خلنا نكمل بعدين', 'Sounds good'];
   CHATS.forEach(function (c) { var l = c.m[c.m.length - 1]; c.last = l[1]; });
@@ -8263,37 +8262,14 @@ window.addEventListener('pageshow', function (e) {
         if (p[4]) card.insertBefore(attCard(p[4]), card.querySelector('p'));
         var pvE = card.querySelector('.pv'); if (pvE) { pvE.textContent = p[2]; card.querySelector('.chvw').setAttribute('aria-label', p[2] + ' مشاهدة'); }
         card.querySelector('.pt').textContent = p[3];
-        (function (p) {
-          var canManage = !!(p[7] && (c.own || (p[8] && window.authUser && p[8] === window.authUser.id)));
-          var actWrap = el('span', 'ch-qa');
-          var copyBtn = el('button', 'ch-x', 'نسخ');
-          copyBtn.addEventListener('click', function () { chCopyPostText(p); });
-          actWrap.appendChild(copyBtn);
-          if (canManage) {
-            var editBtn = el('button', 'ch-x', 'تعديل');
-            editBtn.addEventListener('click', function () { openChPostEdit(c, p); });
-            actWrap.appendChild(editBtn);
-          }
-          var fwdBtn = el('button', 'ch-x', 'تحويل');
-          fwdBtn.addEventListener('click', function () { openChForwardPicker(c, p); });
-          actWrap.appendChild(fwdBtn);
-          if (canManage) {
-            var delBtn = el('button', 'ch-x', 'حذف');
-            delBtn.addEventListener('click', function () {
-              var ix = c.posts.indexOf(p); if (ix > -1) c.posts.splice(ix, 1);
-              chLast(c); openThread(c); chDeletePost(c, p[7]);
-            });
-            actWrap.appendChild(delBtn);
-          }
-          card.querySelector('.pf').insertBefore(actWrap, card.querySelector('.pt'));
-        })(p);
+        card._ch = c; card._post = p;
         body.appendChild(card);
       });
     } else {
       body.appendChild(el('span', 't-day')).textContent = 'اليوم';
       c.m.forEach(function (m) { addBubble(m[0], m[1], m[2], m[3], m[4], m); });
     }
-    if (isCh && c.own) { chRelease(c); chQueueCards(c, body); chSim(c); }
+    if (isCh && c.own) { chRelease(c); chQueueCards(c, body); }
     if (isCh && c.real && c.channelId && !c._syncing) loadChannelPosts(c);
     tForm.classList.toggle('chown', !!(isCh && c.own));
     (function () { var m = $('t-mic'), own = !!(isCh && c.own);
@@ -8579,7 +8555,7 @@ window.addEventListener('pageshow', function (e) {
     if (c.real && sb && window.authUser && c.channelId) {
       if (existingId) sb.from('channel_posts').update({ status: 'published', published_at: new Date(at || Date.now()).toISOString() }).eq('id', existingId).then(function (r) { if (r.error) toast('تعذر نشر المحتوى: ' + r.error.message); });
       else chAttUpload(att, function (url) {
-        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: aid, content: txt || null, attachment_url: url, status: 'published', published_at: new Date(at || Date.now()).toISOString() }).select('id').single().then(function (r) {
+        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: aid, content: txt || null, attachment_url: url, status: 'published', published_at: new Date(at || Date.now()).toISOString(), reply_name: (qt && qt.n) || null, reply_text: (qt && qt.t) || null }).select('id').single().then(function (r) {
           if (r.error) { toast('تعذر نشر المحتوى: ' + r.error.message); return; }
           if (att && att.url && /^(blob:|data:)/.test(att.url)) entry[4] = chAttFromUrl(url);
           if (r.data) { entry[7] = r.data.id; if (openItem === c) openThread(c); }
@@ -8598,7 +8574,7 @@ window.addEventListener('pageshow', function (e) {
     if (c.real && sb && window.authUser && c.channelId) {
       var due = nextSlot(c), aid = window.authUser.id, byNm = (aid !== c.ownerId) ? (state.name || 'مشترك') : null;
       chAttUpload(att, function (url) {
-        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: aid, content: v || null, attachment_url: url, status: 'queued', due_at: new Date(due).toISOString() }).select('id').single().then(function (r) {
+        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: aid, content: v || null, attachment_url: url, status: 'queued', due_at: new Date(due).toISOString(), reply_name: (qt && qt.n) || null, reply_text: (qt && qt.t) || null }).select('id').single().then(function (r) {
           if (r.error || !r.data) { toast('تعذر الحفظ: ' + (r.error ? r.error.message : 'خطأ')); return; }
           var qAtt = (att && att.url && /^(blob:|data:)/.test(att.url)) ? chAttFromUrl(url) : (att || null);
           c.queue.push({ txt: v, due: due, qt: qt || null, att: qAtt, id: r.data.id, authorId: aid, by: byNm }); chLast(c);
@@ -8613,10 +8589,10 @@ window.addEventListener('pageshow', function (e) {
   }
   function chAccept(c, q) {
     c.pend.splice(c.pend.indexOf(q), 1);
-    if (c.rh === 'now') chPublish(c, q.txt, null, q.by, null, q.att, q.id, q.authorId);
+    if (c.rh === 'now') chPublish(c, q.txt, null, q.by, q.qt || null, q.att, q.id, q.authorId);
     else {
       var due = nextSlot(c);
-      c.queue.push({ txt: q.txt, due: due, by: q.by, att: q.att || null, id: q.id, authorId: q.authorId });
+      c.queue.push({ txt: q.txt, due: due, by: q.by, att: q.att || null, id: q.id, authorId: q.authorId, qt: q.qt || null });
       if (c.real && sb && q.id) sb.from('channel_posts').update({ status: 'queued', due_at: new Date(due).toISOString() }).eq('id', q.id).then(function (r) { if (r.error) toast('تعذر إضافة المساهمة للدفعة: ' + r.error.message); });
     }
     chLast(c);
@@ -8626,7 +8602,7 @@ window.addEventListener('pageshow', function (e) {
     if (!(c.real && sb && window.authUser && c.channelId)) return;
     if (c.rv) {
       chAttUpload(att, function (url) {
-        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: window.authUser.id, content: txt || null, attachment_url: url, status: 'pending_review' }).then(function (r) {
+        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: window.authUser.id, content: txt || null, attachment_url: url, status: 'pending_review', reply_name: (qt && qt.n) || null, reply_text: (qt && qt.t) || null }).then(function (r) {
           if (r.error) { toast('تعذر إرسال المساهمة: ' + r.error.message); return; }
           if (!quiet) toast('انتظر قبول صاحب القناة');
         });
@@ -8688,6 +8664,36 @@ window.addEventListener('pageshow', function (e) {
     });
   }
   function chSubmit(c, txt, qt, att, quiet) { if (c.own) chPost(c, txt, qt, att, quiet); else chMemberSubmit(c, txt, qt, att, quiet); }
+  /* قائمة إجراءات المساهمة (نسخ/تعديل/تحويل/حذف) تطلع عند الضغط المطوّل وتختفي بعد اختيار أي إجراء */
+  var CH_CTX = null;
+  function closeChPostMenu() { if (!CH_CTX) return; CH_CTX.bk.remove(); CH_CTX.menu.remove(); CH_CTX = null; }
+  function openChPostMenu(c, p, atX, atY) {
+    closeChPostMenu();
+    var items = [{ label: 'نسخ', icon: MI.copy, fn: function () { chCopyPostText(p); } }];
+    var canManage = !!(p[7] && (c.own || (p[8] && window.authUser && p[8] === window.authUser.id)));
+    if (canManage) items.push({ label: 'تعديل', icon: MI.edit, fn: function () { openChPostEdit(c, p); } });
+    items.push({ label: 'تحويل', icon: MI.swap, fn: function () { openChForwardPicker(c, p); } });
+    if (canManage) items.push({ label: 'حذف', icon: MI.del, fn: function () {
+      var ix = c.posts.indexOf(p); if (ix > -1) c.posts.splice(ix, 1);
+      chLast(c); openThread(c); chDeletePost(c, p[7]);
+    } });
+    var bk = el('div', 'ch-ctx-bk'), menu = el('div', 'ch-ctx');
+    items.forEach(function (it) {
+      var b = el('button', '', '<span></span><svg viewBox="0 0 24 24" aria-hidden="true">' + it.icon + '</svg>');
+      b.type = 'button'; b.firstChild.textContent = it.label;
+      b.addEventListener('click', function () { closeChPostMenu(); it.fn(); });
+      menu.appendChild(b);
+    });
+    function closeOnce() { closeChPostMenu(); }
+    bk.addEventListener('click', closeOnce);
+    document.body.appendChild(bk);
+    menu.style.visibility = 'hidden'; document.body.appendChild(menu);
+    var vw = window.innerWidth, vh = window.innerHeight, mw = menu.offsetWidth, mh = menu.offsetHeight;
+    var x = Math.min(Math.max(8, atX - mw / 2), vw - mw - 8);
+    var y = Math.min(Math.max(8, atY), vh - mh - 8);
+    menu.style.left = x + 'px'; menu.style.top = y + 'px'; menu.style.visibility = '';
+    CH_CTX = { bk: bk, menu: menu };
+  }
   function chQueueCards(c, body) {
     (c.pend || []).forEach(function (q) {
       var card = el('div', 'post ch-q ch-p', '<small class="ch-by"></small><p></p><div class="pf"><span class="ch-qt">مساهمة تنتظر قرارك</span><span class="ch-qa"><button type="button" class="ch-ok">قبول</button><button type="button" class="ch-x">رفض</button></span></div>');
@@ -8719,20 +8725,6 @@ window.addEventListener('pageshow', function (e) {
     $('t-sub').textContent = chSub(c);
     $('t-text').placeholder = c.rh === 'now' ? 'اكتب لمشتركينك' : 'اكتب منشور للدفعة القادمة';
     var b = $('t-body'); [].forEach.call(b.querySelectorAll('.ch-q'), function (x) { x.remove(); }); chQueueCards(c, b);
-  }
-  /* الناس تكتب: المشتركين يرسلون «مساهمات»، وصاحب القناة يقرر وش ينزل. تجريبياً: مشترك يرسل مساهمة بعد ثواني */
-  var CH_SIM = ['عندي إضافة صغيرة على آخر دفعة، تفيد اللي يبدأ من جديد.', 'تجربتي مع الموضوع كانت مختلفة شوي، وهذا اللي لاحظته.', 'اقتراح للدفعة الجاية: نركز على الأمثلة العملية.', 'شكراً على الدفعة، أضيف معلومة وصلتني من مصدر موثوق.'];
-  function chSim(c) {
-    if (c.real || c.wr !== 'members' || !(c.mem || []).length || c._sim || (c.simN || 0) >= 3) return;
-    c._sim = setTimeout(function () {
-      c._sim = 0; if (c.real || c.wr !== 'members' || !(c.mem || []).length || CHANNELS.indexOf(c) < 0) return;
-      c.simN = (c.simN || 0) + 1;
-      var by = c.mem[Math.floor(Math.random() * c.mem.length)], txt = CH_SIM[Math.floor(Math.random() * CH_SIM.length)];
-      if (c.rv) { c.pend.push({ txt: txt, by: by }); toast('وصلتك مساهمة من ' + by); }
-      else if (c.rh === 'now') { chPublish(c, txt, null, by); toast('نزلت مساهمة من ' + by); }
-      else { c.queue.push({ txt: txt, due: nextSlot(c), by: by }); chLast(c); toast('انضافت مساهمة من ' + by + ' للدفعة'); }
-      if (openItem === c && !msgsEl.hidden) openThread(c); else renderItems();
-    }, 3500);
   }
   function chSw(label, sub, on, change) {
     var r = el('div', 'mj-zr', '<span class="mj-zt"><b></b><small></small></span>'), sw = el('button', 'sw-sw', '<i></i>');
@@ -8827,7 +8819,7 @@ window.addEventListener('pageshow', function (e) {
         if (c.real && sb && c.channelId) sb.from('channels').update({ rhythm: c.rh, batch_hour: c.hr, batch_weekday: c.wd }).eq('id', c.channelId).then(function (r) { if (r.error) toast('تعذر حفظ إيقاع النشر: ' + r.error.message); });
       }));
       sheet.appendChild(writerPicker(c, function () {
-        if (c.wr === 'members') chSim(c); chRepaint(c);
+        chRepaint(c);
         if (c.real && sb && c.channelId) sb.from('channels').update({ writer_mode: c.wr, review_required: !!c.rv }).eq('id', c.channelId).then(function (r) { if (r.error) toast('تعذر حفظ الإعداد: ' + r.error.message); });
       }));
       var mh = el('div', 'mj-l', 'المشتركين'), mc = el('span', 'mj-n'); mh.appendChild(mc); sheet.appendChild(mh);
@@ -8871,7 +8863,7 @@ window.addEventListener('pageshow', function (e) {
                 });
                 return;
               }
-              names.forEach(function (n) { c.mem.push(n); }); chSubs(c); chSim(c); close2(); chRepaint(c); toast('انضافوا للقناة'); setTimeout(function () { openChInfo(c); }, 30);
+              names.forEach(function (n) { c.mem.push(n); }); chSubs(c); close2(); chRepaint(c); toast('انضافوا للقناة'); setTimeout(function () { openChInfo(c); }, 30);
             });
           });
         }, 30);
@@ -8928,7 +8920,7 @@ window.addEventListener('pageshow', function (e) {
         var c = { n: name, seed: 100 + (CH_N++), own: true, img: photo, emb: emb, col: col, desc: ds.value.trim(), subs: '0', u: 0, t: nowText(), posts: [], queue: [], pend: [], mem: Object.keys(msel), wr: ws.wr, rv: ws.rv, rh: st.rh, hr: st.hr, wd: st.wd };
         chSubs(c); chLast(c); CHANNELS.unshift(c); close(); mTab = 'channels';
         [].forEach.call(document.querySelectorAll('[data-tab]'), function (x) { x.setAttribute('aria-selected', String(x.getAttribute('data-tab') === 'channels')); });
-        renderItems(); openThread(c); toast('انشأت قناتك'); chSim(c);
+        renderItems(); openThread(c); toast('انشأت قناتك');
       });
     });
   }
@@ -8992,23 +8984,32 @@ window.addEventListener('pageshow', function (e) {
   function rpSet(q) { rpCur = q; $('t-rp-n').textContent = q.n; $('t-rp-x').textContent = q.t; $('t-rp').hidden = false; try { $('t-text').focus({ preventScroll: true }); } catch (e) {} }
   $('t-rp-c').addEventListener('click', rpClear);
   function bubQuote(b) {
-    if (b.classList.contains('post')) { var pp = b.querySelector('p'), tt = pp ? pp.textContent.replace(/\s+/g, ' ').trim() : ''; if (tt.length > 80) tt = tt.slice(0, 80) + '…'; return { n: b.getAttribute('data-rp') || '', t: tt || 'رسالة' }; }
+    if (b.classList.contains('post')) { var pp = b.querySelector('p'), tt = pp ? pp.textContent.replace(/\s+/g, ' ').trim() : ''; if (tt.length > 80) tt = tt.slice(0, 80) + '…'; if (!tt) tt = b.querySelector('.matt, .fca, .vca') ? 'مرفق' : 'رسالة'; return { n: b.getAttribute('data-rp') || '', t: tt }; }
     var x = b.querySelector('.btx'), t = x ? x.textContent.replace(/\s+/g, ' ').trim() : '';
     if (!t) t = b.querySelector('.att') || b.querySelector('[class*="att"]') ? 'مرفق' : 'رسالة';
     if (t.length > 80) t = t.slice(0, 80) + '…';
     return { n: b.classList.contains('out') ? 'أنت' : (openItem ? openItem.n : ''), t: t };
   }
   (function () {
-    var body = $('t-body'), cur = null, sx = 0, sy = 0, dx = 0, mode = 0, pid = -1, TH = 56, cap = 44, isT = false;
+    var body = $('t-body'), cur = null, sx = 0, sy = 0, dx = 0, mode = 0, pid = -1, TH = 56, cap = 44, isT = false, lpT = 0, lpX = 0, lpY = 0;
     function begin(t, x, y) {
       var b = t.closest && t.closest('.bub, .post[data-rp]'); if (!b) return;
       if (t.closest('button, a, input, textarea, video, audio')) return;
+      if (lpT) { clearTimeout(lpT); lpT = 0; }
       cur = b; sx = x; sy = y; dx = 0; mode = 0;
       cap = Math.max(10, Math.min(44, body.getBoundingClientRect().right - b.getBoundingClientRect().right));
+      if (b.classList.contains('post') && b._post) {
+        lpX = x; lpY = y;
+        lpT = setTimeout(function () {
+          lpT = 0;
+          if (cur === b && !mode) { cur = null; try { if (navigator.vibrate) navigator.vibrate(10); } catch (er) {} openChPostMenu(b._ch, b._post, lpX, lpY); }
+        }, 420);
+      }
     }
     function move(x, y) {
       if (!cur) return false;
       var mx = x - sx, my = y - sy;
+      if (lpT && (Math.abs(mx) > 6 || Math.abs(my) > 6)) { clearTimeout(lpT); lpT = 0; }
       if (!mode) {
         if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { cur = null; return false; }
         if (mx > 8 && mx > Math.abs(my) * 1.2) { mode = 1; cur.classList.remove('rel'); cur.classList.add('swp'); body.style.userSelect = 'none'; body.style.webkitUserSelect = 'none'; }
@@ -9019,6 +9020,7 @@ window.addEventListener('pageshow', function (e) {
       return true;
     }
     function end() {
+      if (lpT) { clearTimeout(lpT); lpT = 0; }
       if (!cur) return;
       var b = cur, ok = mode && dx >= TH; cur = null; body.style.userSelect = ''; body.style.webkitUserSelect = '';
       if (!mode) return;
@@ -11092,22 +11094,23 @@ window.addEventListener('pageshow', function (e) {
   function loadChannelPosts(c) {
     if (!sb || !c.channelId) return;
     c._syncing = true;
-    sb.from('channel_posts').select('id,author_id,content,attachment_url,status,due_at,created_at,published_at').eq('channel_id', c.channelId).order('created_at', { ascending: false }).limit(200).then(function (r) {
+    sb.from('channel_posts').select('id,author_id,content,attachment_url,status,due_at,created_at,published_at,reply_name,reply_text').eq('channel_id', c.channelId).order('created_at', { ascending: false }).limit(200).then(function (r) {
       var rows = r.data || [];
       var pub = rows.filter(function (x) { return x.status === 'published'; });
       var queuedRows = rows.filter(function (x) { return x.status === 'queued'; });
       var pendRows = rows.filter(function (x) { return x.status === 'pending_review'; });
       var allAuthorIds = rows.map(function (x) { return x.author_id; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+      function rowQt(x) { return (x.reply_name || x.reply_text) ? { n: x.reply_name || '', t: x.reply_text || '' } : null; }
       function finishAll(nameMap) {
         /* نبدأ بعداد مشاهدات حقيقي = 0 لكل منشور، وبعدين نجيب الأرقام الفعلية من channel_post_views
            (بدل الرقم العشوائي اللي كان يتحسب من Math.random() × عدد الأعضاء). */
         c.posts = pub.map(function (x) {
           var byName = (x.author_id && x.author_id !== c.ownerId) ? (nameMap[x.author_id] || 'مشترك') : null;
-          return [x.content || '', 0, '0', chTime(new Date(x.published_at || x.created_at)), chAttFromUrl(x.attachment_url), byName, null, x.id, x.author_id];
+          return [x.content || '', 0, '0', chTime(new Date(x.published_at || x.created_at)), chAttFromUrl(x.attachment_url), byName, rowQt(x), x.id, x.author_id];
         });
         if (c.own) {
-          c.queue = queuedRows.map(function (x) { return { txt: x.content || '', due: Date.parse(x.due_at) || Date.now(), att: chAttFromUrl(x.attachment_url), id: x.id, by: (x.author_id && x.author_id !== c.ownerId) ? (nameMap[x.author_id] || 'مشترك') : null, authorId: x.author_id }; }).sort(function (a, b) { return a.due - b.due; });
-          c.pend = pendRows.map(function (x) { return { txt: x.content || '', att: chAttFromUrl(x.attachment_url), by: nameMap[x.author_id] || 'مشترك', id: x.id, authorId: x.author_id }; });
+          c.queue = queuedRows.map(function (x) { return { txt: x.content || '', due: Date.parse(x.due_at) || Date.now(), att: chAttFromUrl(x.attachment_url), id: x.id, by: (x.author_id && x.author_id !== c.ownerId) ? (nameMap[x.author_id] || 'مشترك') : null, authorId: x.author_id, qt: rowQt(x) }; }).sort(function (a, b) { return a.due - b.due; });
+          c.pend = pendRows.map(function (x) { return { txt: x.content || '', att: chAttFromUrl(x.attachment_url), by: nameMap[x.author_id] || 'مشترك', id: x.id, authorId: x.author_id, qt: rowQt(x) }; });
         }
         chLast(c);
         if (openItem === c) openThread(c); else { renderItems(); updateBadges(); }
@@ -11170,7 +11173,8 @@ window.addEventListener('pageshow', function (e) {
       /* إذا القناة مفتوحة الآن، نعيد التحميل الحقيقي كامل (يجيب اسم صاحب المساهمة، ويسجّل مشاهدة، ويحدث العداد) */
       if (openItem === c && !msgsEl.hidden && !c._syncing) { loadChannelPosts(c); return; }
       var tx = chTime(new Date(row.published_at || row.created_at));
-      c.posts.unshift([row.content || '', 0, '0', tx, chAttFromUrl(row.attachment_url), null, null, row.id || null, row.author_id || null]);
+      var qt = (row.reply_name || row.reply_text) ? { n: row.reply_name || '', t: row.reply_text || '' } : null;
+      c.posts.unshift([row.content || '', 0, '0', tx, chAttFromUrl(row.attachment_url), null, qt, row.id || null, row.author_id || null]);
       c.t = tx; chLast(c);
       c.u = (c.u || 0) + 1;
       updateBadges();
@@ -13335,7 +13339,8 @@ window.addEventListener('pageshow', function (e) {
   var MI = {
     edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
     swap: '<svg viewBox="0 0 24 24"><path d="M4 8h12a4 4 0 0 1 4 4"/><path d="M7 5L4 8l3 3"/><path d="M20 16H8a4 4 0 0 1-4-4"/><path d="M17 19l3-3-3-3"/></svg>',
-    del: '<svg viewBox="0 0 24 24"><path d="M5 7h14"/><path d="M9 7V5h6v2"/><path d="M7 7l1 12h8l1-12"/></svg>'
+    del: '<svg viewBox="0 0 24 24"><path d="M5 7h14"/><path d="M9 7V5h6v2"/><path d="M7 7l1 12h8l1-12"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
   };
   function closeMng() { mngEl.hidden = true; mngSheet.innerHTML = ''; if (mngOnClose) { var f = mngOnClose; mngOnClose = null; f(); } }
   mngEl.addEventListener('click', function (e) { if (e.target === mngEl) closeMng(); });
