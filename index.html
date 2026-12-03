@@ -10888,18 +10888,30 @@ window.addEventListener('pageshow', function (e) {
   var REAL_CHANNELS_LOADED = false;
   function createRealChannel(name, desc, img, emb, col, writerMode, reviewRequired, rhythm, hr, wd, members, cb) {
     if (!sb || !window.authUser) { cb(null); return; }
-    sb.from('channels').insert({ name: name, description: desc || null, owner_id: window.authUser.id, emoji_idx: emb || 0, color_idx: col || 0, writer_mode: writerMode || 'owner', review_required: !!reviewRequired, rhythm: rhythm || 'now', batch_hour: hr == null ? 8 : hr, batch_weekday: wd == null ? 5 : wd }).select('id').single().then(function (r) {
-      if (r.error || !r.data) { cb(null); return; }
-      var chId = r.data.id;
-      var rows = [{ channel_id: chId, user_id: window.authUser.id, role: 'owner' }].concat((members || []).map(function (m) { return { channel_id: chId, user_id: m.id, role: 'member' }; }));
-      sb.from('channel_subscribers').insert(rows).then(function (ri) {
-        if (ri.error) { cb(null); return; }
-        var memReal = (members || []).map(function (m) { return { n: m.n, h: m.h || '', ai: m.ai || 0, id: m.id, avatarUrl: m.avatarUrl || null }; });
-        var c = { n: name, seed: 100 + (CH_N++), own: true, real: true, channelId: chId, ownerId: window.authUser.id, img: img, emb: emb || 0, col: col || 0, desc: desc || '', subs: '0', u: 0, t: nowText(), posts: [], queue: [], pend: [], mem: memReal.map(function (m) { return m.n; }), memReal: memReal, wr: writerMode || 'owner', rv: !!reviewRequired, rh: rhythm || 'now', hr: hr == null ? 8 : hr, wd: wd == null ? 5 : wd };
-        chSubs(c); chLast(c); CHANNELS.unshift(c);
-        cb(c);
-      }).catch(function () { cb(null); });
-    }).catch(function () { cb(null); });
+    function finishCreate(imgUrl) {
+      sb.from('channels').insert({ name: name, description: desc || null, owner_id: window.authUser.id, emoji_idx: emb || 0, color_idx: col || 0, writer_mode: writerMode || 'owner', review_required: !!reviewRequired, rhythm: rhythm || 'now', batch_hour: hr == null ? 8 : hr, batch_weekday: wd == null ? 5 : wd, img_url: imgUrl || null }).select('id').single().then(function (r) {
+        if (r.error || !r.data) { toast('تعذر إنشاء القناة' + (r.error ? ': ' + r.error.message : '')); cb(null); return; }
+        var chId = r.data.id;
+        var rows = [{ channel_id: chId, user_id: window.authUser.id, role: 'owner' }].concat((members || []).map(function (m) { return { channel_id: chId, user_id: m.id, role: 'member' }; }));
+        sb.from('channel_subscribers').insert(rows).then(function (ri) {
+          if (ri.error) { toast('تعذر إضافة المشتركين: ' + ri.error.message); cb(null); return; }
+          var memReal = (members || []).map(function (m) { return { n: m.n, h: m.h || '', ai: m.ai || 0, id: m.id, avatarUrl: m.avatarUrl || null }; });
+          var c = { n: name, seed: 100 + (CH_N++), own: true, real: true, channelId: chId, ownerId: window.authUser.id, img: imgUrl || img, emb: emb || 0, col: col || 0, desc: desc || '', subs: '0', u: 0, t: nowText(), posts: [], queue: [], pend: [], mem: memReal.map(function (m) { return m.n; }), memReal: memReal, wr: writerMode || 'owner', rv: !!reviewRequired, rh: rhythm || 'now', hr: hr == null ? 8 : hr, wd: wd == null ? 5 : wd };
+          chSubs(c); chLast(c); CHANNELS.unshift(c);
+          cb(c);
+        }).catch(function (e) { toast('تعذر إضافة المشتركين' + (e && e.message ? ': ' + e.message : '')); cb(null); });
+      }).catch(function (e) { toast('تعذر إنشاء القناة' + (e && e.message ? ': ' + e.message : '')); cb(null); });
+    }
+    if (img && /^(blob:|data:)/.test(img)) {
+      fetch(img).then(function (res) { return res.blob(); }).then(function (blob) {
+        var path = window.authUser.id + '/' + Date.now() + '-channel.jpg';
+        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg' }).then(function (up) {
+          if (up.error) { finishCreate(null); return; }
+          var pub = sb.storage.from('chat-images').getPublicUrl(path);
+          finishCreate(pub.data.publicUrl);
+        });
+      }).catch(function () { finishCreate(null); });
+    } else finishCreate(null);
   }
   function loadChannelPosts(c) {
     if (!sb || !c.channelId) return;
@@ -10934,7 +10946,7 @@ window.addEventListener('pageshow', function (e) {
     REAL_CHANNELS_LOADED = true;
     sb.from('channel_subscribers').select('channel_id').eq('user_id', window.authUser.id).then(function (r) {
       var ids = (r.data || []).map(function (x) { return x.channel_id; }); if (!ids.length) return;
-      sb.from('channels').select('id,name,description,owner_id,emoji_idx,color_idx,writer_mode,review_required,rhythm,batch_hour,batch_weekday,created_at').in('id', ids).then(function (rc) {
+      sb.from('channels').select('id,name,description,owner_id,emoji_idx,color_idx,writer_mode,review_required,rhythm,batch_hour,batch_weekday,img_url,created_at').in('id', ids).then(function (rc) {
         var chans = rc.data || [];
         sb.from('channel_subscribers').select('channel_id,user_id').in('channel_id', ids).then(function (rm) {
           var byChan = {}; (rm.data || []).forEach(function (x) { (byChan[x.channel_id] = byChan[x.channel_id] || []).push(x.user_id); });
@@ -10944,7 +10956,7 @@ window.addEventListener('pageshow', function (e) {
               if (CHANNELS.some(function (x) { return x.channelId === ch.id; })) return;
               var own = ch.owner_id === window.authUser.id;
               var mem = (byChan[ch.id] || []).filter(function (u) { return u !== window.authUser.id; }).map(function (u) { var p = profMap[u] || {}; return { n: p.name || p.username || 'مشترك', h: p.username || '', ai: 0, id: u, avatarUrl: p.avatar_url || null }; });
-              var c = { n: ch.name, seed: 100 + (CH_N++), own: own, real: true, channelId: ch.id, ownerId: ch.owner_id, desc: ch.description || '', subs: '0', u: 0, t: '', posts: [], queue: [], pend: [], mem: mem.map(function (m) { return m.n; }), memReal: mem, wr: ch.writer_mode || 'owner', rv: !!ch.review_required, rh: ch.rhythm || 'now', hr: ch.batch_hour == null ? 8 : ch.batch_hour, wd: ch.batch_weekday == null ? 5 : ch.batch_weekday, emb: ch.emoji_idx || 0, col: ch.color_idx || 0 };
+              var c = { n: ch.name, seed: 100 + (CH_N++), own: own, real: true, channelId: ch.id, ownerId: ch.owner_id, desc: ch.description || '', img: ch.img_url || null, subs: '0', u: 0, t: '', posts: [], queue: [], pend: [], mem: mem.map(function (m) { return m.n; }), memReal: mem, wr: ch.writer_mode || 'owner', rv: !!ch.review_required, rh: ch.rhythm || 'now', hr: ch.batch_hour == null ? 8 : ch.batch_hour, wd: ch.batch_weekday == null ? 5 : ch.batch_weekday, emb: ch.emoji_idx || 0, col: ch.color_idx || 0 };
               chSubs(c); CHANNELS.unshift(c);
               loadChannelPosts(c);
             });
