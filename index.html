@@ -5033,7 +5033,7 @@ window.addEventListener('pageshow', function (e) {
   var REAL_BADGES_ME = [];
   function loadMyRealBadges() {
     if (!sb || !window.authUser) return;
-    sb.from('real_badges').select('id,from_user,from_name,name,glyph,img_url,note,cert,status,created_at').eq('to_user', window.authUser.id).eq('status', 'accepted').order('created_at', { ascending: false }).then(function (r) {
+    sb.from('real_badges').select('id,from_user,from_name,name,glyph,img_url,note,cert,status,sort_order,created_at').eq('to_user', window.authUser.id).eq('status', 'accepted').order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false }).then(function (r) {
       REAL_BADGES_ME = (r.data || []).map(function (row) {
         return { b: { n: row.name, g: row.glyph, img: row.img_url }, from: row.from_name || 'مستخدم', note: row.note || '', cert: row.cert || '', date: Date.parse(row.created_at) || Date.now(), st: 'done', no: 'YW-' + String(row.id).slice(0, 8).toUpperCase(), real: true, realId: row.id };
       });
@@ -5078,7 +5078,11 @@ window.addEventListener('pageshow', function (e) {
     if (!mine) return;
     var cur = null, tm = 0, sx = 0, sy = 0, y0 = 0, top0 = 0;
     function stop(e) { clearTimeout(tm); if (!cur) return; var r = cur; cur = null; r.classList.remove('lift'); r.style.transform = ''; r.releasePointerCapture && r.hasPointerCapture(e.pointerId) && r.releasePointerCapture(e.pointerId);
-      var rows = [].slice.call(box.querySelectorAll('.bdr.gift')); gl.splice(0, gl.length); rows.forEach(function (x) { gl.push(x._g); }); setTimeout(function () { box._moved = false; }, 60); }
+      var rows = [].slice.call(box.querySelectorAll('.bdr.gift')); gl.splice(0, gl.length); rows.forEach(function (x) { gl.push(x._g); }); setTimeout(function () { box._moved = false; }, 60);
+      if (sb && window.authUser) {
+        gl.forEach(function (g, i) { if (g.real && g.realId) sb.from('real_badges').update({ sort_order: i }).eq('id', g.realId).eq('to_user', window.authUser.id).then(function () {}); });
+      }
+    }
     box.addEventListener('pointerdown', function (e) {
       var row = e.target.closest('.bdr.gift'); if (!row) return;
       sx = e.clientX; sy = e.clientY;
@@ -10757,9 +10761,9 @@ window.addEventListener('pageshow', function (e) {
   function mapNotifRow(row, actorMap) {
     var a = row.actor_id ? actorMap[row.actor_id] : null;
     var ch = a ? { n: a.name || ('@' + a.username), h: a.username, avatarUrl: a.avatar_url || '', verified: !!a.verified, real: true } : { n: 'Your World', h: '', avatarUrl: '', real: true };
-    var typ = row.type === 'mention' ? 'mnt' : row.type === 'streak' ? 'stk' : (row.type === 'follow' || row.type === 'like' || row.type === 'comment') ? row.type : 'sys';
+    var typ = row.type === 'mention' ? 'mnt' : row.type === 'streak' ? 'stk' : (row.type === 'follow' || row.type === 'like' || row.type === 'comment' || row.type === 'post') ? (row.type === 'post' ? 'post' : row.type) : 'sys';
     var go = null;
-    if ((row.type === 'follow' || row.type === 'like' || row.type === 'comment') && a && a.username) go = function () { closeMsgs(); openUpf(a.username); };
+    if ((row.type === 'follow' || row.type === 'like' || row.type === 'comment' || row.type === 'post') && a && a.id) go = function () { closeMsgs(); openRealProfileById(a.id); };
     else if (row.type === 'mention') {
       go = function () {
         if (!row.post_id) { show('me'); return; }
@@ -13436,6 +13440,14 @@ window.addEventListener('pageshow', function (e) {
     upfStack.push({ real: c, mode: 'profile' });
     upfEl.hidden = false; upfRender();
   }
+  function openRealProfileById(uid) {
+    if (!sb || !uid) return;
+    sb.from('profiles').select('id,name,username,avatar_url,verified,bio,cover_url').eq('id', uid).maybeSingle().then(function (r) {
+      if (!r.data) { toast('الحساب غير متاح'); return; }
+      var p = r.data;
+      openRealProfile({ real: true, otherId: p.id, n: p.name || p.username || 'مستخدم', h: p.username || '', avatarUrl: p.avatar_url || '', verified: !!p.verified, bio: p.bio || '', coverUrl: p.cover_url || '' });
+    });
+  }
   function realProfileRender(c) {
     var body = $('upf-body'), uid = c.otherId || c.id;
     if (typeof MUS !== 'undefined') MUS.stop();
@@ -13445,10 +13457,30 @@ window.addEventListener('pageshow', function (e) {
     var nm = el('div', 'upf-nm', '<b></b>');
     nm.querySelector('b').textContent = c.n;
     var cv = el('header', 'cover upf-cv', (c.coverUrl ? '' : '<svg class="art" viewBox="0 0 400 176" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle class="w" cx="60" cy="40" r="92" opacity="0.08"/><circle class="w" cx="350" cy="170" r="120" opacity="0.07"/></svg>') +
-      '<div class="inner topbar"><button class="theme upf-bk" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><span class="uname"></span></div>');
+      '<div class="inner topbar"><button class="theme upf-bk" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><span class="uname"></span><button class="theme upf-bell" type="button"></button></div>');
     if (c.coverUrl) { cv.style.backgroundImage = 'url(\'' + c.coverUrl.replace(/'/g, '') + '\')'; cv.style.backgroundSize = 'cover'; cv.style.backgroundPosition = 'center'; }
     cv.querySelector('.uname').textContent = c.h || c.n;
     cv.querySelector('.upf-bk').addEventListener('click', function () { $('upf-back').click(); });
+    var rbell = cv.querySelector('.upf-bell'), rbellOn = false;
+    function paintRBell() {
+      rbell.className = 'theme upf-bell' + (rbellOn ? ' on' : '');
+      rbell.setAttribute('aria-pressed', String(rbellOn));
+      rbell.setAttribute('aria-label', (rbellOn ? 'إيقاف تنبيهات ' : 'تفعيل تنبيهات ') + c.n);
+      rbell.innerHTML = BELL_ICO;
+    }
+    if (sb && uid && uid !== window.authUser.id) {
+      paintRBell();
+      sb.from('post_subscriptions').select('subscriber_id').eq('subscriber_id', window.authUser.id).eq('target_id', uid).maybeSingle().then(function (r) { rbellOn = !!r.data; paintRBell(); });
+      rbell.addEventListener('click', function () {
+        if (rbellOn) {
+          rbellOn = false; paintRBell(); toast('وقفنا التنبيهات');
+          sb.from('post_subscriptions').delete().eq('subscriber_id', window.authUser.id).eq('target_id', uid).then(function () {});
+        } else {
+          rbellOn = true; paintRBell(); toast('شغّلنا التنبيهات');
+          sb.from('post_subscriptions').upsert({ subscriber_id: window.authUser.id, target_id: uid }, { onConflict: 'subscriber_id,target_id', ignoreDuplicates: true }).then(function () {});
+        }
+      });
+    } else { rbell.remove(); }
     body.appendChild(cv);
     var inner = el('div', 'inner');
     var arow = el('div', 'avatar-row upf-arow', '<div class="avatar">' + avatarHtml(c) + '</div>');
@@ -14962,6 +14994,11 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- نظام الإشعارات: منبثقة وقائمة ونقاط وصوت وتنبيه النظام ---------- */
   var NTQ = [], NTBUSY = false, NTEL = null, NTHIDE = 0, ntAC = null, NTLAST = -1;
   function ntPerm() { try { if ('Notification' in window && Notification.permission === 'default') { var p = Notification.requestPermission(); if (p && p.catch) p.catch(function () {}); } } catch (e) {} }
+  /* فتح مجرى الصوت من أول لمسة حقيقية بالصفحة، حتى تكون جاهزة لما يجيني إشعار حقيقي من السيرفر (الإشعارات ما توصل من داخل لمسة المستخدم، فلازم الصوت يتفتح قبلها) */
+  document.addEventListener('pointerdown', function ntUnlockOnce() {
+    document.removeEventListener('pointerdown', ntUnlockOnce, true);
+    try { ntChain(); } catch (e) {}
+  }, { once: true, capture: true });
   /* نغمات التنبيه: أصوات أصلية مركّبة بالكامل، أجراس ناعمة بجزيئات متناسقة وصدى خفيف */
   var ntBus = null;
   function ntChain() {
