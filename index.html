@@ -8742,7 +8742,7 @@ window.addEventListener('pageshow', function (e) {
           go.disabled = true;
           createRealChannel(name, ds.value.trim(), photo, emb, col, ws.wr, ws.rv, st.rh, st.hr, st.wd, picked, function (c) {
             go.disabled = false;
-            if (!c) { toast('تعذر إنشاء القناة'); return; }
+            if (!c) { return; }
             close(); mTab = 'channels';
             [].forEach.call(document.querySelectorAll('[data-tab]'), function (x) { x.setAttribute('aria-selected', String(x.getAttribute('data-tab') === 'channels')); });
             renderItems(); openThread(c); toast('انشأت قناتك');
