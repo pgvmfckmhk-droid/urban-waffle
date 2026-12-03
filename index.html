@@ -7722,17 +7722,28 @@ window.addEventListener('pageshow', function (e) {
           media.msg = msg; zq.push(media);
           return { ts: Date.parse(row.created_at) || 0, arr: msg };
         });
-        var merged = msgRows.concat(doveRows).sort(function (a, b) { return a.ts - b.ts; });
-        c.m = merged.map(function (x) { return x.arr; });
-        c.zq = zq; if (zq.length) { c.k = zq[0].type; c.zn = zq.length; }
-        var lastX = merged[merged.length - 1];
-        if (lastX) {
-          var a = lastX.arr;
-          c.last = a[3] ? '📷 صورة' : (a[4] ? (a[4].type === 'video' ? '🎥 زاجلة فيديو' : '🖼️ زاجلة صورة') : (a[1] || 'ابدأ المحادثة'));
-          c.t = a[2];
+        function finish(badgeRows) {
+          var merged = msgRows.concat(doveRows).concat(badgeRows || []).sort(function (a, b) { return a.ts - b.ts; });
+          c.m = merged.map(function (x) { return x.arr; });
+          c.zq = zq; if (zq.length) { c.k = zq[0].type; c.zn = zq.length; }
+          var lastX = merged[merged.length - 1];
+          if (lastX) {
+            var a = lastX.arr;
+            c.last = a[3] && a[3].k === 'badge' ? 'وسام · ' + a[3].title : a[3] ? '📷 صورة' : (a[4] ? (a[4].type === 'video' ? '🎥 زاجلة فيديو' : '🖼️ زاجلة صورة') : (a[1] || 'ابدأ المحادثة'));
+            c.t = a[2];
+          }
+          refreshDoveProgress(c);
+          if (cb) cb();
         }
-        refreshDoveProgress(c);
-        if (cb) cb();
+        if (!c.otherId) { finish(null); return; }
+        sb.from('real_badges').select('id,from_user,to_user,name,glyph,img_url,note,status,created_at').or('and(from_user.eq.' + window.authUser.id + ',to_user.eq.' + c.otherId + '),and(from_user.eq.' + c.otherId + ',to_user.eq.' + window.authUser.id + ')').order('created_at', { ascending: true }).then(function (br) {
+          var badgeRows = (br.data || []).map(function (row) {
+            var mine = row.from_user === window.authUser.id, t = fmtMsgTime(row.created_at);
+            var att = { k: 'badge', title: row.name, badge: { n: row.name, g: row.glyph, img: row.img_url }, gid: row.id, real: true, status: row.status || 'pending' };
+            return { ts: Date.parse(row.created_at) || 0, arr: [mine ? 'out' : 'in', row.note || '', t, att] };
+          });
+          finish(badgeRows);
+        }).catch(function () { finish(null); });
       }).catch(function () { c.m = msgRows.map(function (x) { return x.arr; }); refreshDoveProgress(c); if (cb) cb(); });
     }).catch(function () { if (cb) cb(); });
   }
@@ -8147,7 +8158,9 @@ window.addEventListener('pageshow', function (e) {
         del.addEventListener('click', function (ev) {
           ev.stopPropagation();
           var c = openItem;
+          if (media && media.real && media.doveId) deleteRealDove(media.doveId);
           if (c && c.m) { var ix = c.m.findIndex(function (m) { return m === msg || (media && m[4] === media); }); if (ix > -1) c.m.splice(ix, 1); }
+          if (c && c.zq && media) { var qi = c.zq.indexOf(media); if (qi > -1) c.zq.splice(qi, 1); }
           b.remove(); toast('انحذفت الزاجلة');
         });
         b.appendChild(del);
