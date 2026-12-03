@@ -5030,11 +5030,22 @@ window.addEventListener('pageshow', function (e) {
   var GIFTS = { me: [{ b: { n: 'وسام الإبداع', g: 'star' }, from: 'Emma Carter', note: 'شغلك يلهمنا كل يوم', cert: 'لإبداعك المستمر في القصص والفريج، وللأثر الجميل اللي تتركه عند الناس.', date: Date.now() - 3 * DAY, st: 'done', no: 'YW-2026-0007' }, { b: { n: 'وسام الزاجل الذهبي', g: '' }, from: 'Lucas Meyer', note: '', cert: '', date: Date.now() - 40 * DAY, st: 'done', no: 'YW-2026-0003' }] };
   var CUSTOM = [];
   function gkey(u) { return u === state ? 'me' : u.p[1]; }
-  function badgeCount(u) { return (GIFTS[gkey(u)] || []).filter(function (g) { return g.st === 'done'; }).length; }
+  var REAL_BADGES_ME = [];
+  function loadMyRealBadges() {
+    if (!sb || !window.authUser) return;
+    sb.from('real_badges').select('id,from_user,from_name,name,glyph,img_url,note,cert,status,created_at').eq('to_user', window.authUser.id).eq('status', 'accepted').order('created_at', { ascending: false }).then(function (r) {
+      REAL_BADGES_ME = (r.data || []).map(function (row) {
+        return { b: { n: row.name, g: row.glyph, img: row.img_url }, from: row.from_name || 'مستخدم', note: row.note || '', cert: row.cert || '', date: Date.parse(row.created_at) || Date.now(), st: 'done', no: 'YW-' + String(row.id).slice(0, 8).toUpperCase(), real: true, realId: row.id };
+      });
+      refreshBadges();
+    });
+  }
+  function myGifts(u) { return (u === state && sb && window.authUser) ? REAL_BADGES_ME : (GIFTS[gkey(u)] || []); }
+  function badgeCount(u) { return myGifts(u).filter(function (g) { return g.st === 'done'; }).length; }
   var bdShow = null;
   function badgesList(u, who) {
     u = u || state;
-    var box = el('div', 'bdl'), gl = GIFTS[gkey(u)] || [], mine = u === state;
+    var box = el('div', 'bdl'), gl = myGifts(u), mine = u === state;
     box._got = badgeCount(u);
     if (!gl.length) {
       box.appendChild(el('div', 'bdl-empty', '<span>' + badgeSvg('off') + '</span><b></b><small></small>'));
@@ -7971,7 +7982,7 @@ window.addEventListener('pageshow', function (e) {
         var old = body.querySelector('.bgq-st'); if (old) old.remove();
         if (g.status === 'pending') {
           var y = el('button', 'bgq-yes'); y.textContent = 'قبول'; var n = el('button', 'bgq-no'); n.textContent = 'رفض';
-          y.addEventListener('click', function () { sb.from('real_badges').update({ status: 'accepted' }).eq('id', g.id).then(function (rr) { if (!rr.error) { g.status = 'accepted'; updateAttStatus(); paint(); toast('أضيف الوسام إلى أوسمتك'); } }); });
+          y.addEventListener('click', function () { sb.from('real_badges').update({ status: 'accepted' }).eq('id', g.id).then(function (rr) { if (!rr.error) { g.status = 'accepted'; updateAttStatus(); paint(); loadMyRealBadges(); toast('أضيف الوسام إلى أوسمتك'); } }); });
           n.addEventListener('click', function () { sb.from('real_badges').update({ status: 'declined' }).eq('id', g.id).then(function (rr) { if (!rr.error) { g.status = 'declined'; updateAttStatus(); hero.innerHTML = badgeSvg('off', g.glyph, g.img_url); paint(); toast('رفضت الوسام'); } }); });
           act.appendChild(y); act.appendChild(n);
         } else {
@@ -14325,7 +14336,7 @@ window.addEventListener('pageshow', function (e) {
           try { localStorage.setItem(RK, '1'); } catch (e) {}
           au.hidden = true; $('login').hidden = true;
           loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
-          loadPendingBadges(); setupRealtimeBadges();
+          loadPendingBadges(); setupRealtimeBadges(); loadMyRealBadges();
           loadRealGroups(); setupRealtimeGroupMessages();
           loadRealChannels(); setupRealtimeChannelPosts();
           loadMyNotifications(); setupRealtimeNotifications();
