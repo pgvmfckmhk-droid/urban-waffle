@@ -8225,16 +8225,16 @@ window.addEventListener('pageshow', function (e) {
     var sk2 = stkEl(c); if (sk2) $('t-name').appendChild(sk2);
     var tw = document.querySelector('.t-who'), ph = null;
     if (!isCh && !c.me && !c.g && !c.real) { ph = c.h || null; if (!ph) for (var pk = 0; pk < POOL.length; pk++) if (POOL[pk][0] === c.n) { ph = POOL[pk][1]; break; } if (ph && !personByHandle(ph)) ph = null; }
-    tw.classList.toggle('lk', !!ph || !!c.real);
-    if (c.real) tw.onclick = function () { openRealProfile(c); };
+    tw.classList.toggle('lk', !!ph || (!!c.real && !isCh));
+    if (c.real && !isCh) tw.onclick = function () { openRealProfile(c); };
     else tw.onclick = ph ? function () { var h = ph; upfRet = c; closeMsgs(); closeAllSp(); openUpf(h); } : null;
-    if (c.own) { tw.classList.add('lk'); tw.onclick = function () { openChInfo(c); }; tw.setAttribute('role', 'button'); }
+    if (isCh) { tw.classList.add('lk'); tw.onclick = function () { openChInfo(c); }; tw.setAttribute('role', 'button'); tw.setAttribute('aria-label', 'معلومات القناة'); }
     if (c.g) { tw.classList.add('lk'); tw.onclick = function () { openGrpInfo(c); }; tw.setAttribute('role', 'button'); tw.setAttribute('aria-label', 'أعضاء المجموعة'); }
-    else if (ph || c.real) { tw.setAttribute('role', 'button'); tw.setAttribute('aria-label', 'فتح ملف ' + c.n); } else { tw.removeAttribute('role'); tw.removeAttribute('aria-label'); }
+    else if (ph || (c.real && !isCh)) { tw.setAttribute('role', 'button'); tw.setAttribute('aria-label', 'فتح ملف ' + c.n); } else if (!isCh) { tw.removeAttribute('role'); tw.removeAttribute('aria-label'); }
     var tmo = $('t-more'), trt = isCh ? { kind: 'قناة', who: c.n, noBlock: true } : (!c.me && !c.g && !c.sysMnt ? { kind: 'حساب', who: c.n, bk: bkOf(c.h, c.n), bl: c.h ? '@' + c.h : c.n, afterBlock: function () { closeMsgs(); afterBlockChat(c); } } : null);
     tmo.hidden = !trt; tmo.onclick = trt ? function () { openActs(trt); } : null;
     $('t-calls').hidden = !!(isCh || c.me || c.g || c.sysMnt);
-    $('t-cam').hidden = !!c.sysMnt || !!(c.g && c.real) || !zjOn(c);
+    $('t-cam').hidden = !!c.sysMnt || !!(c.g && c.real) || isCh || !zjOn(c);
     $('t-att').style.display = (c.g && c.real) ? 'none' : '';
     $('t-sub').textContent = isCh ? (c.own ? chSub(c) : c.subs + ' مشترك') : (c.me ? 'محادثتك الخاصة' : c.sysMnt ? 'إشارات حقيقية وصلتك' : c.majlis ? 'مجموعة · ' + (c.mem.length + 1) + ' أعضاء · ' + (c.exp ? 'ينتهي بعد ' + c.exp : 'مفتوح') : c.g ? ((c.real && c.memReal ? c.memReal.length : (c.mem ? c.mem.length : 4)) + 1) + ' أعضاء' : 'متصل الآن');
     body.innerHTML = '';
@@ -8245,10 +8245,19 @@ window.addEventListener('pageshow', function (e) {
           '<p></p><div class="pf' + (c.own && c.wr === 'members' ? '' : ' chv') + '">' + (c.own && c.wr === 'members' ? '' : '<span class="chvw"><svg class="chvb" viewBox="0 0 24 24" aria-hidden="true">' + DOVE_HEAD + '</svg><span class="pv"></span></span>') + '<span class="pt"></span></div>');
         card.querySelector('p').textContent = p[0]; if (!p[0]) card.querySelector('p').hidden = true;
         if (p[6]) { var bq = el('span', 'bq'); bq.innerHTML = '<b></b><em></em>'; bq.firstChild.textContent = 'رد على ' + p[6].n; bq.lastChild.textContent = p[6].t; card.insertBefore(bq, card.querySelector('p')); }
-        if (p[5]) { var by = el('small', 'ch-by'); by.textContent = 'مساهمة من ' + p[5]; card.insertBefore(by, card.firstChild); card.setAttribute('data-rp', p[5]); }
+        if (p[5]) { var by = el('small', 'ch-by'); by.textContent = 'مساهمة من ' + p[5]; card.insertBefore(by, card.firstChild); }
+        card.setAttribute('data-rp', p[5] || c.n);
         if (p[4]) card.insertBefore(attCard(p[4]), card.querySelector('p'));
         var pvE = card.querySelector('.pv'); if (pvE) { pvE.textContent = p[2]; card.querySelector('.chvw').setAttribute('aria-label', p[2] + ' مشاهدة'); }
         card.querySelector('.pt').textContent = p[3];
+        if (p[7] && (c.own || (p[8] && window.authUser && p[8] === window.authUser.id))) {
+          var delWrap = el('span', 'ch-qa'), delBtn = el('button', 'ch-x', 'حذف'); delBtn.type = 'button'; delWrap.appendChild(delBtn);
+          delBtn.addEventListener('click', function () {
+            var ix = c.posts.indexOf(p); if (ix > -1) c.posts.splice(ix, 1);
+            chLast(c); openThread(c); chDeletePost(c, p[7]);
+          });
+          card.querySelector('.pf').insertBefore(delWrap, card.querySelector('.pt'));
+        }
         body.appendChild(card);
       });
     } else {
@@ -8261,7 +8270,7 @@ window.addEventListener('pageshow', function (e) {
       if (own) { m.className = 't-fc'; $('t-att').parentNode.insertBefore(m, $('t-att')); }
       else if (m.parentNode !== tForm) { m.className = 't-ic'; tForm.insertBefore(m, $('t-cam')); } })();
     var chCanWrite = isCh && (c.own || c.wr === 'members');
-    $('t-text').placeholder = chCanWrite ? (c.own ? (c.rh === 'now' ? 'اكتب لمشتركينك' : 'اكتب منشور للدفعة القادمة') : (c.rv ? 'اكتب مساهمتك · تنتظر قبول صاحب القناة' : 'اكتب مساهمتك')) : '';
+    $('t-text').placeholder = chCanWrite ? (c.own ? (c.rh === 'now' ? 'اكتب لمشتركينك' : 'اكتب منشور للدفعة القادمة') : 'اكتب مساهمتك') : '';
     $('t-form').hidden = (isCh && !chCanWrite) || !!c.sysMnt;
     $('t-ro').hidden = !(isCh && !chCanWrite);
     $('m-list').hidden = true;
@@ -8512,32 +8521,59 @@ window.addEventListener('pageshow', function (e) {
     function lb(txt, a) { return txt ? String(txt).replace(/\s*\n\s*/g, ' ') : (a ? (a.k === 'vid' ? 'فيديو' : a.k === 'img' ? 'صورة' : 'ملف') : ''); }
     c.last = q.length ? 'بانتظار الدفعة · ' + lb(q[q.length - 1].txt, q[q.length - 1].att) : (c.posts.length ? lb(c.posts[0][0], c.posts[0][4]) : 'قناتك جاهزة، اكتب أول منشور');
   }
-  function chPublish(c, txt, at, by, qt, att, existingId) {
+  /* مرفق المنشور: لو كان لسا blob/data محلي (صورة/فيديو اخترته للتو) نرفعه فعلياً للتخزين ونرجع رابطه الدائم،
+     ولو كان أصلاً رابط دائم (من سجل سابق) نرجعه كما هو. */
+  function chAttUpload(att, cb) {
+    if (!att || !att.url || !sb || !window.authUser || !/^(blob:|data:)/.test(att.url)) { cb(att && att.url ? att.url : null); return; }
+    var isVid = att.k === 'vid';
+    fetch(att.url).then(function (res) { return res.blob(); }).then(function (blob) {
+      var path = window.authUser.id + '/' + Date.now() + '-chpost.' + (isVid ? 'mp4' : 'jpg');
+      return sb.storage.from('chat-images').upload(path, blob, { contentType: isVid ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
+        cb(up.error ? null : sb.storage.from('chat-images').getPublicUrl(path).data.publicUrl);
+      });
+    }).catch(function () { cb(null); });
+  }
+  /* نرجع الرابط الدائم المخزن بقاعدة البيانات لشكل {k,url} اللي تعرضه attCard */
+  function chAttFromUrl(url) {
+    if (!url) return null;
+    if (/\.(mp4|mov|m4v|webm)(\?|$)/i.test(url)) return { k: 'vid', url: url, name: 'فيديو' };
+    return { k: 'img', url: url, name: 'صورة' };
+  }
+  function chPublish(c, txt, at, by, qt, att, existingId, authorId) {
     var tx = chTime(new Date(at || Date.now()));
+    var aid = authorId || (window.authUser && window.authUser.id) || null;
     /* قناة حقيقية: تبدأ بـ0 مشاهدة حقيقية (العداد يتحدّث لاحقاً من channel_post_views)، لا رقم وهمي.
        قناة وهمية (ديمو): نبقي نفس الرقم التقديري القديم زي ما كان، ما نغيّر شي في الوهمي. */
-    c.posts.unshift([txt, 0, c.real ? '0' : String((c.mem || []).length ? Math.ceil(c.mem.length * (0.5 + Math.random() * 0.5)) : 0), tx, att || null, by || null, qt || null]); c.t = tx; chLast(c);
+    var entry = [txt, 0, c.real ? '0' : String((c.mem || []).length ? Math.ceil(c.mem.length * (0.5 + Math.random() * 0.5)) : 0), tx, att || null, by || null, qt || null, existingId || null, aid];
+    c.posts.unshift(entry); c.t = tx; chLast(c);
     if (c.real && sb && window.authUser && c.channelId) {
       if (existingId) sb.from('channel_posts').update({ status: 'published', published_at: new Date(at || Date.now()).toISOString() }).eq('id', existingId).then(function (r) { if (r.error) toast('تعذر نشر المحتوى: ' + r.error.message); });
-      else sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: window.authUser.id, content: txt || null, attachment_url: att || null, status: 'published', published_at: new Date(at || Date.now()).toISOString() }).then(function (r) { if (r.error) toast('تعذر نشر المحتوى: ' + r.error.message); });
+      else chAttUpload(att, function (url) {
+        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: aid, content: txt || null, attachment_url: url, status: 'published', published_at: new Date(at || Date.now()).toISOString() }).select('id').single().then(function (r) {
+          if (r.error) { toast('تعذر نشر المحتوى: ' + r.error.message); return; }
+          if (r.data) { entry[7] = r.data.id; if (openItem === c) openThread(c); }
+        });
+      });
     }
   }
   function chRelease(c) {
     if (!c.queue || !c.queue.length) return false;
     var now = Date.now(), go = false;
-    c.queue = c.queue.filter(function (q) { if (q.due > now) return true; chPublish(c, q.txt, q.due, q.by, q.qt, q.att, q.id); go = true; return false; });
+    c.queue = c.queue.filter(function (q) { if (q.due > now) return true; chPublish(c, q.txt, q.due, q.by, q.qt, q.att, q.id, q.authorId); go = true; return false; });
     chLast(c); return go;
   }
   function chPost(c, v, qt, att, quiet) {
     if (c.rh === 'now') { chPublish(c, v, null, null, qt, att); if (!quiet) { toast('وصل مشتركينك'); openThread(c); } return; }
     if (c.real && sb && window.authUser && c.channelId) {
-      var due = nextSlot(c);
-      sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: window.authUser.id, content: v || null, attachment_url: att || null, status: 'queued', due_at: new Date(due).toISOString() }).select('id').single().then(function (r) {
-        if (r.error || !r.data) { toast('تعذر الحفظ: ' + (r.error ? r.error.message : 'خطأ')); return; }
-        c.queue.push({ txt: v, due: due, qt: qt || null, att: att || null, id: r.data.id }); chLast(c);
-        if (!quiet) toast('انضاف للدفعة · يوصل ' + dueLabel(c, due));
-        if (openItem === c) openThread(c);
-      }).catch(function () { toast('تعذر الحفظ'); });
+      var due = nextSlot(c), aid = window.authUser.id, byNm = (aid !== c.ownerId) ? (state.name || 'مشترك') : null;
+      chAttUpload(att, function (url) {
+        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: aid, content: v || null, attachment_url: url, status: 'queued', due_at: new Date(due).toISOString() }).select('id').single().then(function (r) {
+          if (r.error || !r.data) { toast('تعذر الحفظ: ' + (r.error ? r.error.message : 'خطأ')); return; }
+          c.queue.push({ txt: v, due: due, qt: qt || null, att: att || null, id: r.data.id, authorId: aid, by: byNm }); chLast(c);
+          if (!quiet) toast('انضاف للدفعة · يوصل ' + dueLabel(c, due));
+          if (openItem === c) openThread(c);
+        }).catch(function () { toast('تعذر الحفظ'); });
+      });
       return;
     }
     c.queue.push({ txt: v, due: nextSlot(c), qt: qt || null, att: att || null }); chLast(c); if (!quiet) toast('انضاف للدفعة · يوصل ' + dueLabel(c, c.queue[c.queue.length - 1].due));
@@ -8545,10 +8581,10 @@ window.addEventListener('pageshow', function (e) {
   }
   function chAccept(c, q) {
     c.pend.splice(c.pend.indexOf(q), 1);
-    if (c.rh === 'now') chPublish(c, q.txt, null, q.by, null, q.att, q.id);
+    if (c.rh === 'now') chPublish(c, q.txt, null, q.by, null, q.att, q.id, q.authorId);
     else {
       var due = nextSlot(c);
-      c.queue.push({ txt: q.txt, due: due, by: q.by, att: q.att || null, id: q.id });
+      c.queue.push({ txt: q.txt, due: due, by: q.by, att: q.att || null, id: q.id, authorId: q.authorId });
       if (c.real && sb && q.id) sb.from('channel_posts').update({ status: 'queued', due_at: new Date(due).toISOString() }).eq('id', q.id).then(function (r) { if (r.error) toast('تعذر إضافة المساهمة للدفعة: ' + r.error.message); });
     }
     chLast(c);
@@ -8557,11 +8593,17 @@ window.addEventListener('pageshow', function (e) {
   function chMemberSubmit(c, txt, qt, att, quiet) {
     if (!(c.real && sb && window.authUser && c.channelId)) return;
     if (c.rv) {
-      sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: window.authUser.id, content: txt || null, attachment_url: att || null, status: 'pending_review' }).then(function (r) {
-        if (r.error) { toast('تعذر إرسال المساهمة: ' + r.error.message); return; }
-        if (!quiet) toast('انتظر قبول صاحب القناة');
+      chAttUpload(att, function (url) {
+        sb.from('channel_posts').insert({ channel_id: c.channelId, author_id: window.authUser.id, content: txt || null, attachment_url: url, status: 'pending_review' }).then(function (r) {
+          if (r.error) { toast('تعذر إرسال المساهمة: ' + r.error.message); return; }
+          if (!quiet) toast('انتظر قبول صاحب القناة');
+        });
       });
     } else chPost(c, txt, qt, att, quiet);
+  }
+  function chDeletePost(c, id) {
+    if (!(c.real && sb && id)) return;
+    sb.from('channel_posts').delete().eq('id', id).then(function (r) { if (r.error) toast('تعذر حذف المنشور: ' + r.error.message); });
   }
   function chSubmit(c, txt, qt, att, quiet) { if (c.own) chPost(c, txt, qt, att, quiet); else chMemberSubmit(c, txt, qt, att, quiet); }
   function chQueueCards(c, body) {
@@ -8667,6 +8709,22 @@ window.addEventListener('pageshow', function (e) {
       bt.lastChild.addEventListener('click', close); sheet.appendChild(bt);
     });
   }
+  function leaveRealChannel(c) {
+    if (!(c.real && sb && c.channelId && window.authUser)) return;
+    sb.from('channel_subscribers').delete().eq('channel_id', c.channelId).eq('user_id', window.authUser.id).then(function (r) {
+      if (r.error) { toast('تعذر مغادرة القناة: ' + r.error.message); return; }
+      var i = CHANNELS.indexOf(c); if (i > -1) CHANNELS.splice(i, 1); if (openItem === c) backToList(); updateBadges(); renderItems(); toast('غادرت القناة');
+    });
+  }
+  function confirmLeaveChannel(c) {
+    openMngRaw(function (sheet, close) {
+      sheet.appendChild(el('h3')).textContent = 'مغادرة «' + c.n + '»؟';
+      sheet.appendChild(para('بتوقف تشوف منشوراتها الجديدة بعد المغادرة.'));
+      var bt = el('div', 'mng-btns', '<button class="dng">مغادرة القناة</button><button>إلغاء</button>');
+      bt.firstChild.addEventListener('click', function () { close(); setTimeout(function () { leaveRealChannel(c); }, 30); });
+      bt.lastChild.addEventListener('click', close); sheet.appendChild(bt);
+    });
+  }
   function openChInfo(c) {
     openMngRaw(function (sheet, close) {
       sheet.classList.add('mj-sh');
@@ -8675,6 +8733,13 @@ window.addEventListener('pageshow', function (e) {
       function hs() { hd.querySelector('small').textContent = c.subs + ' مشترك · ' + c.posts.length + ' منشور' + ((c.queue || []).length ? ' · ' + c.queue.length + ' بانتظار الدفعة' : ''); } hs();
       sheet.appendChild(hd);
       if (c.desc) sheet.appendChild(para(c.desc));
+      if (!c.own) {
+        sheet.appendChild(el('p', 'mng-q', c.wr === 'members' ? 'المساهمات مفتوحة · ' + chRhythm(c) : 'القناة للقراءة فقط · ' + chRhythm(c)));
+        var lv = el('button', 'mj-del', 'مغادرة القناة'); lv.type = 'button';
+        lv.addEventListener('click', function () { close(); setTimeout(function () { confirmLeaveChannel(c); }, 30); });
+        sheet.appendChild(lv);
+        return;
+      }
       sheet.appendChild(rhythmPicker(c, function () {
         (c.queue || []).forEach(function (q) { q.due = nextSlot(c); }); chLast(c); chRepaint(c); hs();
         if (c.real && sb && c.channelId) sb.from('channels').update({ rhythm: c.rh, batch_hour: c.hr, batch_weekday: c.wd }).eq('id', c.channelId).then(function (r) { if (r.error) toast('تعذر حفظ إيقاع النشر: ' + r.error.message); });
@@ -10947,24 +11012,25 @@ window.addEventListener('pageshow', function (e) {
     sb.from('channel_posts').select('id,author_id,content,attachment_url,status,due_at,created_at,published_at').eq('channel_id', c.channelId).order('created_at', { ascending: false }).limit(200).then(function (r) {
       var rows = r.data || [];
       var pub = rows.filter(function (x) { return x.status === 'published'; });
-      /* نبدأ بعداد مشاهدات حقيقي = 0 لكل منشور، وبعدين نجيب الأرقام الفعلية من channel_post_views
-         (بدل الرقم العشوائي اللي كان يتحسب من Math.random() × عدد الأعضاء). */
-      c.posts = pub.map(function (x) {
-        return [x.content || '', 0, '0', chTime(new Date(x.published_at || x.created_at)), x.attachment_url || null, null, null, x.id];
-      });
-      if (c.own) {
-        c.queue = rows.filter(function (x) { return x.status === 'queued'; }).map(function (x) { return { txt: x.content || '', due: Date.parse(x.due_at) || Date.now(), att: x.attachment_url || null, id: x.id }; }).sort(function (a, b) { return a.due - b.due; });
-        var pendRows = rows.filter(function (x) { return x.status === 'pending_review'; });
-        var authorIds = pendRows.map(function (x) { return x.author_id; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
-        function finishPend(nameMap) {
-          c.pend = pendRows.map(function (x) { return { txt: x.content || '', att: x.attachment_url || null, by: nameMap[x.author_id] || 'مشترك', id: x.id }; });
-          if (openItem === c) openThread(c); else renderItems();
+      var queuedRows = rows.filter(function (x) { return x.status === 'queued'; });
+      var pendRows = rows.filter(function (x) { return x.status === 'pending_review'; });
+      var allAuthorIds = rows.map(function (x) { return x.author_id; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+      function finishAll(nameMap) {
+        /* نبدأ بعداد مشاهدات حقيقي = 0 لكل منشور، وبعدين نجيب الأرقام الفعلية من channel_post_views
+           (بدل الرقم العشوائي اللي كان يتحسب من Math.random() × عدد الأعضاء). */
+        c.posts = pub.map(function (x) {
+          var byName = (x.author_id && x.author_id !== c.ownerId) ? (nameMap[x.author_id] || 'مشترك') : null;
+          return [x.content || '', 0, '0', chTime(new Date(x.published_at || x.created_at)), chAttFromUrl(x.attachment_url), byName, null, x.id, x.author_id];
+        });
+        if (c.own) {
+          c.queue = queuedRows.map(function (x) { return { txt: x.content || '', due: Date.parse(x.due_at) || Date.now(), att: chAttFromUrl(x.attachment_url), id: x.id, by: (x.author_id && x.author_id !== c.ownerId) ? (nameMap[x.author_id] || 'مشترك') : null, authorId: x.author_id }; }).sort(function (a, b) { return a.due - b.due; });
+          c.pend = pendRows.map(function (x) { return { txt: x.content || '', att: chAttFromUrl(x.attachment_url), by: nameMap[x.author_id] || 'مشترك', id: x.id, authorId: x.author_id }; });
         }
-        if (authorIds.length) sb.from('profiles').select('id,name,username').in('id', authorIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p.name || p.username || 'مشترك'; }); finishPend(map); });
-        else c.pend = [];
+        chLast(c);
+        if (openItem === c) openThread(c); else { renderItems(); updateBadges(); }
       }
-      chLast(c);
-      if (openItem === c) openThread(c); else { renderItems(); updateBadges(); }
+      if (allAuthorIds.length) sb.from('profiles').select('id,name,username').in('id', allAuthorIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p.name || p.username || 'مشترك'; }); finishAll(map); });
+      else finishAll({});
       var ids = pub.map(function (x) { return x.id; }).filter(Boolean);
       if (ids.length) {
         /* المشترك (غير المالك) يسجّل مشاهدته الحقيقية لكل منشور يفتحه */
@@ -11016,7 +11082,7 @@ window.addEventListener('pageshow', function (e) {
       var c = null; CHANNELS.forEach(function (x) { if (x.real && x.channelId === row.channel_id) c = x; });
       if (!c) return;
       var tx = chTime(new Date(row.published_at || row.created_at));
-      c.posts.unshift([row.content || '', 0, '0', tx, row.attachment_url || null, null, null, row.id || null]);
+      c.posts.unshift([row.content || '', 0, '0', tx, chAttFromUrl(row.attachment_url), null, null, row.id || null]);
       c.t = tx; chLast(c);
       var ci = CHANNELS.indexOf(c); if (ci > 0) { CHANNELS.splice(ci, 1); CHANNELS.unshift(c); }
       if (openItem === c && !msgsEl.hidden) openThread(c); else { c.u = (c.u || 0) + 1; }
