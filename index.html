@@ -8562,8 +8562,11 @@ window.addEventListener('pageshow', function (e) {
       card.querySelector('p').textContent = q.txt; if (!q.txt) card.querySelector('p').hidden = true;
       if (q.att) card.insertBefore(attCard(q.att), card.querySelector('p'));
       card.querySelector('.ch-qt').textContent = 'بانتظار الدفعة · ' + dueLabel(c, q.due);
-      card.querySelector('.ch-now').addEventListener('click', function () { c.queue.splice(c.queue.indexOf(q), 1); chPublish(c, q.txt, null, q.by, q.qt, q.att); toast('وصل مشتركينك'); openThread(c); });
-      card.querySelector('.ch-x').addEventListener('click', function () { c.queue.splice(c.queue.indexOf(q), 1); chLast(c); openThread(c); });
+      card.querySelector('.ch-now').addEventListener('click', function () { c.queue.splice(c.queue.indexOf(q), 1); chPublish(c, q.txt, null, q.by, q.qt, q.att, q.id); toast('وصل مشتركينك'); openThread(c); });
+      card.querySelector('.ch-x').addEventListener('click', function () {
+        c.queue.splice(c.queue.indexOf(q), 1); chLast(c); openThread(c);
+        if (c.real && sb && q.id) sb.from('channel_posts').delete().eq('id', q.id).then(function (r) { if (r.error) toast('تعذر حذف المنشور من السيرفر: ' + r.error.message); });
+      });
       body.appendChild(card);
     });
   }
@@ -8652,8 +8655,14 @@ window.addEventListener('pageshow', function (e) {
       function hs() { hd.querySelector('small').textContent = c.subs + ' مشترك · ' + c.posts.length + ' منشور' + ((c.queue || []).length ? ' · ' + c.queue.length + ' بانتظار الدفعة' : ''); } hs();
       sheet.appendChild(hd);
       if (c.desc) sheet.appendChild(para(c.desc));
-      sheet.appendChild(rhythmPicker(c, function () { (c.queue || []).forEach(function (q) { q.due = nextSlot(c); }); chLast(c); chRepaint(c); hs(); }));
-      sheet.appendChild(writerPicker(c, function () { if (c.wr === 'members') chSim(c); chRepaint(c); }));
+      sheet.appendChild(rhythmPicker(c, function () {
+        (c.queue || []).forEach(function (q) { q.due = nextSlot(c); }); chLast(c); chRepaint(c); hs();
+        if (c.real && sb && c.channelId) sb.from('channels').update({ rhythm: c.rh, batch_hour: c.hr, batch_weekday: c.wd }).eq('id', c.channelId).then(function (r) { if (r.error) toast('تعذر حفظ إيقاع النشر: ' + r.error.message); });
+      }));
+      sheet.appendChild(writerPicker(c, function () {
+        if (c.wr === 'members') chSim(c); chRepaint(c);
+        if (c.real && sb && c.channelId) sb.from('channels').update({ writer_mode: c.wr, review_required: !!c.rv }).eq('id', c.channelId).then(function (r) { if (r.error) toast('تعذر حفظ الإعداد: ' + r.error.message); });
+      }));
       var mh = el('div', 'mj-l', 'المشتركين'), mc = el('span', 'mj-n'); mh.appendChild(mc); sheet.appendChild(mh);
       var ml = el('div', 'gi-ls'); sheet.appendChild(ml);
       function paintM() {
