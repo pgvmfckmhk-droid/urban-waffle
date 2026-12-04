@@ -5313,7 +5313,7 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- المفضلة (خاصة بالمستخدم فقط) ---------- */
   var BM_ICO = '<i class="ai ai-fav" aria-hidden="true"></i>';
   var FAVS = []; try { FAVS = JSON.parse(localStorage.getItem('zawiya-favs') || '[]') || []; } catch (e) { FAVS = []; }
-  function favSave() { try { localStorage.setItem('zawiya-favs', JSON.stringify(FAVS)); } catch (e) {} }
+  function favSave() { try { localStorage.setItem('zawiya-favs', JSON.stringify(FAVS)); } catch (e) {} try { syncSetsUp(); } catch (e) {} }
   function favHas(k, id) { id = String(id); return FAVS.some(function (f) { return f.k === k && f.id === id; }); }
   function favToggle(k, id, snap) {
     id = String(id); var i = -1;
@@ -13580,9 +13580,9 @@ window.addEventListener('pageshow', function (e) {
   function applySpOff() { document.body.classList.toggle('sp-off', !!sets.spOff); }
   applySpOff();
   function saveSets() { try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} syncSetsUp(); }
-  var setsTimer = null;
-  function syncSetsUp() { clearTimeout(setsTimer); setsTimer = setTimeout(function () { try { if (!sb || !window.authUser) return; var o = {}; for (var k in SDEF) o[k] = sets[k]; sb.from('user_settings').upsert({ user_id: window.authUser.id, settings: o, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {}, function () {}); } catch (e) {} }, 800); }
-  function loadMySettings() { try { if (!sb || !window.authUser) return; var uid = window.authUser.id; sb.from('user_settings').select('settings').eq('user_id', uid).maybeSingle().then(function (r) { if (!r || r.error || !r.data || !r.data.settings || !window.authUser || window.authUser.id !== uid) return; var o = r.data.settings; for (var k in SDEF) if (o[k] !== undefined) sets[k] = o[k]; sets.nAll = NTK.every(function (x) { return sets[x]; }); try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} try { applySpOff(); } catch (e) {} }, function () {}); } catch (e) {} }
+  var setsTimer = null, setsLoaded = false;
+  function syncSetsUp() { clearTimeout(setsTimer); setsTimer = setTimeout(function () { try { if (!sb || !window.authUser || !setsLoaded) return; var o = {}; for (var k in SDEF) o[k] = sets[k]; try { if (typeof FAVS !== 'undefined' && FAVS && FAVS.length) { var fv = FAVS.slice(0, 200); if (JSON.stringify(fv).length < 150000) o.__favs = fv; } } catch (e) {} sb.from('user_settings').upsert({ user_id: window.authUser.id, settings: o, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {}, function () {}); } catch (e) {} }, 800); }
+  function loadMySettings() { try { if (!sb || !window.authUser) return; var uid = window.authUser.id; setsLoaded = false; sb.from('user_settings').select('settings').eq('user_id', uid).maybeSingle().then(function (r) { if (!r || r.error || !window.authUser || window.authUser.id !== uid) return; if (!r.data || !r.data.settings) { setsLoaded = true; return; } var o = r.data.settings; try { if (Array.isArray(o.__favs) && o.__favs.length && (!FAVS || !FAVS.length)) { FAVS = o.__favs; localStorage.setItem('zawiya-favs', JSON.stringify(FAVS)); } } catch (e) {} setsLoaded = true; for (var k in SDEF) if (o[k] !== undefined) sets[k] = o[k]; sets.nAll = NTK.every(function (x) { return sets[x]; }); try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} try { applySpOff(); } catch (e) {} }, function () {}); } catch (e) {} }
   window.loadMySettings = loadMySettings;
   function stIcon(p) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; }
   var SI = {
