@@ -4679,7 +4679,7 @@ body.sp-off #v-spot { display: none !important; }
         </ul>
         <label class="dl-lb" for="dl-in">اكتب كلمة <b>حذف</b> للتأكيد</label>
         <div class="au-fld"><input id="dl-in" type="text" dir="auto" autocomplete="off" autocapitalize="none" placeholder="حذف"></div>
-        <p class="dl-note">في النسخة التجريبية الحذف يتم على جهازك فقط.</p>
+        <p class="dl-note">الحذف نهائي ويتم من السيرفر، وما نقدر نرجع حسابك بعده.</p>
       </div>
       <div class="au-act"><button class="au-b dng" id="dl-go" type="button" disabled>احذف حسابي نهائياً</button><button class="au-b sec" id="dl-no" type="button">إلغاء</button></div>
     </section>
@@ -13579,7 +13579,11 @@ window.addEventListener('pageshow', function (e) {
   sets.nAll = NTK.every(function (k) { return sets[k]; });
   function applySpOff() { document.body.classList.toggle('sp-off', !!sets.spOff); }
   applySpOff();
-  function saveSets() { try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} }
+  function saveSets() { try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} syncSetsUp(); }
+  var setsTimer = null;
+  function syncSetsUp() { clearTimeout(setsTimer); setsTimer = setTimeout(function () { try { if (!sb || !window.authUser) return; var o = {}; for (var k in SDEF) o[k] = sets[k]; sb.from('user_settings').upsert({ user_id: window.authUser.id, settings: o, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {}, function () {}); } catch (e) {} }, 800); }
+  function loadMySettings() { try { if (!sb || !window.authUser) return; var uid = window.authUser.id; sb.from('user_settings').select('settings').eq('user_id', uid).maybeSingle().then(function (r) { if (!r || r.error || !r.data || !r.data.settings || !window.authUser || window.authUser.id !== uid) return; var o = r.data.settings; for (var k in SDEF) if (o[k] !== undefined) sets[k] = o[k]; sets.nAll = NTK.every(function (x) { return sets[x]; }); try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} try { applySpOff(); } catch (e) {} }, function () {}); } catch (e) {} }
+  window.loadMySettings = loadMySettings;
   function stIcon(p) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; }
   var SI = {
     spot: stIcon('<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 7V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V7M4 13h16"/>'),
@@ -14303,7 +14307,7 @@ window.addEventListener('pageshow', function (e) {
         });
       }),
       stRowLink('doc', 'قواعد المجتمع', '', openRules),
-      stRowLink('doc', 'الشروط والخصوصية', '', function () { infoSheet('الشروط والخصوصية', [para('Your World تطبيق تجريبي. المحتوى والحسابات فيه أمثلة وهمية، وما نجمع منك أي بيانات حقيقية.')]); }),
+      stRowLink('doc', 'الشروط والخصوصية', '', function () { infoSheet('الشروط والخصوصية', [para('Your World منصة تواصل اجتماعي. نحفظ بيانات حسابك ومحتواك (الاسم والبريد والمنشورات والرسائل والملفات) عشان الموقع يشتغل، ونحذفها من السيرفر لما تحذف حسابك.')]); }),
       stRowLink('info', 'حول Your World', 'الإصدار 1.0', function () { infoSheet('Your World', [para('الإصدار 1.0 · Made in Saudi Arabia')]); })
     ]));
 
@@ -14654,7 +14658,7 @@ window.addEventListener('pageshow', function (e) {
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
           au.hidden = true; $('login').hidden = true;
-          loadMyBlocks(); loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
+          loadMyBlocks(); loadMySettings(); loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
           loadPendingBadges(); setupRealtimeBadges(); loadMyRealBadges();
           loadRealGroups(); setupRealtimeGroupMessages();
           loadRealChannels(); setupRealtimeChannelPosts();
@@ -14714,8 +14718,22 @@ window.addEventListener('pageshow', function (e) {
     $('dl-x').addEventListener('click', close); $('dl-no').addEventListener('click', close);
     go.addEventListener('click', function () {
       if (go.disabled) return;
-      try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && (k.indexOf('zawiya') === 0 || k.indexOf('yw-') === 0)) localStorage.removeItem(k); } } catch (e) {}
-      show('done');
+      var note = d.querySelector('.dl-note');
+      function finishLocal() {
+        try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && (k.indexOf('zawiya') === 0 || k.indexOf('yw-') === 0 || k.indexOf('sb-') === 0)) localStorage.removeItem(k); } } catch (e) {}
+        try { if (sb) sb.auth.signOut({ scope: 'local' }).then(function () {}, function () {}); } catch (e) {}
+        show('done');
+      }
+      if (!sb || !window.authUser) { finishLocal(); return; }
+      go.disabled = true; inp.disabled = true;
+      if (note) note.textContent = 'جاري حذف حسابك…';
+      function fail(msg) { go.disabled = false; inp.disabled = false; if (note) note.textContent = msg; }
+      try {
+        sb.rpc('delete_my_account').then(function (r) {
+          if (r && r.error) { fail('تعذر حذف الحساب، جرّب مرة ثانية. (' + String(r.error.message || '').slice(0, 120) + ')'); return; }
+          finishLocal();
+        }, function () { fail('تعذر الاتصال بالسيرفر، تأكد من الإنترنت وجرّب مرة ثانية.'); });
+      } catch (e) { fail('صار خطأ، جرّب مرة ثانية.'); }
     });
     $('dl-fin').addEventListener('click', function () { try { location.reload(); } catch (e) { d.hidden = true; } });
   })();
