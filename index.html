@@ -4779,6 +4779,71 @@ body.sp-off #v-spot { display: none !important; }
 </div>
 
 <script>
+/* ===== حماية XSS (المرحلة 1): تنظيف أي HTML قبل ما ينحط في الصفحة ===== */
+(function () {
+  try {
+    var desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    if (!desc || !desc.set || window.__ywSanitized) return;
+    window.__ywSanitized = true;
+    var DROP = { SCRIPT: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, LINK: 1, META: 1, BASE: 1, FRAME: 1, FRAMESET: 1, APPLET: 1, NOSCRIPT: 1 };
+    var URL_ATTR = { href: 1, src: 1, 'xlink:href': 1, action: 1, formaction: 1, data: 1, poster: 1, background: 1, srcset: 1, ping: 1 };
+    function badUrl(v) {
+      var s = String(v).replace(/[\u0000-\u0020\u007f-\u009f]+/g, '').toLowerCase();
+      return /^(javascript|vbscript|livescript):/.test(s) || /^data:(text|application)\//.test(s);
+    }
+    function clean(node) {
+      var kids = Array.prototype.slice.call(node.childNodes);
+      for (var i = 0; i < kids.length; i++) {
+        var n = kids[i];
+        if (n.nodeType === 8) { node.removeChild(n); continue; }
+        if (n.nodeType !== 1) continue;
+        var tag = String(n.nodeName).toUpperCase();
+        if (DROP[tag]) { node.removeChild(n); continue; }
+        if ((tag === 'ANIMATE' || tag === 'SET') && /^(href|xlink:href|on)/i.test(n.getAttribute('attributeName') || '')) { node.removeChild(n); continue; }
+        var attrs = Array.prototype.slice.call(n.attributes);
+        for (var j = 0; j < attrs.length; j++) {
+          var nm = attrs[j].name.toLowerCase();
+          if (nm.indexOf('on') === 0 || nm === 'srcdoc' || (URL_ATTR[nm] && badUrl(attrs[j].value))) n.removeAttribute(attrs[j].name);
+        }
+        clean(n);
+      }
+    }
+    function toFragment(ctx, html) {
+      var t = document.createElement('template');
+      var svg = ctx && ctx.namespaceURI === 'http://www.w3.org/2000/svg' && String(ctx.nodeName).toLowerCase() !== 'foreignobject';
+      desc.set.call(t, svg ? '<svg xmlns="http://www.w3.org/2000/svg">' + html + '</svg>' : html);
+      var frag = t.content;
+      if (svg) { var holder = frag.firstChild, f2 = document.createDocumentFragment(); while (holder && holder.firstChild) f2.appendChild(holder.firstChild); frag = f2; }
+      clean(frag);
+      return frag;
+    }
+    Object.defineProperty(Element.prototype, 'innerHTML', {
+      configurable: true, enumerable: desc.enumerable, get: desc.get,
+      set: function (v) {
+        var html = (v === null || v === undefined) ? '' : String(v);
+        var tn = String(this.nodeName).toUpperCase();
+        if (html.indexOf('<') === -1 || tn === 'STYLE' || tn === 'TEXTAREA' || tn === 'TITLE') { desc.set.call(this, html); return; }
+        if (tn === 'SCRIPT') { desc.set.call(this, ''); return; }
+        if (tn === 'TEMPLATE') { var tf = toFragment(this, html); desc.set.call(this, ''); this.content.appendChild(tf); return; }
+        var frag = toFragment(this, html);
+        desc.set.call(this, '');
+        this.appendChild(frag);
+      }
+    });
+    var iah = Element.prototype.insertAdjacentHTML;
+    if (iah) Element.prototype.insertAdjacentHTML = function (pos, html) {
+      html = String(html);
+      if (html.indexOf('<') === -1) return iah.call(this, pos, html);
+      var p = String(pos).toLowerCase(), frag = toFragment(this, html), par = this.parentNode;
+      if (p === 'afterbegin') this.insertBefore(frag, this.firstChild);
+      else if (p === 'beforeend') this.appendChild(frag);
+      else if (p === 'beforebegin' && par) par.insertBefore(frag, this);
+      else if (p === 'afterend' && par) par.insertBefore(frag, this.nextSibling);
+    };
+  } catch (e) { /* لو صار أي خطأ، الموقع يكمل شغله عادي */ }
+})();
+</script>
+<script>
 /* لو المتصفح رجّع نسخة محفوظة قديمة من الصفحة (bfcache) بدل ما يفتحها من جديد فعلياً،
    نجبره يعيد التحميل من الصفر عشان كود تسجيل الدخول الحقيقي يشتغل من أوله ويتأكد من الجلسة الفعلية،
    بدل ما يضل عالق بشكل قديم من قبل لا تخلص صفحة الدخول شغلها. */
@@ -14029,8 +14094,12 @@ window.addEventListener('pageshow', function (e) {
     try { if (typeof renderAll === 'function') renderAll(); } catch (e) {}
     try { spRender(); } catch (e) {}
   }
-  function blockUser(k, label) { if (!k || isBlocked(k)) return; BLK.push({ k: k, n: label || k }); blkApply(); }
-  function unblockUser(k) { BLK = BLK.filter(function (b) { return b.k !== k; }); blkApply(); }
+  function dbBlock(k, n) { try { if (sb && window.authUser) sb.from('blocks').upsert({ blocker_id: window.authUser.id, blocked_key: String(k).slice(0, 200), blocked_label: String(n || k).slice(0, 200) }, { onConflict: 'blocker_id,blocked_key' }).then(function () {}, function () {}); } catch (e) {} }
+  function dbUnblock(k) { try { if (sb && window.authUser) sb.from('blocks').delete().eq('blocker_id', window.authUser.id).eq('blocked_key', String(k)).then(function () {}, function () {}); } catch (e) {} }
+  function loadMyBlocks() { try { if (!sb || !window.authUser) return; var gen = window.authUser.id; sb.from('blocks').select('blocked_key,blocked_label').eq('blocker_id', gen).then(function (r) { if (!r || r.error || !r.data || !window.authUser || window.authUser.id !== gen) return; BLK = r.data.map(function (x) { return { k: x.blocked_key, n: x.blocked_label || x.blocked_key }; }); blkApply(); }, function () {}); } catch (e) {} }
+  window.loadMyBlocks = loadMyBlocks;
+  function blockUser(k, label) { if (!k || isBlocked(k)) return; BLK.push({ k: k, n: label || k }); blkApply(); dbBlock(k, label || k); }
+  function unblockUser(k) { BLK = BLK.filter(function (b) { return b.k !== k; }); blkApply(); dbUnblock(k); }
   /* t: {kind, who, bk, bl, onHide, noBlock} */
   function mngT(t, build) { openMngRaw(build); if (t.onClose) mngOnClose = t.onClose; }
   function moBtn(t, cls) {
@@ -14079,6 +14148,7 @@ window.addEventListener('pageshow', function (e) {
       go.addEventListener('click', function () {
         if (!pick) return;
         RPTS.push({ kind: t.kind, who: t.who || '', k: t.bk || '', why: pick[0], note: det.value.trim(), at: Date.now() });
+        try { if (sb && window.authUser) sb.from('reports').insert({ reporter_id: window.authUser.id, kind: String(t.kind || '').slice(0, 60), who: String(t.who || '').slice(0, 120), target_key: String(t.bk || '').slice(0, 200), reason: String(pick[0] || '').slice(0, 80), note: det.value.trim().slice(0, 200) }).then(function () {}, function () {}); } catch (e) {}
         if (t.onHide) t.onHide();
         openReportDone(t);
       });
@@ -14584,7 +14654,7 @@ window.addEventListener('pageshow', function (e) {
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
           au.hidden = true; $('login').hidden = true;
-          loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
+          loadMyBlocks(); loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
           loadPendingBadges(); setupRealtimeBadges(); loadMyRealBadges();
           loadRealGroups(); setupRealtimeGroupMessages();
           loadRealChannels(); setupRealtimeChannelPosts();
