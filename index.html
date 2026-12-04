@@ -4871,7 +4871,28 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- ربط Supabase الحقيقي (مصادقة ومزامنة) ---------- */
   var SUPA_URL = 'https://xwgjyhjegpuwukzufnjg.supabase.co';
   var SUPA_KEY = 'sb_publishable_ahNSpnfkGrtnVEY2JCxPmw_hjxV92QI';
-  var sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SUPA_URL, SUPA_KEY) : null;
+  /* حماية حجم الملفات (المرحلة 4): فيديو حتى 45 ميجا، وباقي الملفات حتى 12 ميجا */
+  function guardStorage(c) {
+    try {
+      if (!c || !c.storage || c.storage.__ywGuard) return c;
+      var of = c.storage.from.bind(c.storage);
+      c.storage.from = function (bucket) {
+        var b = of(bucket), up = b && b.upload ? b.upload.bind(b) : null;
+        if (up) b.upload = function (path, body, opts) {
+          try {
+            var isVid = !!((opts && /^video\//.test(String(opts.contentType || ''))) || (body && String(body.type || '').indexOf('video/') === 0));
+            var lim = (isVid ? 45 : 12) * 1048576;
+            if (body && typeof body.size === 'number' && body.size > lim) return Promise.resolve({ data: null, error: { message: 'حجم الملف كبير، الحد الأقصى ' + (isVid ? 45 : 12) + ' ميجا' } });
+          } catch (e) {}
+          return up(path, body, opts);
+        };
+        return b;
+      };
+      c.storage.__ywGuard = true;
+    } catch (e) {}
+    return c;
+  }
+  var sb = (window.supabase && window.supabase.createClient) ? guardStorage(window.supabase.createClient(SUPA_URL, SUPA_KEY)) : null;
   if (!sb) {
     try {
       var __errBanner = document.createElement('div');
@@ -5312,6 +5333,7 @@ window.addEventListener('pageshow', function (e) {
   }
   /* ---------- المفضلة (خاصة بالمستخدم فقط) ---------- */
   var BM_ICO = '<i class="ai ai-fav" aria-hidden="true"></i>';
+  var MAX_VIDEO_BYTES = 45 * 1024 * 1024;
   var FAVS = []; try { FAVS = JSON.parse(localStorage.getItem('zawiya-favs') || '[]') || []; } catch (e) { FAVS = []; }
   function favSave() { try { localStorage.setItem('zawiya-favs', JSON.stringify(FAVS)); } catch (e) {} try { syncSetsUp(); } catch (e) {} }
   function favHas(k, id) { id = String(id); return FAVS.some(function (f) { return f.k === k && f.id === id; }); }
@@ -5676,7 +5698,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function syncRealPost(kind, dataUrl, caption) {
     if (!sb || !window.authUser || !dataUrl) return;
-    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (kind === 'video' && blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
       var ext = kind === 'video' ? 'mp4' : 'jpg';
       var path = window.authUser.id + '/' + Date.now() + '-post.' + ext;
       return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
@@ -5853,7 +5875,7 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- الحكاية الحقيقية (قصة 24 ساعة) ---------- */
   function syncRealStory(kind, dataUrl, audience) {
     if (!sb || !window.authUser || !dataUrl) { if (!dataUrl) toast('تعذر رفع الحكاية: ما فيه ملف'); return; }
-    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (kind === 'video' && blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
       var ext = kind === 'video' ? 'mp4' : 'jpg';
       var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-story.' + ext;
       return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg' }).then(function (up) {
@@ -10813,7 +10835,7 @@ window.addEventListener('pageshow', function (e) {
     /* cb(ok, errMsg) اختياري: يفيد المتصل يعرف فعليًا هل الرفع نجح قبل ما يبشّر المستخدم أو يحدّث الواجهة،
        بدل ما نطلع توست "نجح" فوري وهمي والرفع لسى شغال بالخلفية وممكن يفشل بصمت. */
     if (!sb || !window.authUser || !dataUrl) { if (cb) cb(false, 'لا يوجد اتصال'); return; }
-    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); if (cb) cb(false, 'too big'); return; }
       var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.mp4';
       return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الشورت: ' + up.error.message); if (cb) cb(false, up.error.message); return; }
@@ -10858,7 +10880,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function syncRealVideo(dataUrl, title) {
     if (!sb || !window.authUser || !dataUrl) return;
-    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
       var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.mp4';
       return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); return; }
@@ -14376,7 +14398,7 @@ window.addEventListener('pageshow', function (e) {
       if (!window.supabase || !window.supabase.createClient) return;
       var remember = !$('au-remember') || $('au-remember').checked;
       try {
-        sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, remember ? undefined : { auth: { persistSession: true, storage: window.sessionStorage, autoRefreshToken: true } });
+        sb = guardStorage(window.supabase.createClient(SUPA_URL, SUPA_KEY, remember ? undefined : { auth: { persistSession: true, storage: window.sessionStorage, autoRefreshToken: true } }));
       } catch (e) {}
     }
     function authenticate(targetMode, email, pw, cb) {
@@ -15986,7 +16008,7 @@ window.addEventListener('pageshow', function (e) {
       if (it.mine) setAvatar(n.querySelector('.shv-av'), state.avatar); else if (it.avatarUrl) setAvatar(n.querySelector('.shv-av'), it.avatarUrl);
       if (!it.mine && it.by[1] !== state.user) n.querySelector('.shv-au').appendChild(moBtn({ kind: 'شورت', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['s' + it.seed] = 1; n.remove(); try { renderAll(true); } catch (e) {} }, afterBlock: closeShv }));
       if (it.url) {
-        var vv = document.createElement('video'); vv.src = it.url; vv.loop = true; vv.playsInline = true; vv.setAttribute('playsinline', ''); vv.className = 'shv-vid';
+        var vv = document.createElement('video'); vv.preload = 'metadata'; vv.src = it.url; vv.loop = true; vv.playsInline = true; vv.setAttribute('playsinline', ''); vv.className = 'shv-vid';
         /* نمنع أي واجهة تحكم أصلية من المتصفح/النظام (AirPlay، تحميل، تشغيل عن بُعد) تظهر فوق الفيديو —
            ممكن تبين كنقطة/أيقونة صغيرة غريبة فوق الفيديو مالها علاقة بتصميمنا. */
         vv.controls = false; vv.setAttribute('controlsList', 'nodownload noremoteplayback nofullscreen'); vv.setAttribute('disableRemotePlayback', ''); vv.setAttribute('x-webkit-airplay', 'deny'); vv.disableRemotePlayback = true;
