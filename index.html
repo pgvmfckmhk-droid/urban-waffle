@@ -4779,6 +4779,146 @@ body.sp-off #v-spot { display: none !important; }
 </div>
 
 <script>
+/* ===== يوتيوب (المرحلة 5): الفيديو يُحفظ كـ yt:المعرّف ويشتغل داخل مشغلنا ===== */
+(function () {
+  try {
+    var ID_RE = /^yt:([A-Za-z0-9_-]{11})/;
+    function ytId(u) { var m = ID_RE.exec(String(u || '')); return m ? m[1] : null; }
+    function thumb(id) { return 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; }
+
+    /* أي <video> ينعطيه رابط yt: ما يحمّل ملف، يعرض صورة الغلاف بس (والمشغل الحقيقي يركّب عند الفتح) */
+    var sd = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+    if (sd && sd.set) {
+      Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+        configurable: true, enumerable: sd.enumerable,
+        get: function () { return this.__ytSrc || sd.get.call(this); },
+        set: function (v) {
+          var id = ytId(v);
+          if (id) { this.__yt = id; this.__ytSrc = String(v); try { this.poster = thumb(id); } catch (e) {} return; }
+          this.__yt = null; this.__ytSrc = null; sd.set.call(this, v);
+        }
+      });
+    }
+
+    var apiP = null;
+    function loadApi() {
+      if (apiP) return apiP;
+      apiP = new Promise(function (res, rej) {
+        if (window.YT && window.YT.Player) { res(); return; }
+        var prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = function () { try { if (prev) prev(); } catch (e) {} res(); };
+        var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+        s.onerror = function () { apiP = null; rej(new Error('yt api')); };
+        document.head.appendChild(s);
+        setTimeout(function () { if (!(window.YT && window.YT.Player)) { apiP = null; rej(new Error('yt timeout')); } }, 20000);
+      });
+      return apiP;
+    }
+
+    function mount(vv, parent) {
+      var id = vv && vv.__yt; if (!id || vv.__ytMounted || !parent) return false;
+      vv.__ytMounted = true;
+      var m0 = !!vv.muted, loop0 = !!vv.loop, rate0 = vv.playbackRate || 1;
+      var box = document.createElement('div');
+      box.className = (vv.className ? vv.className + ' ' : '') + 'yw-yt';
+      box.style.cssText = vv.style.cssText || '';
+      box.style.overflow = 'hidden'; box.style.background = '#000';
+      var cover = document.createElement('div');
+      cover.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;background:#000 center/cover no-repeat url(' + thumb(id) + ');pointer-events:none;z-index:2';
+      box.appendChild(cover);
+      vv.style.display = 'none';
+      parent.insertBefore(box, vv.nextSibling);
+      try {
+        var cs = getComputedStyle(box);
+        if (cs.position === 'static') box.style.position = 'relative';
+        if (!parseFloat(cs.width)) box.style.width = '100%';
+        if (!parseFloat(cs.height)) box.style.height = '100%';
+      } catch (e) {}
+
+      var P = null, ready = false, state = -1, want = false, muted = m0, loop = loop0, rate = rate0, failed = false, poll = null, readyCbs = [];
+      function emit(n) { try { vv.dispatchEvent(new Event(n)); } catch (e) {} }
+      function afterReady(f) { if (ready) f(); else readyCbs.push(f); }
+      function cleanup() { clearInterval(poll); poll = null; try { if (P && P.destroy) P.destroy(); } catch (e) {} }
+      function showCover(on) { cover.style.display = on ? 'block' : 'none'; }
+      function dur() { try { var d = P.getDuration(); return d > 0 ? d : NaN; } catch (e) { return NaN; } }
+
+      Object.defineProperties(vv, {
+        paused: { configurable: true, get: function () { return state !== 1 && state !== 3; } },
+        ended: { configurable: true, get: function () { return state === 0; } },
+        muted: { configurable: true, get: function () { return muted; }, set: function (v) { muted = !!v; afterReady(function () { try { if (muted) P.mute(); else P.unMute(); } catch (e) {} }); } },
+        loop: { configurable: true, get: function () { return loop; }, set: function (v) { loop = !!v; } },
+        playbackRate: { configurable: true, get: function () { return rate; }, set: function (v) { rate = +v || 1; afterReady(function () { try { P.setPlaybackRate(rate); } catch (e) {} }); } },
+        currentTime: { configurable: true, get: function () { try { return ready ? P.getCurrentTime() : 0; } catch (e) { return 0; } }, set: function (t) { afterReady(function () { try { P.seekTo(+t || 0, true); } catch (e) {} }); } },
+        duration: { configurable: true, get: function () { return ready ? dur() : NaN; } },
+        readyState: { configurable: true, get: function () { return ready ? 4 : 0; } },
+        videoWidth: { configurable: true, get: function () { return 0; } },
+        videoHeight: { configurable: true, get: function () { return 0; } }
+      });
+      vv.play = function () {
+        want = true;
+        return new Promise(function (res, rej) {
+          if (failed) { rej(new Error('yt failed')); return; }
+          afterReady(function () {
+            try { if (muted) P.mute(); else P.unMute(); P.playVideo(); } catch (e) {}
+            var t = 0, iv = setInterval(function () {
+              t += 100;
+              if (state === 1 || state === 3) { clearInterval(iv); res(); }
+              else if (failed || !want) { clearInterval(iv); rej(new Error('yt stopped')); }
+              else if (t >= 1500) { clearInterval(iv); rej(new Error('NotAllowedError')); }
+            }, 100);
+          });
+          if (failed) rej(new Error('yt failed'));
+        });
+      };
+      vv.pause = function () { want = false; if (ready) { try { P.pauseVideo(); } catch (e) {} } };
+      vv.load = function () {};
+
+      function onState(e) {
+        var s = e && e.data; var prev = state; state = s;
+        if (s === 1) { showCover(false); if (prev !== 1) { emit('play'); emit('playing'); } if (!isNaN(dur())) emit('loadedmetadata'); }
+        else if (s === 3) { showCover(false); emit('waiting'); }
+        else if (s === 2) { emit('pause'); }
+        else if (s === 0) {
+          if (loop) { try { P.seekTo(0, true); P.playVideo(); } catch (x) {} }
+          else { showCover(true); emit('ended'); }
+        }
+        else if (s === 5 || s === -1) { showCover(true); }
+      }
+      function connected(f, n) { if (box.isConnected) f(); else if (n > 0) setTimeout(function () { connected(f, n - 1); }, 100); }
+      loadApi().then(function () {
+        connected(function () {
+          var tgt = document.createElement('div'); tgt.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
+          box.insertBefore(tgt, cover);
+          P = new window.YT.Player(tgt, {
+            width: '100%', height: '100%', videoId: id,
+            playerVars: { controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3, enablejsapi: 1, origin: location.origin },
+            events: {
+              onReady: function () {
+                ready = true;
+                try { var f = box.querySelector('iframe'); if (f) { f.style.pointerEvents = 'none'; f.style.border = '0'; f.setAttribute('tabindex', '-1'); f.setAttribute('title', ''); } } catch (e) {}
+                try { if (muted) P.mute(); else P.unMute(); P.setPlaybackRate(rate); } catch (e) {}
+                var cbs = readyCbs; readyCbs = []; cbs.forEach(function (c) { try { c(); } catch (e) {} });
+                if (!isNaN(dur())) emit('loadedmetadata');
+                poll = setInterval(function () {
+                  if (!box.isConnected) { cleanup(); return; }
+                  if (state === 1) emit('timeupdate');
+                  if (isNaN(vv.__dN) && !isNaN(dur())) { vv.__dN = dur(); emit('loadedmetadata'); }
+                }, 250);
+              },
+              onStateChange: onState,
+              onError: function () { failed = true; showCover(true); emit('error'); }
+            }
+          });
+        }, 100);
+      }).catch(function () { failed = true; showCover(true); emit('error'); });
+      return true;
+    }
+
+    window.YW_YT = { id: ytId, thumb: thumb, mount: mount };
+  } catch (e) { /* لو صار خطأ الموقع يكمل عادي */ }
+})();
+</script>
+<script>
 /* ===== حماية XSS (المرحلة 1): تنظيف أي HTML قبل ما ينحط في الصفحة ===== */
 (function () {
   try {
@@ -4800,6 +4940,7 @@ body.sp-off #v-spot { display: none !important; }
         var tag = String(n.nodeName).toUpperCase();
         if (DROP[tag]) { node.removeChild(n); continue; }
         if ((tag === 'ANIMATE' || tag === 'SET') && /^(href|xlink:href|on)/i.test(n.getAttribute('attributeName') || '')) { node.removeChild(n); continue; }
+        if (tag === 'VIDEO' && window.YW_YT) { var yid = window.YW_YT.id(n.getAttribute('src')); if (yid) { n.removeAttribute('src'); n.setAttribute('poster', window.YW_YT.thumb(yid)); } }
         var attrs = Array.prototype.slice.call(n.attributes);
         for (var j = 0; j < attrs.length; j++) {
           var nm = attrs[j].name.toLowerCase();
@@ -5770,13 +5911,40 @@ window.addEventListener('pageshow', function (e) {
       try { renderAll(true); } catch (e) {}
     });
   }
-  function deleteRealPost(id, cb) {
-    if (!sb || !window.authUser || !id) { if (cb) cb(false); return; }
-    sb.from('posts').delete().eq('id', id).eq('user_id', window.authUser.id).then(function (r) {
-      if (r.error) { toast('تعذر حذف المنشور: ' + r.error.message); if (cb) cb(false); return; }
-      if (cb) cb(true);
-    }).catch(function () { toast('تعذر حذف المنشور'); if (cb) cb(false); });
+  /* ===== حذف حقيقي مضمون (المرحلة 5) ===== */
+  var DEL_TABLE = { post: 'posts', story: 'stories', short: 'shorts', video: 'videos' };
+  function mediaPathOf(url) { var m = /\/object\/public\/chat-images\/(.+?)(?:\?.*)?$/.exec(String(url || '')); if (!m) return null; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+  function cleanupMedia(url) {
+    try {
+      if (!url || !sb) return;
+      var yid = window.YW_YT && window.YW_YT.id(url);
+      if (yid) { sb.functions.invoke('youtube-upload', { body: { action: 'delete', id: yid } }).then(function () {}, function () {}); return; }
+      var path = mediaPathOf(url);
+      if (path) sb.storage.from('chat-images').remove([path]).then(function () {}, function () {});
+    } catch (e) {}
   }
+  function deleteOwned(kind, id, cb, label) {
+    if (!sb || !window.authUser || !id) { if (cb) cb(false); return; }
+    var table = DEL_TABLE[kind], uid = window.authUser.id;
+    function fail(msg) { toast('تعذر حذف ' + label + (msg ? ': ' + String(msg).slice(0, 120) : '')); if (cb) cb(false); }
+    function done(url) { cleanupMedia(url); if (cb) cb(true); }
+    function direct() {
+      sb.from(table).delete().eq('id', id).eq('user_id', uid).select('id,media_url').then(function (r) {
+        if (r.error) { fail(r.error.message); return; }
+        if (!r.data || !r.data.length) { fail('السيرفر رفض الحذف، شغّل بلوك SQL حق المرحلة 5'); return; }
+        done(r.data[0].media_url);
+      }, function () { fail(''); });
+    }
+    try {
+      sb.rpc('delete_my_content', { p_kind: kind, p_id: String(id) }).then(function (r) {
+        if (!r.error) { done(r.data); return; }
+        var m = String((r.error.code || '') + ' ' + (r.error.message || ''));
+        if (/PGRST202|42883|could not find the function|does not exist/i.test(m)) { direct(); return; }
+        fail(r.error.message);
+      }, function () { fail(''); });
+    } catch (e) { fail(''); }
+  }
+  function deleteRealPost(id, cb) { deleteOwned('post', id, cb, 'المنشور'); }
   function createRealPost(kind, dataUrl, caption, cb) {
     if (!sb || !window.authUser) { cb(null); return; }
     function insertRow(mediaUrl) {
@@ -5902,13 +6070,7 @@ window.addEventListener('pageshow', function (e) {
       myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: s.audience === 'followers' ? 'some' : 'all', groups: s.audience === 'followers' ? ['المتابعين فقط'] : [] }, realAud: s.audience, t: s.t }; });
     });
   }
-  function deleteRealStory(id, cb) {
-    if (!sb || !window.authUser || !id) { if (cb) cb(false); return; }
-    sb.from('stories').delete().eq('id', id).eq('user_id', window.authUser.id).then(function (r) {
-      if (r.error) { toast('تعذر حذف الحكاية: ' + r.error.message); if (cb) cb(false); return; }
-      if (cb) cb(true);
-    }).catch(function () { toast('تعذر حذف الحكاية'); if (cb) cb(false); });
-  }
+  function deleteRealStory(id, cb) { deleteOwned('story', id, cb, 'الحكاية'); }
   function setRealStoryAudience(id, audience, cb) {
     if (!sb || !window.authUser || !id) { if (cb) cb(false); return; }
     sb.from('stories').update({ audience: audience === 'followers' ? 'followers' : 'all' }).eq('id', id).eq('user_id', window.authUser.id).then(function (r) {
@@ -7000,9 +7162,8 @@ window.addEventListener('pageshow', function (e) {
           removeLabel: it.reby ? 'إلغاء إعادة النشر' : 'حذف المنشور',
           remove: function () {
             if (it.reby) delete REPOSTED[it.rkey];
-            var i = myPosts.indexOf(p); if (i > -1) myPosts.splice(i, 1);
-            if (it.realPostId && sb && window.authUser && !it.reby) deleteRealPost(it.realPostId, function () {});
-            if (typeof renderMyTiles === 'function') renderMyTiles(); renderAll(true); renderFeed(true);
+            function fin() { var i = myPosts.indexOf(p); if (i > -1) myPosts.splice(i, 1); if (typeof renderMyTiles === 'function') renderMyTiles(); renderAll(true); renderFeed(true); }
+            if (it.realPostId && sb && window.authUser && !it.reby) deleteRealPost(it.realPostId, function (ok) { if (ok) fin(); }); else fin();
           }
         });
       });
@@ -10831,26 +10992,47 @@ window.addEventListener('pageshow', function (e) {
       try { renderMyShorts(); } catch (e) {}
     });
   }
+  var YT_OFF = false;
+  function ytUpload(blob, title) {
+    if (YT_OFF || !sb || !sb.functions) return Promise.resolve(null);
+    var mime = (blob.type && blob.type.indexOf('video/') === 0) ? blob.type : 'video/mp4';
+    return sb.functions.invoke('youtube-upload', { body: { action: 'init', size: blob.size, mime: mime, title: String(title || '').slice(0, 90) } }).then(function (r) {
+      if (r.error || !r.data || !r.data.uploadUrl) { YT_OFF = true; return null; }
+      return fetch(r.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': mime }, body: blob }).then(function (res) {
+        if (!res.ok) throw new Error('put ' + res.status);
+        return res.json();
+      }).then(function (j) {
+        if (!j || !j.id) throw new Error('no id');
+        return sb.functions.invoke('youtube-upload', { body: { action: 'finalize', id: j.id } }).then(function (f) {
+          if (f.error || !f.data || !f.data.ok) { if (f.data && f.data.reason === 'private') YT_OFF = true; return null; }
+          return j.id;
+        });
+      });
+    }).catch(function () { return null; });
+  }
   function syncRealShort(dataUrl, caption, cb) {
-    /* cb(ok, errMsg) اختياري: يفيد المتصل يعرف فعليًا هل الرفع نجح قبل ما يبشّر المستخدم أو يحدّث الواجهة،
-       بدل ما نطلع توست "نجح" فوري وهمي والرفع لسى شغال بالخلفية وممكن يفشل بصمت. */
+    /* cb(ok, errMsg) اختياري: يعرّف المتصل هل الرفع نجح فعليًا. يجرّب يوتيوب (غير مدرج) أول، ولو ما اشتغل يرفع على سوبابيس */
     if (!sb || !window.authUser || !dataUrl) { if (cb) cb(false, 'لا يوجد اتصال'); return; }
-    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); if (cb) cb(false, 'too big'); return; }
-      var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.mp4';
-      return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
-        if (up.error) { toast('تعذر رفع الشورت: ' + up.error.message); if (cb) cb(false, up.error.message); return; }
-        var pub = sb.storage.from('chat-images').getPublicUrl(path);
-        return sb.from('shorts').insert({ user_id: window.authUser.id, media_url: pub.data.publicUrl, caption: caption || null, created_at: new Date().toISOString() }).then(function (r) {
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); if (cb) cb(false, 'too big'); return; }
+      function saveRow(mediaUrl) {
+        return sb.from('shorts').insert({ user_id: window.authUser.id, media_url: mediaUrl, caption: caption || null, created_at: new Date().toISOString() }).then(function (r) {
           if (r.error) { toast('تعذر نشر الشورت: ' + r.error.message); if (cb) cb(false, r.error.message); }
           else { syncMyShortsFromServer(); if (cb) cb(true); }
+        });
+      }
+      return ytUpload(blob, caption).then(function (ytid) {
+        if (ytid) return saveRow('yt:' + ytid);
+        var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.mp4';
+        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
+          if (up.error) { toast('تعذر رفع الشورت: ' + up.error.message); if (cb) cb(false, up.error.message); return; }
+          var pub = sb.storage.from('chat-images').getPublicUrl(path);
+          return saveRow(pub.data.publicUrl);
         });
       });
     }).catch(function (e) { toast('تعذر رفع الشورت'); if (cb) cb(false, e && e.message); });
   }
-  function deleteRealShort(id, cb) {
-    if (!sb || !window.authUser || !id) { cb(false); return; }
-    sb.from('shorts').delete().eq('id', id).eq('user_id', window.authUser.id).then(function (r) { if (r.error) { toast('تعذر حذف الشورت: ' + r.error.message); cb(false); } else cb(true); });
-  }
+  function deleteRealShort(id, cb) { deleteOwned('short', id, cb, 'الشورت'); }
   function loadRealVideosFor(userId, cb) {
     if (!sb || !userId) { cb([]); return; }
     function map(rows) { return rows.map(function (row) { return { id: row.id, url: row.media_url, title: row.title || 'فيديو', t: Date.parse(row.created_at), view_count: row.view_count || 0 }; }); }
@@ -10880,22 +11062,26 @@ window.addEventListener('pageshow', function (e) {
   }
   function syncRealVideo(dataUrl, title) {
     if (!sb || !window.authUser || !dataUrl) return;
-    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
-      var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.mp4';
-      return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
-        if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); return; }
-        var pub = sb.storage.from('chat-images').getPublicUrl(path);
-        return sb.from('videos').insert({ user_id: window.authUser.id, media_url: pub.data.publicUrl, title: title || null, created_at: new Date().toISOString() }).then(function (r) {
+    fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
+      function saveRow(mediaUrl) {
+        return sb.from('videos').insert({ user_id: window.authUser.id, media_url: mediaUrl, title: title || null, created_at: new Date().toISOString() }).then(function (r) {
           if (r.error) toast('تعذر نشر الفيديو: ' + r.error.message);
           else { toast('✓ انضاف الفيديو للسيرفر'); syncMyVideosFromServer(); }
+        });
+      }
+      return ytUpload(blob, title).then(function (ytid) {
+        if (ytid) return saveRow('yt:' + ytid);
+        var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.mp4';
+        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4' }).then(function (up) {
+          if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); return; }
+          var pub = sb.storage.from('chat-images').getPublicUrl(path);
+          return saveRow(pub.data.publicUrl);
         });
       });
     }).catch(function () { toast('تعذر رفع الفيديو'); });
   }
-  function deleteRealVideo(id, cb) {
-    if (!sb || !window.authUser || !id) { cb(false); return; }
-    sb.from('videos').delete().eq('id', id).eq('user_id', window.authUser.id).then(function (r) { if (r.error) { toast('تعذر حذف الفيديو: ' + r.error.message); cb(false); } else cb(true); });
-  }
+  function deleteRealVideo(id, cb) { deleteOwned('video', id, cb, 'الفيديو'); }
 
   /* ---------- الإشارات (منشن @) الحقيقية ---------- */
   function extractMentionHandles(text) {
@@ -11347,7 +11533,7 @@ window.addEventListener('pageshow', function (e) {
         mo.addEventListener('click', function (e) {
           e.stopPropagation();
           openMng({ title: 'إعدادات الشورت', removeLabel: 'حذف هذا الشورت', remove: function () {
-            deleteRealShort(it.id, function (ok) { if (ok) toast('انحذف الشورت من السيرفر'); var idx = MY_SH.indexOf(it); if (idx > -1) MY_SH.splice(idx, 1); renderMyShorts(); renderAll(true); });
+            deleteRealShort(it.id, function (ok) { if (!ok) return; toast('انحذف الشورت من السيرفر'); var idx = MY_SH.indexOf(it); if (idx > -1) MY_SH.splice(idx, 1); renderMyShorts(); renderAll(true); });
           } });
         });
         t.appendChild(mo);
@@ -11385,7 +11571,7 @@ window.addEventListener('pageshow', function (e) {
       mo.addEventListener('click', function (e) {
         e.stopPropagation();
         openMng({ title: 'إعدادات الفيديو', removeLabel: 'حذف هذا الفيديو', remove: function () {
-          deleteRealVideo(it.id, function (ok) { if (ok) toast('انحذف الفيديو من السيرفر'); var idx = myVideos.indexOf(it); if (idx > -1) myVideos.splice(idx, 1); renderMyVideos(); if (typeof renderAll === 'function') renderAll(true); });
+          deleteRealVideo(it.id, function (ok) { if (!ok) return; toast('انحذف الفيديو من السيرفر'); var idx = myVideos.indexOf(it); if (idx > -1) myVideos.splice(idx, 1); renderMyVideos(); if (typeof renderAll === 'function') renderAll(true); });
         } });
       });
       th.appendChild(mo);
@@ -13315,7 +13501,7 @@ window.addEventListener('pageshow', function (e) {
           if (!pfList.length) closePf(); else pfRenumber();
           renderMyTiles();
         }
-        if (isRealPost) deleteRealPost(hold.id, function (ok) { if (ok) { toast('انحذف المنشور من السيرفر'); refreshOwnStatsReal(); } doneLocal(); });
+        if (isRealPost) deleteRealPost(hold.id, function (ok) { if (ok) { toast('انحذف المنشور من السيرفر'); refreshOwnStatsReal(); doneLocal(); } });
         else doneLocal();
       }
     };
@@ -13532,7 +13718,7 @@ window.addEventListener('pageshow', function (e) {
           closeMv();
           if (isPost) renderMyTiles(); else renderAll(true);
         }
-        if (isRealPost) deleteRealPost(it.id, function (ok) { if (ok) { toast('انحذف المنشور من السيرفر'); refreshOwnStatsReal(); } doneLocal(); });
+        if (isRealPost) deleteRealPost(it.id, function (ok) { if (ok) { toast('انحذف المنشور من السيرفر'); refreshOwnStatsReal(); doneLocal(); } });
         else doneLocal();
       }
     };
@@ -13586,7 +13772,7 @@ window.addEventListener('pageshow', function (e) {
           if (qs >= slideCount(qa)) qs = Math.max(0, slideCount(qa) - 1);
           showSlide(true);
         }
-        if (sb && window.authUser && st && st.id) deleteRealStory(st.id, function (ok) { if (ok) toast('انحذفت الحكاية من السيرفر'); doneLocal(); });
+        if (sb && window.authUser && st && st.id) deleteRealStory(st.id, function (ok) { if (ok) { toast('انحذفت الحكاية من السيرفر'); doneLocal(); } });
         else doneLocal();
       },
       onClose: function () { paused = wasPaused; lastT = 0; }
@@ -16012,7 +16198,7 @@ window.addEventListener('pageshow', function (e) {
         /* نمنع أي واجهة تحكم أصلية من المتصفح/النظام (AirPlay، تحميل، تشغيل عن بُعد) تظهر فوق الفيديو —
            ممكن تبين كنقطة/أيقونة صغيرة غريبة فوق الفيديو مالها علاقة بتصميمنا. */
         vv.controls = false; vv.setAttribute('controlsList', 'nodownload noremoteplayback nofullscreen'); vv.setAttribute('disableRemotePlayback', ''); vv.setAttribute('x-webkit-airplay', 'deny'); vv.disableRemotePlayback = true;
-        n.querySelector('.art').appendChild(vv);
+        n.querySelector('.art').appendChild(vv); try { if (vv.__yt && window.YW_YT) window.YW_YT.mount(vv, n.querySelector('.art')); } catch (e) {}
       }
       n.querySelector('.shv-t').textContent = it.title;
       n.querySelector('.shv-v span').textContent = it.meta;
@@ -16272,7 +16458,7 @@ window.addEventListener('pageshow', function (e) {
       vv.addEventListener('timeupdate', function () { if (!VP.drag && vv.duration) { VP.t = vv.currentTime; VP.dur = vv.duration; vpPaint(); } });
       vv.addEventListener('loadedmetadata', function () { if (isFinite(vv.duration)) { VP.dur = vv.duration; vpPaint(); } if (VP.fs) vpRot(); });
       vv.addEventListener('ended', vpEnded);
-      $('vdp-art').appendChild(vv); vdpVid = vv;
+      $('vdp-art').appendChild(vv); vdpVid = vv; try { if (vv.__yt && window.YW_YT) window.YW_YT.mount(vv, $('vdp-art')); } catch (e) {}
     }
     var body = $('vdp-body'); body.innerHTML = '';
     var tt = el('div', 'vdp-tt', '<h1></h1><button class="vdp-chev" type="button" aria-expanded="false" aria-label="عرض الوصف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>');
