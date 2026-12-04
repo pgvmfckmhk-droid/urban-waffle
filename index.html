@@ -7886,6 +7886,7 @@ window.addEventListener('pageshow', function (e) {
   }
   /* بعد الحذف أو الحظر: الرسائل تنحذف، لكن الزواجل والستريك الحي يبقون */
   function wipeChat(c) {
+    persistClear(c);
     if ((c.streak || 0) > 0) {
       c.m = (c.m || []).filter(isDoveMsg);
       var l = c.m[c.m.length - 1]; c.last = l ? l[1] : 'الزواجل محفوظة'; c.u = 0; c._sg = chatSig(c);
@@ -7895,13 +7896,29 @@ window.addEventListener('pageshow', function (e) {
     return false;
   }
   function afterBlockChat(c) { wipeChat(c); updateBadges(); renderItems(); }
+  function leaveOrDeleteRealGroup(c, admin, cb) {
+    var uid = window.authUser.id;
+    function fail(msg) { toast('تعذر ' + (admin ? 'حذف المجموعة' : 'مغادرة المجموعة') + (msg ? ': ' + String(msg).slice(0, 100) : '')); cb(false); }
+    if (admin) {
+      sb.rpc('delete_my_group', { p_group_id: String(c.groupId) }).then(function (r) { if (r.error) { fail(r.error.message); return; } cb(true); }, function () { fail(''); });
+    } else {
+      sb.from('group_members').delete().eq('group_id', c.groupId).eq('user_id', uid).select('group_id').then(function (r) {
+        if (r.error) { fail(r.error.message); return; }
+        if (!r.data || !r.data.length) { fail('السيرفر رفض المغادرة، شغّل بلوك SQL حق المرحلة 5'); return; }
+        cb(true);
+      }, function () { fail(''); });
+    }
+  }
   function confirmDelGroup(c, admin) {
     openMngRaw(function (sheet, close) {
       sheet.appendChild(el('h3')).textContent = admin ? 'حذف «' + c.n + '»؟' : 'مغادرة «' + c.n + '»؟';
       sheet.appendChild(para(admin ? 'متأكد من الحذف؟ بتنحذف المجموعة كاملة ومعها كل محتوياتها عند جميع الأعضاء، وما تقدر ترجعها.' : 'بتنحذف المجموعة من عندك بس، وتبقى عند باقي الأعضاء.'));
       var bt = el('div', 'mng-btns', '<button class="dng"></button><button>إلغاء</button>');
       bt.firstChild.textContent = admin ? 'احذف المجموعة' : 'غادر المجموعة';
-      bt.firstChild.addEventListener('click', function () { close(); var i = CHATS.indexOf(c); if (i > -1) CHATS.splice(i, 1); updateBadges(); renderItems(); toast(admin ? 'انحذفت المجموعة من الكل' : 'غادرت المجموعة'); });
+      bt.firstChild.addEventListener('click', function () {
+          function localDone() { close(); var i = CHATS.indexOf(c); if (i > -1) CHATS.splice(i, 1); updateBadges(); renderItems(); toast(admin ? 'انحذفت المجموعة من الكل' : 'غادرت المجموعة'); }
+          if (c.real && c.groupId && sb && window.authUser) leaveOrDeleteRealGroup(c, admin, function (ok) { if (ok) localDone(); }); else localDone();
+        });
       bt.lastChild.addEventListener('click', close); sheet.appendChild(bt);
     });
   }
@@ -7916,7 +7933,7 @@ window.addEventListener('pageshow', function (e) {
       if (c.seed && c.own) { sheet.appendChild(mrow('حذف القناة', MI.del, 'danger', function () { close(); setTimeout(function () { confirmDelChannel(c); }, 30); })); return; }
       if (c.seed || c.me) return;
       if (c.g) {
-        var admin = !!c.majlis;
+        var admin = !!c.majlis || !!c.realAdmin;
         sheet.appendChild(mrow(admin ? 'حذف المجموعة' : 'مغادرة المجموعة', MI.del, 'danger', function () { close(); setTimeout(function () { confirmDelGroup(c, admin); }, 30); }));
         return;
       }
@@ -7932,6 +7949,14 @@ window.addEventListener('pageshow', function (e) {
     });
   }
   /* ---------- شات حقيقي: بيانات حقيقية من Supabase ---------- */
+  var CHAT_CLEARS = {};
+  function persistClear(c) {
+    try {
+      if (!c || !c.real || !c.convId || !sb || !window.authUser) return;
+      var ts = new Date().toISOString(); CHAT_CLEARS[c.convId] = Date.parse(ts);
+      sb.from('chat_clears').upsert({ user_id: window.authUser.id, conversation_id: c.convId, cleared_at: ts }, { onConflict: 'user_id,conversation_id' }).then(function () {}, function () {});
+    } catch (e) {}
+  }
   var REAL_PEOPLE = [];
   function dateToDayNo(ds) { try { return Math.floor(Date.parse(ds + 'T00:00:00Z') / 864e5); } catch (e) { return null; } }
   function fmtMsgTime(iso) { try { var d = new Date(iso), h = d.getHours(), ap = h >= 12 ? 'م' : 'ص'; h = h % 12 || 12; return h + ':' + ('0' + d.getMinutes()).slice(-2) + ' ' + ap; } catch (e) { return ''; } }
@@ -7973,14 +7998,15 @@ window.addEventListener('pageshow', function (e) {
   function loadConvMessages(c, cb) {
     if (!sb) { if (cb) cb(); return; }
     sb.from('messages').select('id,sender_id,content,image_url,created_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).limit(300).then(function (r) {
-      var msgRows = (r.data || []).map(function (m) {
+      var clr = CHAT_CLEARS[c.convId] || 0;
+      var msgRows = (r.data || []).filter(function (m) { return !clr || (Date.parse(m.created_at) || 0) > clr; }).map(function (m) {
         var kind = m.sender_id === window.authUser.id ? 'out' : 'in';
         var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
         return { ts: Date.parse(m.created_at) || 0, arr: [kind, m.content || '', fmtMsgTime(m.created_at), att] };
       });
       sb.from('doves').select('id,sender_id,kind,media_url,created_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).then(function (dr) {
         var zq = [];
-        var doveRows = (dr.data || []).map(function (row) {
+        var doveRows = (dr.data || []).filter(function (row) { return !clr || (c.streak || 0) > 0 || (Date.parse(row.created_at) || 0) > clr; }).map(function (row) {
           var mine = row.sender_id === window.authUser.id, t = fmtMsgTime(row.created_at);
           var media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
           var msg = [mine ? 'out' : 'in', row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t, null, media];
@@ -8016,7 +8042,7 @@ window.addEventListener('pageshow', function (e) {
     if (!sb || !window.authUser) return;
     sb.from('conversations').select('id,user1,user2,streak,streak_credited_date,last_message_at')
       .or('user1.eq.' + window.authUser.id + ',user2.eq.' + window.authUser.id)
-      .then(function (r) {
+      .then(function (r0) { var proceed = function (r) {
         if (!r.data || !r.data.length) return;
         var ids = r.data.map(function (row) { return row.user1 === window.authUser.id ? row.user2 : row.user1; });
         sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url,verified').in('id', ids).then(function (pr) {
@@ -8025,7 +8051,7 @@ window.addEventListener('pageshow', function (e) {
             var otherId = row.user1 === window.authUser.id ? row.user2 : row.user1;
             var exists = false;
             CHATS.forEach(function (x) { if (x.real && x.convId === row.id) exists = true; });
-            if (exists) return;
+            if (exists) return; var clr0 = CHAT_CLEARS[row.id]; if (clr0 && (row.streak || 0) === 0 && (!row.last_message_at || Date.parse(row.last_message_at) <= clr0)) return;
             var prof = pmap[otherId] || { name: 'مستخدم', username: '' };
             var c = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', verified: !!prof.verified, u: 0, t: row.last_message_at ? fmtMsgTime(row.last_message_at) : '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: row.last_message_at ? Date.parse(row.last_message_at) : Date.now() };
             CHATS.push(c);
@@ -8033,7 +8059,7 @@ window.addEventListener('pageshow', function (e) {
           if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
           loadPendingDoves();
         });
-      }).catch(function () {});
+      }; sb.from('chat_clears').select('conversation_id,cleared_at').eq('user_id', window.authUser.id).then(function (cl) { (cl.data || []).forEach(function (x) { CHAT_CLEARS[x.conversation_id] = Date.parse(x.cleared_at) || 0; }); proceed(r0); }, function () { proceed(r0); }); }).catch(function () {});
   }
   var __rtSub = false;
   function setupRealtimeMessages() {
@@ -11273,7 +11299,7 @@ window.addEventListener('pageshow', function (e) {
         sb.from('profiles').select('id,name,username,avatar_url').in('id', memberIds).then(function (rp) {
           var mem = (rp.data || []).map(function (p) { return { n: p.name || p.username, h: p.username, ai: 0, on: true, id: p.id }; });
           var t = nowText();
-          var c = { n: name, g: 1, real: true, groupId: gid, mem: mem.map(function (m) { return m.n; }), memReal: mem, u: 0, t: t, last: 'أنشأت المجموعة', m: [['sys', 'أنشأت «' + name + '» وأنت مشرف المجموعة', t]], ts: Date.now() };
+          var c = { n: name, g: 1, real: true, realAdmin: true, groupId: gid, mem: mem.map(function (m) { return m.n; }), memReal: mem, u: 0, t: t, last: 'أنشأت المجموعة', m: [['sys', 'أنشأت «' + name + '» وأنت مشرف المجموعة', t]], ts: Date.now() };
           CHATS.splice(CHATS[0] && CHATS[0].me ? 1 : 0, 0, c);
           cb(c);
         });
@@ -11294,7 +11320,7 @@ window.addEventListener('pageshow', function (e) {
     REAL_GROUPS_LOADED = true;
     sb.from('group_members').select('group_id').eq('user_id', window.authUser.id).then(function (r) {
       var gids = (r.data || []).map(function (x) { return x.group_id; }); if (!gids.length) return;
-      sb.from('groups').select('id,name,created_at').in('id', gids).then(function (rg) {
+      sb.from('groups').select('id,name,created_at,created_by').in('id', gids).then(function (rg) {
         var groups = rg.data || [];
         sb.from('group_members').select('group_id,user_id').in('group_id', gids).then(function (rm) {
           var byGroup = {}; (rm.data || []).forEach(function (x) { (byGroup[x.group_id] = byGroup[x.group_id] || []).push(x.user_id); });
@@ -11303,7 +11329,7 @@ window.addEventListener('pageshow', function (e) {
             groups.forEach(function (g) {
               if (CHATS.some(function (x) { return x.groupId === g.id; })) return;
               var mem = (byGroup[g.id] || []).filter(function (u) { return u !== window.authUser.id; }).map(function (u) { var p = profMap[u] || {}; return { n: p.name || p.username || 'عضو', h: p.username || '', ai: 0, on: true, id: u }; });
-              var c = { n: g.name || 'مجموعة', g: 1, real: true, groupId: g.id, mem: mem.map(function (m) { return m.n; }), memReal: mem, u: 0, t: '', m: [], last: 'ابدأ المحادثة', ts: Date.parse(g.created_at) || Date.now() };
+              var c = { n: g.name || 'مجموعة', g: 1, real: true, realAdmin: g.created_by === window.authUser.id, groupId: g.id, mem: mem.map(function (m) { return m.n; }), memReal: mem, u: 0, t: '', m: [], last: 'ابدأ المحادثة', ts: Date.parse(g.created_at) || Date.now() };
               CHATS.splice(CHATS[0] && CHATS[0].me ? 1 : 0, 0, c);
               loadGroupMessages(c);
             });
