@@ -285,7 +285,7 @@ input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid va
       bd.disabled = true;
       sb.rpc('admin_delete_content', { p_kind: kind, p_id: String(it.id) }).then(function (r) {
         if (r.error) { toast(r.error.message); bd.disabled = false; return; }
-        var p = mediaPath(r.data); if (p) sb.storage.from('chat-images').remove([p]).then(function () {}, function () {});
+        var mu2 = String(r.data || ''); if (mu2.indexOf('https://media.yourworld.ing/') === 0) { sb.functions.invoke('r2-sign', { body: { action: 'delete', url: mu2 } }).then(function () {}, function () {}); } else { var p = mediaPath(mu2); if (p) sb.storage.from('chat-images').remove([p]).then(function () {}, function () {}); }
         row.remove(); toast('تم الحذف');
       }, function () { bd.disabled = false; toast('تعذر الاتصال بالسيرفر'); });
     });

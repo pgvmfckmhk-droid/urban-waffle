@@ -5808,9 +5808,9 @@ window.addEventListener('pageshow', function (e) {
       if (val && /^data:/.test(val)) {
         fetch(val).then(function (res) { return res.blob(); }).then(function (blob) {
           var path = window.authUser.id + '/' + tag + '-' + Date.now() + '.jpg';
-          return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+          return mediaStore().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
             if (up.error) { cb(null); return; }
-            cb(sb.storage.from('chat-images').getPublicUrl(path).data.publicUrl);
+            cb(mediaStore().getPublicUrl(path).data.publicUrl);
           });
         }).catch(function () { cb(null); });
       } else cb(val || null);
@@ -5842,9 +5842,9 @@ window.addEventListener('pageshow', function (e) {
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (kind === 'video' && blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
       var ext = kind === 'video' ? 'mp4' : 'jpg';
       var path = window.authUser.id + '/' + Date.now() + '-post.' + ext;
-      return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+      return mediaStore().upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
         if (up.error) { toast('تعذر رفع المنشور: ' + up.error.message); return; }
-        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        var pub = mediaStore().getPublicUrl(path);
         return sb.from('posts').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, caption: caption || '', created_at: new Date().toISOString() }).select('id').single().then(function (r) {
           if (r.error) toast('تعذر نشر المنشور: ' + r.error.message);
           else { syncMyPostsFromServer(); refreshOwnStatsReal(); if (r.data && r.data.id) syncPostMentions(r.data.id, caption || ''); }
@@ -5912,15 +5912,38 @@ window.addEventListener('pageshow', function (e) {
     });
   }
   /* ===== حذف حقيقي مضمون (المرحلة 5) ===== */
+  /* ===== تخزين الوسائط على Cloudflare R2 (المرحلة 2) مع رجوع تلقائي لسوبابيس ===== */
+  var R2_PUBLIC = 'https://media.yourworld.ing', R2_OFF = false, R2_MAP = {};
+  function mediaStore() {
+    var sup = sb.storage.from('chat-images');
+    return {
+      upload: function (path, blob, opts) {
+        function viaSupabase() { return sup.upload(path, blob, opts); }
+        if (R2_OFF || !sb.functions) return viaSupabase();
+        var ct = (opts && opts.contentType) || blob.type || 'application/octet-stream';
+        return sb.functions.invoke('r2-sign', { body: { action: 'put', key: path, contentType: ct, size: blob.size } }).then(function (r) {
+          if (r.error || !r.data || !r.data.uploadUrl) { R2_OFF = true; return viaSupabase(); }
+          return fetch(r.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': ct, 'Cache-Control': r.data.cacheControl }, body: blob }).then(function (res) {
+            if (!res.ok) throw new Error('r2 ' + res.status);
+            R2_MAP[path] = r.data.publicUrl;
+            return { data: { path: path }, error: null };
+          }).catch(function () { R2_OFF = true; return viaSupabase(); });
+        }, function () { R2_OFF = true; return viaSupabase(); });
+      },
+      getPublicUrl: function (path) { if (R2_MAP[path]) return { data: { publicUrl: R2_MAP[path] } }; return sup.getPublicUrl(path); },
+      remove: function (paths) { return sup.remove(paths); }
+    };
+  }
   var DEL_TABLE = { post: 'posts', story: 'stories', short: 'shorts', video: 'videos' };
   function mediaPathOf(url) { var m = /\/object\/public\/chat-images\/(.+?)(?:\?.*)?$/.exec(String(url || '')); if (!m) return null; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
   function cleanupMedia(url) {
     try {
       if (!url || !sb) return;
+      if (String(url).indexOf(R2_PUBLIC + '/') === 0) { sb.functions.invoke('r2-sign', { body: { action: 'delete', url: String(url) } }).then(function () {}, function () {}); return; }
       var yid = window.YW_YT && window.YW_YT.id(url);
       if (yid) { sb.functions.invoke('youtube-upload', { body: { action: 'delete', id: yid } }).then(function () {}, function () {}); return; }
       var path = mediaPathOf(url);
-      if (path) sb.storage.from('chat-images').remove([path]).then(function () {}, function () {});
+      if (path) mediaStore().remove([path]).then(function () {}, function () {});
     } catch (e) {}
   }
   function deleteOwned(kind, id, cb, label) {
@@ -5958,9 +5981,9 @@ window.addEventListener('pageshow', function (e) {
     if (dataUrl) {
       fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
         var path = window.authUser.id + '/' + Date.now() + '-post.jpg';
-        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+        return mediaStore().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
           if (up.error) { toast('تعذر رفع الصورة: ' + up.error.message); cb(null); return; }
-          var pub = sb.storage.from('chat-images').getPublicUrl(path);
+          var pub = mediaStore().getPublicUrl(path);
           insertRow(pub.data.publicUrl);
         });
       }).catch(function () { toast('تعذر رفع الصورة'); cb(null); });
@@ -6046,9 +6069,9 @@ window.addEventListener('pageshow', function (e) {
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (kind === 'video' && blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
       var ext = kind === 'video' ? 'mp4' : 'jpg';
       var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-story.' + ext;
-      return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+      return mediaStore().upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الحكاية: ' + up.error.message); return; }
-        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        var pub = mediaStore().getPublicUrl(path);
         return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, created_at: new Date().toISOString(), audience: audience === 'followers' ? 'followers' : 'all' }).then(function (r) {
           if (r.error) toast('تعذر نشر الحكاية: ' + r.error.message);
           else { toast('✓ انضافت الحكاية للسيرفر'); syncMyStoriesFromServer(); }
@@ -6115,9 +6138,9 @@ window.addEventListener('pageshow', function (e) {
     if (badge.img && /^data:/.test(badge.img)) {
       fetch(badge.img).then(function (res) { return res.blob(); }).then(function (blob) {
         var path = window.authUser.id + '/' + Date.now() + '-badge.jpg';
-        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+        return mediaStore().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
           if (up.error) { doInsert(null); return; }
-          doInsert(sb.storage.from('chat-images').getPublicUrl(path).data.publicUrl);
+          doInsert(mediaStore().getPublicUrl(path).data.publicUrl);
         });
       }).catch(function () { doInsert(null); });
     } else doInsert(badge.img || null);
@@ -8152,9 +8175,9 @@ window.addEventListener('pageshow', function (e) {
     if (!sb || !window.authUser) return;
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
       var path = window.authUser.id + '/' + Date.now() + '.jpg';
-      return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+      return mediaStore().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الصورة: ' + up.error.message); return; }
-        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        var pub = mediaStore().getPublicUrl(path);
         var url = pub.data.publicUrl;
         return sb.from('messages').insert({ conversation_id: c.convId, sender_id: window.authUser.id, image_url: url }).then(function (r) {
           if (r.error) toast('تعذر إرسال الصورة: ' + r.error.message);
@@ -8168,9 +8191,9 @@ window.addEventListener('pageshow', function (e) {
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
       var ext = kind === 'video' ? 'mp4' : 'jpg';
       var path = window.authUser.id + '/' + Date.now() + '-dove.' + ext;
-      return sb.storage.from('chat-images').upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+      return mediaStore().upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الزاجلة: ' + up.error.message); return; }
-        var pub = sb.storage.from('chat-images').getPublicUrl(path);
+        var pub = mediaStore().getPublicUrl(path);
         return sb.from('doves').insert({ conversation_id: c.convId, sender_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).then(function (r) {
           if (r.error) toast('تعذر إرسال الزاجلة: ' + r.error.message);
           else refreshDoveProgress(c);
@@ -8937,8 +8960,8 @@ window.addEventListener('pageshow', function (e) {
     var isVid = att.k === 'vid';
     fetch(att.url).then(function (res) { return res.blob(); }).then(function (blob) {
       var path = window.authUser.id + '/' + Date.now() + '-chpost.' + (isVid ? 'mp4' : 'jpg');
-      return sb.storage.from('chat-images').upload(path, blob, { contentType: isVid ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
-        cb(up.error ? null : sb.storage.from('chat-images').getPublicUrl(path).data.publicUrl);
+      return mediaStore().upload(path, blob, { contentType: isVid ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+        cb(up.error ? null : mediaStore().getPublicUrl(path).data.publicUrl);
       });
     }).catch(function () { cb(null); });
   }
@@ -11179,9 +11202,9 @@ window.addEventListener('pageshow', function (e) {
       return ytUpload(blob, caption).then(function (ytid) {
         if (ytid) return saveRow('yt:' + ytid);
         var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.mp4';
-        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4', cacheControl: '31536000' }).then(function (up) {
+        return mediaStore().upload(path, blob, { contentType: 'video/mp4', cacheControl: '31536000' }).then(function (up) {
           if (up.error) { toast('تعذر رفع الشورت: ' + up.error.message); if (cb) cb(false, up.error.message); return; }
-          var pub = sb.storage.from('chat-images').getPublicUrl(path);
+          var pub = mediaStore().getPublicUrl(path);
           return saveRow(pub.data.publicUrl);
         });
       });
@@ -11228,9 +11251,9 @@ window.addEventListener('pageshow', function (e) {
       return ytUpload(blob, title).then(function (ytid) {
         if (ytid) return saveRow('yt:' + ytid);
         var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.mp4';
-        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'video/mp4', cacheControl: '31536000' }).then(function (up) {
+        return mediaStore().upload(path, blob, { contentType: 'video/mp4', cacheControl: '31536000' }).then(function (up) {
           if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); return; }
-          var pub = sb.storage.from('chat-images').getPublicUrl(path);
+          var pub = mediaStore().getPublicUrl(path);
           return saveRow(pub.data.publicUrl);
         });
       });
@@ -11511,9 +11534,9 @@ window.addEventListener('pageshow', function (e) {
     if (img && /^(blob:|data:)/.test(img)) {
       fetch(img).then(function (res) { return res.blob(); }).then(function (blob) {
         var path = window.authUser.id + '/' + Date.now() + '-channel.jpg';
-        return sb.storage.from('chat-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+        return mediaStore().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
           if (up.error) { finishCreate(null); return; }
-          var pub = sb.storage.from('chat-images').getPublicUrl(path);
+          var pub = mediaStore().getPublicUrl(path);
           finishCreate(pub.data.publicUrl);
         });
       }).catch(function () { finishCreate(null); });
