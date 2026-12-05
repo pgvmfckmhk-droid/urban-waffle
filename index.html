@@ -7997,12 +7997,22 @@ window.addEventListener('pageshow', function (e) {
   }
   function loadConvMessages(c, cb) {
     if (!sb) { if (cb) cb(); return; }
-    sb.from('messages').select('id,sender_id,content,image_url,created_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).limit(300).then(function (r) {
+    var MC_EXT = 'id,sender_id,content,image_url,created_at,reply_n,reply_t,deleted_all,read_at', MC_BASE = 'id,sender_id,content,image_url,created_at';
+    function qMsgs(cols) { return sb.from('messages').select(cols).eq('conversation_id', c.convId).order('created_at', { ascending: true }).limit(300); }
+    qMsgs(MC_EXT).then(function (r0) { return r0.error ? qMsgs(MC_BASE) : r0; }).then(function (r) {
+      var ids = (r.data || []).map(function (m) { return m.id; });
+      var getHides = ids.length ? sb.from('message_hides').select('message_id').eq('user_id', window.authUser.id).in('message_id', ids).then(function (hr) { var o = {}; if (!hr.error) (hr.data || []).forEach(function (x) { o[x.message_id] = 1; }); return o; }, function () { return {}; }) : Promise.resolve({});
+      return getHides.then(function (hid) { r.__hid = hid; return r; });
+    }).then(function (r) {
       var clr = CHAT_CLEARS[c.convId] || 0;
-      var msgRows = (r.data || []).filter(function (m) { return !clr || (Date.parse(m.created_at) || 0) > clr; }).map(function (m) {
+      var msgRows = (r.data || []).filter(function (m) { return (!clr || (Date.parse(m.created_at) || 0) > clr) && !(r.__hid && r.__hid[m.id]); }).map(function (m) {
         var kind = m.sender_id === window.authUser.id ? 'out' : 'in';
-        var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
-        return { ts: Date.parse(m.created_at) || 0, arr: [kind, m.content || '', fmtMsgTime(m.created_at), att] };
+        var del = !!m.deleted_all;
+        var att = (!del && m.image_url) ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
+        var rq = (!del && (m.reply_n || m.reply_t)) ? { n: m.reply_n || '', t: m.reply_t || '' } : null;
+        var arr = [kind, del ? 'تم حذف هذه الرسالة' : (m.content || ''), fmtMsgTime(m.created_at), att, null, rq];
+        arr.mid = m.id; arr.rm = true; arr.read = !!m.read_at; arr.del = del;
+        return { ts: Date.parse(m.created_at) || 0, arr: arr };
       });
       sb.from('doves').select('id,sender_id,kind,media_url,created_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).then(function (dr) {
         var zq = [];
@@ -8071,10 +8081,10 @@ window.addEventListener('pageshow', function (e) {
       function handleIncoming(c) {
         var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : null;
         var timeText = fmtMsgTime(m.created_at);
-        c.m.push(['in', m.content || '', timeText, att]);
+        var arr = ['in', m.content || '', timeText, att, null, (m.reply_n || m.reply_t) ? { n: m.reply_n || '', t: m.reply_t || '' } : null]; arr.mid = m.id; arr.rm = true; c.m.push(arr);
         c.last = m.image_url ? '📷 صورة' : (m.content || ''); c.t = timeText; c.ts = Date.now();
         toTop(c);
-        if (threadLive(c)) addBubble('in', m.content || '', timeText, att); else { c.u++; updateBadges(); }
+        if (threadLive(c)) { addBubble('in', m.content || '', timeText, att, null, arr); markConvRead(c); } else { c.u++; updateBadges(); }
         if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
         if (m.image_url) refreshConvMeta(c);
       }
@@ -8093,13 +8103,36 @@ window.addEventListener('pageshow', function (e) {
           handleIncoming(nc);
         });
       });
+    }).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, function (payload) {
+      var m = payload.new; if (!m || !m.id) return;
+      var c = null; for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === m.conversation_id) { c = CHATS[i]; break; } }
+      if (!c || !c.m) return;
+      var arr = null; for (var j = 0; j < c.m.length; j++) { if (c.m[j].mid === m.id) { arr = c.m[j]; break; } }
+      if (!arr) return;
+      var b = threadLive(c) ? bubbleOf(arr) : null;
+      if (m.deleted_all && !arr.del) {
+        arr[1] = 'تم حذف هذه الرسالة'; arr[3] = null; arr[5] = null; arr.del = true;
+        if (b) paintDeletedBubble(b, arr);
+        if (c.m[c.m.length - 1] === arr) c.last = arr[1];
+        if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+      }
+      if (m.read_at && !arr.read) { arr.read = true; if (b && b._tm) b._tm.textContent = (b._time || '') + tickOf(arr[0], arr); }
     }).subscribe();
   }
-  function sendRealText(c, text) {
+  function sendRealText(c, text, mm) {
     if (!sb || !window.authUser) return;
-    sb.from('messages').insert({ conversation_id: c.convId, sender_id: window.authUser.id, content: text }).then(function (r) {
-      if (r.error) toast('تعذر إرسال الرسالة: ' + r.error.message);
-    });
+    var row = { conversation_id: c.convId, sender_id: window.authUser.id, content: text };
+    var q = mm && mm[5];
+    if (q) { row.reply_n = String(q.n || '').slice(0, 80); row.reply_t = String(q.t || '').slice(0, 200); }
+    if (mm) mm.rm = true;
+    function ins(rw, retry) {
+      sb.from('messages').insert(rw).select('id').single().then(function (r) {
+        if (r.error && retry && /reply_n|reply_t|column/i.test(String(r.error.message || ''))) { var r2 = { conversation_id: rw.conversation_id, sender_id: rw.sender_id, content: rw.content }; ins(r2, false); return; }
+        if (r.error) { toast('تعذر إرسال الرسالة: ' + r.error.message); return; }
+        if (mm && r.data) mm.mid = r.data.id;
+      });
+    }
+    ins(row, !!q);
   }
   function sendRealImage(c, dataUrl) {
     if (!sb || !window.authUser) return;
@@ -8478,6 +8511,55 @@ window.addEventListener('pageshow', function (e) {
     r.querySelector('span').textContent = text; r.querySelector('time').textContent = time || '';
     var body = $('t-body'); body.appendChild(r); body.scrollTop = body.scrollHeight;
   }
+  /* ===== رسائل: حذف / رد / نسخ + حالة القراءة (المرحلة 9) ===== */
+  function tickOf(kind, msg) { return kind === 'out' && msg && msg.rm && !msg.del ? (msg.read ? ' ✓✓' : ' ✓') : ''; }
+  function markConvRead(c) { try { if (!sb || !window.authUser || !c || !c.real || !c.convId || c.g) return; sb.rpc('mark_conversation_read', { p_conv: String(c.convId) }).then(function () {}, function () {}); } catch (e) {} }
+  function bubbleOf(msg) { var bs = $('t-body').querySelectorAll('.bub'); for (var i = 0; i < bs.length; i++) if (bs[i]._msg === msg) return bs[i]; return null; }
+  function paintDeletedBubble(b, msg) {
+    var tm = b._tm; b.textContent = ''; b.classList.remove('has-att', 'has-ad');
+    var tx = document.createElement('span'); tx.className = 'btx'; tx.textContent = msg[1]; tx.style.fontStyle = 'italic'; tx.style.opacity = '.7'; b.appendChild(tx);
+    if (tm) { tm.textContent = b._time || ''; b.appendChild(tm); }
+  }
+  function deleteRealMessage(c, msg, forAll) {
+    if (!sb || !msg || !msg.mid) return;
+    sb.rpc('delete_message', { p_id: String(msg.mid), p_for_all: !!forAll }).then(function (r) {
+      if (r.error) { toast('تعذر حذف الرسالة: ' + String(r.error.message || '').slice(0, 100)); return; }
+      var b = bubbleOf(msg);
+      if (forAll) {
+        msg[1] = 'تم حذف هذه الرسالة'; msg[3] = null; msg[5] = null; msg.del = true;
+        if (b) paintDeletedBubble(b, msg);
+        cleanupMedia(r.data);
+        if (c.m[c.m.length - 1] === msg) c.last = msg[1];
+      } else {
+        var i = c.m.indexOf(msg); if (i > -1) c.m.splice(i, 1);
+        if (b) b.remove();
+        var l = c.m[c.m.length - 1]; if (l) { c.last = l[3] ? '📷 صورة' : (l[1] || 'ابدأ المحادثة'); c.t = l[2]; }
+      }
+      if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+      toast(forAll ? 'انحذفت الرسالة عند الكل' : 'انحذفت الرسالة عندك');
+    }, function () { toast('تعذر الاتصال بالسيرفر'); });
+  }
+  function openMsgMenu(c, msg) {
+    if (!c || !msg) return;
+    openMngRaw(function (sheet, close) {
+      sheet.appendChild(el('h3')).textContent = 'الرسالة';
+      if (msg[1] && !msg.del) sheet.appendChild(mrow('نسخ', '', '', function () { close(); try { navigator.clipboard.writeText(String(msg[1])); toast('تم النسخ'); } catch (e) {} }));
+      if (!msg.del) sheet.appendChild(mrow('رد', '', '', function () { close(); rpSet({ n: msg[0] === 'out' ? 'أنت' : c.n, t: String(msg[1] || (msg[3] ? 'صورة' : '')).slice(0, 120) }); }));
+      if (c.real && !c.g && msg.mid) {
+        sheet.appendChild(mrow('حذف عندي', MI.del, 'danger', function () { close(); deleteRealMessage(c, msg, false); }));
+        if (msg[0] === 'out' && !msg.del) sheet.appendChild(mrow('حذف للجميع', MI.del, 'danger', function () { close(); deleteRealMessage(c, msg, true); }));
+      }
+    });
+  }
+  (function () {
+    var body = $('t-body'), tm = null, sx = 0, sy = 0;
+    function target(e) { var b = e.target && e.target.closest ? e.target.closest('.bub') : null; return b && b._msg && openItem && !openItem.seed ? b : null; }
+    function clr() { clearTimeout(tm); tm = null; }
+    body.addEventListener('pointerdown', function (e) { var b = target(e); if (!b) return; sx = e.clientX; sy = e.clientY; clr(); tm = setTimeout(function () { tm = null; try { if (navigator.vibrate) navigator.vibrate(10); } catch (x) {} openMsgMenu(openItem, b._msg); }, 480); });
+    body.addEventListener('pointermove', function (e) { if (tm && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) clr(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { body.addEventListener(n, clr); });
+    body.addEventListener('contextmenu', function (e) { var b = target(e); if (!b) return; e.preventDefault(); clr(); openMsgMenu(openItem, b._msg); });
+  })();
   function addBubble(kind, text, time, att, media, msg) {
     if (kind === 'sys') { var sm = el('div', 'sysm'); sm.textContent = text; var sb = $('t-body'); sb.appendChild(sm); sb.scrollTop = sb.scrollHeight; return; }
     if (!att && media && media.call) { addCallRow(text, time, media); return; }
@@ -8485,8 +8567,8 @@ window.addEventListener('pageshow', function (e) {
     var b = el('div', 'bub ' + kind + (att ? ' has-att' + (att.k === 'ad' ? ' has-ad' : '') : ''));
     if (msg && msg[5]) { var q = el('span', 'bq'); q.innerHTML = '<b></b><em></em>'; q.firstChild.textContent = msg[5].n; q.lastChild.textContent = msg[5].t; b.appendChild(q); }
     if (att) b.appendChild(attCard(att));
-    if (text) { var tx = document.createElement('span'); tx.className = 'btx'; tx.textContent = text; b.appendChild(tx); }
-    var t = document.createElement('span'); t.className = 'bt'; t.textContent = time;
+    if (text) { var tx = document.createElement('span'); tx.className = 'btx'; tx.textContent = text; if (msg && msg.del) { tx.style.fontStyle = 'italic'; tx.style.opacity = '.7'; } b.appendChild(tx); }
+    var t = document.createElement('span'); t.className = 'bt'; t.textContent = time + tickOf(kind, msg); b._tm = t; b._time = time; if (msg) b._msg = msg;
     b.appendChild(t);
     var body = $('t-body');
     body.appendChild(b);
@@ -8497,6 +8579,7 @@ window.addEventListener('pageshow', function (e) {
     if (typeof attmOpen === 'function') { attmOpen(false); if (tForm.classList.contains('rec')) vEndRec(false); }
     c.u = 0;
     updateBadges();
+    try { markConvRead(c); } catch (e) {}
     var isCh = !!c.seed, body = $('t-body');
     $('t-av').className = 't-av' + (isCh ? ' sq' : '') + (c.real && REAL_LIVE[c.otherId] ? ' lv-on' : '');
     $('t-av').innerHTML = avatarHtml(c);
@@ -9332,7 +9415,7 @@ window.addEventListener('pageshow', function (e) {
     c.last = v.replace(/\s*\n\s*/g, ' '); c.t = nowText();
     addBubble('out', v, nowText(), null, null, mm);
     if (c.real && c.g) sendRealGroupMessage(c, v);
-    else if (c.real) sendRealText(c, v);
+    else if (c.real) sendRealText(c, v, mm);
     autoReply(c);
   });
   /* إرفاق من الألبوم */
@@ -9544,7 +9627,7 @@ window.addEventListener('pageshow', function (e) {
     var url = f.toDataURL('image/jpeg', 0.88), cap = $('pe-cap').value.trim(), c = pe.c;
     sendAtt(c, { k: 'img', url: url, name: 'صورة' }, 'صورة');
     if (c.real) sendRealImage(c, url);
-    if (cap) { var t = nowText(); c.m.push(['out', cap, t]); c.last = cap; addBubble('out', cap, t); if (c.real) sendRealText(c, cap); }
+    if (cap) { var t = nowText(); var mc = ['out', cap, t]; c.m.push(mc); c.last = cap; addBubble('out', cap, t, null, null, mc); if (c.real) sendRealText(c, cap, mc); }
     peNext();
   });
   window.addEventListener('resize', function () { if (!$('pe').hidden) peFit(); });
