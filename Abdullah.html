@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>لوحة الإدارة · Your World</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--card2:#1f232c;--text:#eef0f4;--mute:#9aa3b2;--line:#2a2f3a;--acc:#c8681f;--acc2:#e8923f;--ok:#2e9d62;--bad:#d9534f;--warn:#d9a441}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f5f8;--card:#fff;--card2:#f0f1f5;--text:#1a1d24;--mute:#5d6676;--line:#dfe2ea}}
+:root[data-theme="light"]{--bg:#f4f5f8;--card:#fff;--card2:#f0f1f5;--text:#1a1d24;--mute:#5d6676;--line:#dfe2ea}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:9px 14px;background:var(--card2);border:1px solid var(--line)}
+button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:0;font-weight:700}
+button.dng{color:#fff;background:var(--bad);border:0}
+button.ok{color:#fff;background:var(--ok);border:0}
+button:disabled{opacity:.5;cursor:default}
+input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2)}
+.wrap{max-width:980px;margin:0 auto;padding:14px}
+.login{max-width:380px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.login h1{margin:0 0 4px;font-size:22px}
+.login p{margin:0 0 16px;color:var(--mute);font-size:14px}
+.login label{display:block;margin:10px 0 6px;font-size:13px;color:var(--mute)}
+.err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
+.top{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:10px 0}
+.top h2{margin:0;font-size:19px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.tabs button{white-space:nowrap}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:720px){.grid{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font-size:26px}
+.stat span{color:var(--mute);font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.panel h3{margin:0 0 10px;font-size:15px}
+.charts{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:720px){.charts{grid-template-columns:1fr 1fr}}
+.cv{position:relative;height:210px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:180px}
+.bars div{flex:1;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.bars small{position:absolute;top:-16px;left:0;right:0;text-align:center;font-size:10px;color:var(--mute)}
+.row{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .info{min-width:0;flex:1}
+.row .nm{font-weight:700;word-break:break-word}
+.row .sub{color:var(--mute);font-size:13px;word-break:break-word;margin-top:2px}
+.row .acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.row .acts button{padding:7px 10px;font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;margin-inline-start:6px;background:var(--card2);border:1px solid var(--line)}
+.tag.bad{background:var(--bad);color:#fff;border:0}.tag.ok{background:var(--ok);color:#fff;border:0}.tag.warn{background:var(--warn);color:#111;border:0}
+.bar{display:flex;gap:8px;margin-bottom:8px}
+.bar input,.bar select{flex:1}
+.more{display:block;margin:12px auto 0}
+.empty{color:var(--mute);text-align:center;padding:22px 0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;z-index:9}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="v-login" class="wrap" hidden>
+  <div class="login">
+    <h1>لوحة الإدارة</h1>
+    <p>الدخول للمشرفين فقط.</p>
+    <label for="li-u">اسم المستخدم أو الإيميل</label>
+    <input id="li-u" type="text" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label for="li-p">كلمة السر</label>
+    <input id="li-p" type="password" autocomplete="current-password">
+    <button id="li-go" class="pri" type="button" style="width:100%;margin-top:16px">دخول</button>
+    <div id="li-err" class="err" role="alert"></div>
+  </div>
+</div>
+
+<div id="v-app" class="wrap" hidden>
+  <div class="top">
+    <h2>لوحة الإدارة</h2>
+    <div style="display:flex;gap:6px">
+      <button id="b-theme" type="button" aria-label="تغيير المظهر">🌓</button>
+      <button id="b-out" type="button">خروج</button>
+    </div>
+  </div>
+  <div class="tabs" id="tabs">
+    <button type="button" data-t="stats" class="on">الإحصائيات</button>
+    <button type="button" data-t="users">المستخدمين</button>
+    <button type="button" data-t="content">المحتوى</button>
+    <button type="button" data-t="reports">البلاغات</button>
+  </div>
+
+  <section id="t-stats">
+    <div class="grid" id="st-cards"></div>
+    <div class="charts">
+      <div class="panel"><h3>مستخدمين جدد (آخر 14 يوم)</h3><div class="cv" id="cv-u"></div></div>
+      <div class="panel"><h3>منشورات جديدة (آخر 14 يوم)</h3><div class="cv" id="cv-p"></div></div>
+    </div>
+  </section>
+
+  <section id="t-users" hidden>
+    <div class="panel">
+      <div class="bar"><input id="u-q" type="search" placeholder="ابحث بالاسم أو اسم المستخدم أو الإيميل"><button id="u-go" type="button" class="pri">بحث</button></div>
+      <div id="u-list"></div>
+      <button id="u-more" class="more" type="button" hidden>عرض المزيد</button>
+    </div>
+  </section>
+
+  <section id="t-content" hidden>
+    <div class="panel">
+      <div class="bar">
+        <select id="c-kind"><option value="post">منشورات</option><option value="short">شورتس</option><option value="video">فيديوهات</option><option value="story">حكايات</option></select>
+        <button id="c-go" type="button" class="pri">تحديث</button>
+      </div>
+      <div id="c-list"></div>
+      <button id="c-more" class="more" type="button" hidden>عرض المزيد</button>
+    </div>
+  </section>
+
+  <section id="t-reports" hidden>
+    <div class="panel">
+      <div class="bar">
+        <select id="r-st"><option value="new">جديدة</option><option value="resolved">تمت معالجتها</option><option value="">الكل</option></select>
+        <button id="r-go" type="button" class="pri">تحديث</button>
+      </div>
+      <div id="r-list"></div>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SUPA_URL = 'https://xwgjyhjegpuwukzufnjg.supabase.co';
+  var SUPA_KEY = 'sb_publishable_ahNSpnfkGrtnVEY2JCxPmw_hjxV92QI';
+  var sb = null, charts = [];
+  function $(id) { return document.getElementById(id); }
+  function h(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = String(text); return e; }
+  function toast(t) { var x = $('toast'); x.textContent = t; x.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function () { x.hidden = true; }, 3200); }
+  function fmtDate(s) { try { return new Date(s).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return String(s || ''); } }
+  function pick(o, keys) { for (var i = 0; i < keys.length; i++) { var v = o[keys[i]]; if (v !== undefined && v !== null && String(v) !== '') return v; } return ''; }
+
+  if (!window.supabase) { document.body.textContent = 'تعذر تحميل المكتبة. تأكد من الإنترنت وحدّث الصفحة.'; return; }
+  sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, storage: window.sessionStorage, autoRefreshToken: true } });
+
+  /* ---------- المظهر ---------- */
+  try { var th = localStorage.getItem('yw-admin-theme'); if (th) document.documentElement.setAttribute('data-theme', th); } catch (e) {}
+  $('b-theme').addEventListener('click', function () {
+    var cur = document.documentElement.getAttribute('data-theme');
+    var dark = cur ? cur === 'dark' : !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    var next = dark ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('yw-admin-theme', next); } catch (e) {}
+  });
+
+  /* ---------- الدخول (الحماية الحقيقية داخل السيرفر: كل الدوال تتحقق من is_admin) ---------- */
+  function showLogin(msg) { $('v-app').hidden = true; $('v-login').hidden = false; $('li-err').textContent = msg || ''; }
+  function showApp() { $('v-login').hidden = true; $('v-app').hidden = false; loadStats(); }
+  function guard(session) {
+    if (!session) { showLogin(''); return; }
+    sb.rpc('is_admin').then(function (r) {
+      if (r.error || r.data !== true) { sb.auth.signOut().then(function () {}, function () {}); showLogin('هذا الحساب ليس مشرف.'); return; }
+      showApp();
+    }, function () { showLogin('تعذر الاتصال بالسيرفر.'); });
+  }
+  function doLogin() {
+    var u = $('li-u').value.trim(), p = $('li-p').value;
+    if (!u || !p) { $('li-err').textContent = 'اكتب اسم المستخدم وكلمة السر.'; return; }
+    $('li-go').disabled = true; $('li-err').textContent = '';
+    function fail(m) { $('li-go').disabled = false; $('li-err').textContent = m; }
+    function go(email) {
+      sb.auth.signInWithPassword({ email: email, password: p }).then(function (r) {
+        $('li-go').disabled = false;
+        if (r.error || !r.data || !r.data.session) { fail('بيانات الدخول غير صحيحة.'); return; }
+        guard(r.data.session);
+      }, function () { fail('تعذر الاتصال بالسيرفر.'); });
+    }
+    if (u.indexOf('@') > -1) { go(u); return; }
+    sb.rpc('email_for_username', { uname: u }).then(function (r) {
+      if (r.error || !r.data) { fail('بيانات الدخول غير صحيحة.'); return; }
+      go(r.data);
+    }, function () { fail('تعذر الاتصال بالسيرفر.'); });
+  }
+  $('li-go').addEventListener('click', doLogin);
+  $('li-p').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  $('b-out').addEventListener('click', function () { sb.auth.signOut().then(function () { showLogin(''); }, function () { showLogin(''); }); });
+  sb.auth.getSession().then(function (r) { guard(r && r.data && r.data.session); }, function () { showLogin(''); });
+
+  /* ---------- التبويبات ---------- */
+  var loaded = {};
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var t = b.getAttribute('data-t');
+    [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
+    ['stats', 'users', 'content', 'reports'].forEach(function (k) { $('t-' + k).hidden = k !== t; });
+    if (!loaded[t]) { loaded[t] = true; if (t === 'users') loadUsers(true); if (t === 'content') loadContent(true); if (t === 'reports') loadReports(); }
+  });
+
+  /* ---------- الإحصائيات ---------- */
+  var STAT_LABELS = [['users', 'المستخدمين'], ['posts', 'المنشورات'], ['shorts', 'الشورتس'], ['videos', 'الفيديوهات'], ['stories', 'الحكايات'], ['messages', 'الرسائل'], ['groups', 'المجموعات'], ['reports_new', 'بلاغات جديدة']];
+  function drawSeries(boxId, rows, color) {
+    var box = $(boxId); box.textContent = '';
+    var labels = rows.map(function (r) { return String(r.d).slice(5); }), data = rows.map(function (r) { return Number(r.n) || 0; });
+    if (window.Chart) {
+      var cv = document.createElement('canvas'); box.appendChild(cv);
+      charts.push(new window.Chart(cv, { type: 'bar', data: { labels: labels, datasets: [{ data: data, backgroundColor: color, borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
+      return;
+    }
+    var max = Math.max.apply(null, data.concat([1])), bars = h('div', 'bars');
+    data.forEach(function (n, i) { var b = h('div'); b.style.height = Math.round(n / max * 100) + '%'; b.title = labels[i]; b.appendChild(h('small', '', n)); bars.appendChild(b); });
+    box.appendChild(bars);
+  }
+  function loadStats() {
+    sb.rpc('admin_stats').then(function (r) {
+      if (r.error || !r.data) { toast('تعذر تحميل الإحصائيات: ' + (r.error ? r.error.message : '')); return; }
+      var d = r.data, c = $('st-cards'); c.textContent = '';
+      STAT_LABELS.forEach(function (x) { var s = h('div', 'stat'); s.appendChild(h('b', '', d[x[0]] === undefined ? '—' : d[x[0]])); s.appendChild(h('span', '', x[1])); c.appendChild(s); });
+      charts.forEach(function (ch) { try { ch.destroy(); } catch (e) {} }); charts = [];
+      drawSeries('cv-u', d.users_14d || [], '#c8681f'); drawSeries('cv-p', d.posts_14d || [], '#2e9d62');
+    }, function () { toast('تعذر الاتصال بالسيرفر'); });
+  }
+
+  /* ---------- المستخدمين ---------- */
+  var uOff = 0, UPAGE = 30;
+  function userRow(u) {
+    var row = h('div', 'row'), info = h('div', 'info');
+    var nm = h('div', 'nm', (u.name || u.username || 'بدون اسم'));
+    if (u.verified) nm.appendChild(h('span', 'tag ok', 'موثّق'));
+    if (u.is_private) nm.appendChild(h('span', 'tag', 'خاص'));
+    if (u.banned) nm.appendChild(h('span', 'tag bad', 'محظور'));
+    info.appendChild(nm);
+    info.appendChild(h('div', 'sub', (u.username ? '@' + u.username + ' · ' : '') + (u.email || '')));
+    info.appendChild(h('div', 'sub', 'انضم: ' + fmtDate(u.created_at) + ' · منشوراته: ' + (u.posts_n || 0)));
+    var acts = h('div', 'acts');
+    var bv = h('button', '', u.verified ? 'إلغاء التوثيق' : 'توثيق');
+    bv.addEventListener('click', function () { bv.disabled = true; sb.rpc('admin_set_verified', { p_uid: u.id, p_val: !u.verified }).then(function (r) { if (r.error) { toast(r.error.message); bv.disabled = false; return; } u.verified = !u.verified; row.replaceWith(userRow(u)); }); });
+    var bb = h('button', u.banned ? 'ok' : '', u.banned ? 'فك الحظر' : 'حظر');
+    bb.addEventListener('click', function () {
+      if (!u.banned && !window.confirm('تحظر هذا الحساب من الدخول؟')) return;
+      bb.disabled = true; sb.rpc('admin_ban_user', { p_uid: u.id, p_ban: !u.banned }).then(function (r) { if (r.error) { toast(r.error.message); bb.disabled = false; return; } u.banned = !u.banned; row.replaceWith(userRow(u)); });
+    });
+    var bd = h('button', 'dng', 'حذف الحساب');
+    bd.addEventListener('click', function () {
+      if (!window.confirm('حذف الحساب وكل محتواه نهائياً؟ ما يمكن التراجع.')) return;
+      bd.disabled = true; sb.rpc('admin_delete_user', { p_uid: u.id }).then(function (r) { if (r.error) { toast(r.error.message); bd.disabled = false; return; } row.remove(); toast('تم حذف الحساب'); });
+    });
+    acts.appendChild(bv); acts.appendChild(bb); acts.appendChild(bd);
+    row.appendChild(info); row.appendChild(acts);
+    return row;
+  }
+  function loadUsers(reset) {
+    if (reset) { uOff = 0; $('u-list').textContent = ''; }
+    sb.rpc('admin_list_users', { p_q: $('u-q').value.trim() || null, p_limit: UPAGE, p_offset: uOff }).then(function (r) {
+      if (r.error) { toast('تعذر تحميل المستخدمين: ' + r.error.message); return; }
+      var rows = r.data || [], box = $('u-list');
+      if (reset && !rows.length) box.appendChild(h('div', 'empty', 'لا يوجد نتائج'));
+      rows.forEach(function (u) { box.appendChild(userRow(u)); });
+      uOff += rows.length; $('u-more').hidden = rows.length < UPAGE;
+    }, function () { toast('تعذر الاتصال بالسيرفر'); });
+  }
+  $('u-go').addEventListener('click', function () { loadUsers(true); });
+  $('u-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') loadUsers(true); });
+  $('u-more').addEventListener('click', function () { loadUsers(false); });
+
+  /* ---------- المحتوى ---------- */
+  var cOff = 0, CPAGE = 25;
+  function mediaPath(url) { var m = /\/object\/public\/chat-images\/(.+?)(?:\?.*)?$/.exec(String(url || '')); if (!m) return null; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+  function contentRow(kind, it) {
+    var row = h('div', 'row'), info = h('div', 'info');
+    info.appendChild(h('div', 'nm', it.author_username ? '@' + it.author_username : 'مجهول'));
+    var txt = pick(it, ['content', 'text', 'body', 'caption', 'title']);
+    if (txt) info.appendChild(h('div', 'sub', String(txt).slice(0, 220)));
+    var mu = it.media_url ? String(it.media_url) : '';
+    if (mu) info.appendChild(h('div', 'sub', mu.indexOf('yt:') === 0 ? 'فيديو يوتيوب: ' + mu.slice(3) : 'فيه ملف مرفق'));
+    info.appendChild(h('div', 'sub', fmtDate(it.created_at)));
+    var acts = h('div', 'acts');
+    if (/^https:\/\//.test(mu)) { var a = h('a', '', 'فتح الملف'); a.href = mu; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.cssText = 'padding:7px 10px;font-size:13px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none'; acts.appendChild(a); }
+    var bd = h('button', 'dng', 'حذف');
+    bd.addEventListener('click', function () {
+      if (!window.confirm('حذف هذا المحتوى نهائياً؟')) return;
+      bd.disabled = true;
+      sb.rpc('admin_delete_content', { p_kind: kind, p_id: String(it.id) }).then(function (r) {
+        if (r.error) { toast(r.error.message); bd.disabled = false; return; }
+        var p = mediaPath(r.data); if (p) sb.storage.from('chat-images').remove([p]).then(function () {}, function () {});
+        row.remove(); toast('تم الحذف');
+      }, function () { bd.disabled = false; toast('تعذر الاتصال بالسيرفر'); });
+    });
+    acts.appendChild(bd); row.appendChild(info); row.appendChild(acts);
+    return row;
+  }
+  function loadContent(reset) {
+    var kind = $('c-kind').value;
+    if (reset) { cOff = 0; $('c-list').textContent = ''; }
+    sb.rpc('admin_list_content', { p_kind: kind, p_limit: CPAGE, p_offset: cOff }).then(function (r) {
+      if (r.error) { toast('تعذر تحميل المحتوى: ' + r.error.message); return; }
+      var rows = r.data || [], box = $('c-list');
+      if (reset && !rows.length) box.appendChild(h('div', 'empty', 'لا يوجد محتوى'));
+      rows.forEach(function (it) { box.appendChild(contentRow(kind, it)); });
+      cOff += rows.length; $('c-more').hidden = rows.length < CPAGE;
+    }, function () { toast('تعذر الاتصال بالسيرفر'); });
+  }
+  $('c-go').addEventListener('click', function () { loadContent(true); });
+  $('c-kind').addEventListener('change', function () { loadContent(true); });
+  $('c-more').addEventListener('click', function () { loadContent(false); });
+
+  /* ---------- البلاغات ---------- */
+  function reportRow(x) {
+    var row = h('div', 'row'), info = h('div', 'info');
+    var nm = h('div', 'nm', (x.kind || 'بلاغ') + (x.who ? ' · ' + x.who : ''));
+    nm.appendChild(h('span', 'tag ' + (x.status === 'resolved' ? 'ok' : 'warn'), x.status === 'resolved' ? 'تمت المعالجة' : 'جديد'));
+    info.appendChild(nm);
+    info.appendChild(h('div', 'sub', 'السبب: ' + (x.reason || '—') + (x.target_key ? ' · الهدف: ' + x.target_key : '')));
+    if (x.note) info.appendChild(h('div', 'sub', 'ملاحظة: ' + x.note));
+    info.appendChild(h('div', 'sub', 'المبلّغ: ' + (x.reporter_username ? '@' + x.reporter_username : '—') + ' · ' + fmtDate(x.created_at)));
+    var acts = h('div', 'acts'), next = x.status === 'resolved' ? 'new' : 'resolved';
+    var b = h('button', x.status === 'resolved' ? '' : 'ok', x.status === 'resolved' ? 'إعادة فتح' : 'تمت المعالجة');
+    b.addEventListener('click', function () { b.disabled = true; sb.rpc('admin_set_report_status', { p_id: x.id, p_status: next }).then(function (r) { if (r.error) { toast(r.error.message); b.disabled = false; return; } x.status = next; if ($('r-st').value && $('r-st').value !== next) row.remove(); else row.replaceWith(reportRow(x)); }); });
+    acts.appendChild(b); row.appendChild(info); row.appendChild(acts);
+    return row;
+  }
+  function loadReports() {
+    var box = $('r-list'); box.textContent = '';
+    sb.rpc('admin_list_reports', { p_status: $('r-st').value || null, p_limit: 100 }).then(function (r) {
+      if (r.error) { toast('تعذر تحميل البلاغات: ' + r.error.message); return; }
+      var rows = r.data || [];
+      if (!rows.length) { box.appendChild(h('div', 'empty', 'لا يوجد بلاغات')); return; }
+      rows.forEach(function (x) { box.appendChild(reportRow(x)); });
+    }, function () { toast('تعذر الاتصال بالسيرفر'); });
+  }
+  $('r-go').addEventListener('click', loadReports);
+  $('r-st').addEventListener('change', loadReports);
+})();
+</script>
+</body>
+</html>
