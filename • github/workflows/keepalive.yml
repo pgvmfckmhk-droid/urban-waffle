@@ -1,0 +1,23 @@
+name: Keep Supabase alive
+
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: |
+          curl --fail --silent --show-error --max-time 30 \
+            -X POST "https://xwgjyhjegpuwukzufnjg.supabase.co/rest/v1/rpc/email_for_username" \
+            -H "apikey: sb_publishable_ahNSpnfkGrtnVEY2JCxPmw_hjxV92QI" \
+            -H "Content-Type: application/json" \
+            -d '{"uname":"keepalive-ping"}'
+          echo
+          echo "Supabase is alive"
