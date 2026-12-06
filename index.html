@@ -16782,6 +16782,35 @@ window.addEventListener('pageshow', function (e) {
       if (cb) cb();
     }).catch(function () { if (cb) cb(); });
   }
+  /* ===== القريبين بـ PostGIS (المرحلة 5): الحساب يتم في السيرفر، والموقع يُحفظ تقريبياً (حوالي 1 كم) ===== */
+  var nbWatchId = null, nbLastSave = null;
+  function nbRound(v) { return Math.round(v * 100) / 100; }
+  function nbKm(a, b) {
+    var R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  function nbRpc(lat, lng) {
+    return sb.rpc('nearby_users', { p_radius_km: 100 }).then(function (r) {
+      if (r && r.error && /PGRST202|42883|could not find the function|does not exist/i.test(String(r.error.code || '') + ' ' + String(r.error.message || ''))) {
+        return sb.rpc('get_nearby_users', { p_lat: lat, p_lng: lng });
+      }
+      return r;
+    });
+  }
+  function nbStopWatch() { try { if (nbWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(nbWatchId); } catch (e) {} nbWatchId = null; }
+  function nbStartWatch() {
+    if (nbWatchId !== null || !navigator.geolocation || !sb || !window.authUser) return;
+    try {
+      nbWatchId = navigator.geolocation.watchPosition(function (pos) {
+        if (sets.nearby === false || !window.authUser) return;
+        var cur = { lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() };
+        if (nbLastSave && nbKm(nbLastSave, cur) < 0.3 && cur.t - nbLastSave.t < 300000) return;
+        nbLastSave = cur;
+        sb.from('user_locations').upsert({ user_id: window.authUser.id, lat: nbRound(cur.lat), lng: nbRound(cur.lng), visible: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {}, function () {});
+      }, function () {}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 30000 });
+    } catch (e) { nbWatchId = null; }
+  }
   function nbFetchReal(cb) {
     var gen = nbGen;
     if (!sb || !window.authUser) { nbReal = []; if (cb) cb(); return; }
@@ -16789,13 +16818,14 @@ window.addEventListener('pageshow', function (e) {
     navigator.geolocation.getCurrentPosition(function (pos) {
       if (gen !== nbGen) return;
       var lat = pos.coords.latitude, lng = pos.coords.longitude;
-      sb.from('user_locations').upsert({ user_id: window.authUser.id, lat: Math.round(lat * 1000) / 1000, lng: Math.round(lng * 1000) / 1000, visible: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {
+      nbLastSave = { lat: lat, lng: lng, t: Date.now() };
+      sb.from('user_locations').upsert({ user_id: window.authUser.id, lat: nbRound(lat), lng: nbRound(lng), visible: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {
         if (gen !== nbGen) return;
-        sb.rpc('get_nearby_users', { p_lat: lat, p_lng: lng }).then(function (r) {
+        nbRpc(lat, lng).then(function (r) {
           if (gen !== nbGen) return;
           if (r.error) { nbReal = []; toast('تعذر جلب القريبين: ' + r.error.message); if (cb) cb(); return; }
           nbReal = (r.data || []).map(function (row) { return { uid: row.user_id, n: row.name || row.username, h: row.username, avatarUrl: row.avatar_url || '', verified: !!row.verified, d: Number(row.distance_km) || 0 }; });
-          nbLoaded = true;
+          nbLoaded = true; nbStartWatch();
           nbSyncFollowState(cb);
         }).catch(function () { if (gen === nbGen) { nbReal = []; if (cb) cb(); } });
       }).catch(function () { if (gen === nbGen) { nbReal = []; if (cb) cb(); } });
@@ -16875,10 +16905,10 @@ window.addEventListener('pageshow', function (e) {
        لا إشعارات ولا أشخاص يظهرون بدون تفاعل حقيقي من المستخدمين الفعليين. */
   }
   $('nb-open').addEventListener('click', function (e) { e.stopPropagation(); nbp.hidden = false; nbRender(); nbStart(); });
-  $('nbp-back').addEventListener('click', function () { nbp.hidden = true; nbGen++; nbBusy = false; });
+  $('nbp-back').addEventListener('click', function () { nbp.hidden = true; nbGen++; nbBusy = false; nbStopWatch(); });
   $('nbp-vis').addEventListener('click', function () {
     var on = sets.nearby !== false; sets.nearby = !on; saveSets();
-    toast(on ? 'تم إيقاف الظهور في البحث القريب' : 'تم تفعيل الظهور');
+    toast(on ? 'تم إيقاف الظهور في البحث القريب' : 'تم تفعيل الظهور'); if (on) nbStopWatch();
     if (on && sb && window.authUser) sb.from('user_locations').update({ visible: false }).eq('user_id', window.authUser.id).then(function () {}).catch(function () {});
     nbRender();
   });
