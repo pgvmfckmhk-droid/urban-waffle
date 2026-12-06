@@ -16783,7 +16783,7 @@ window.addEventListener('pageshow', function (e) {
     }).catch(function () { if (cb) cb(); });
   }
   /* ===== القريبين بـ PostGIS (المرحلة 5): الحساب يتم في السيرفر، والموقع يُحفظ تقريبياً (حوالي 1 كم) ===== */
-  var nbWatchId = null, nbLastSave = null;
+  var nbWatchId = null, nbLastSave = null, nbWhy = '', nbSaved = false;
   function nbRound(v) { return Math.round(v * 100) / 100; }
   function nbKm(a, b) {
     var R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
@@ -16812,18 +16812,19 @@ window.addEventListener('pageshow', function (e) {
     } catch (e) { nbWatchId = null; }
   }
   function nbFetchReal(cb) {
-    var gen = nbGen;
+    var gen = nbGen; nbWhy = ''; nbSaved = false;
     if (!sb || !window.authUser) { nbReal = []; if (cb) cb(); return; }
     if (!navigator.geolocation) { nbReal = []; toast('متصفحك ما يدعم تحديد الموقع'); if (cb) cb(); return; }
     navigator.geolocation.getCurrentPosition(function (pos) {
       if (gen !== nbGen) return;
       var lat = pos.coords.latitude, lng = pos.coords.longitude;
       nbLastSave = { lat: lat, lng: lng, t: Date.now() };
-      sb.from('user_locations').upsert({ user_id: window.authUser.id, lat: nbRound(lat), lng: nbRound(lng), visible: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {
+      sb.from('user_locations').upsert({ user_id: window.authUser.id, lat: nbRound(lat), lng: nbRound(lng), visible: true, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function (ur) {
         if (gen !== nbGen) return;
+        if (ur && ur.error) nbWhy = 'تعذر حفظ موقعك: ' + String(ur.error.message || ur.error.code || '').slice(0, 140); else nbSaved = true;
         nbRpc(lat, lng).then(function (r) {
           if (gen !== nbGen) return;
-          if (r.error) { nbReal = []; toast('تعذر جلب القريبين: ' + r.error.message); if (cb) cb(); return; }
+          if (r.error) { nbReal = []; nbWhy = 'تعذر جلب القريبين: ' + String(r.error.message || '').slice(0, 140); toast('تعذر جلب القريبين: ' + r.error.message); if (cb) cb(); return; }
           nbReal = (r.data || []).map(function (row) { return { uid: row.user_id, n: row.name || row.username, h: row.username, avatarUrl: row.avatar_url || '', verified: !!row.verified, d: Number(row.distance_km) || 0 }; });
           nbLoaded = true; nbStartWatch();
           nbSyncFollowState(cb);
@@ -16832,6 +16833,7 @@ window.addEventListener('pageshow', function (e) {
     }, function (err) {
       if (gen !== nbGen) return;
       nbReal = []; nbLoaded = true;
+      nbWhy = err && err.code === 1 ? 'الموقع مرفوض: فعّل الموقع للموقع من إعدادات المتصفح' : (err && err.code === 3 ? 'انتهت مهلة تحديد الموقع، جرّب مرة ثانية' : 'تعذر تحديد موقعك');
       toast(err && err.code === 1 ? 'لازم تسمح بالوصول لموقعك عشان نلقى لك القريبين' : 'تعذر تحديد موقعك');
       if (cb) cb();
     }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
@@ -16874,7 +16876,7 @@ window.addEventListener('pageshow', function (e) {
       if (gen !== nbGen) return;
       ld.remove();
       if (!list.length) {
-        if (!ul.children.length) { var e = el('li', 'usr-empty'); e.textContent = nbLoaded ? 'ما فيه زواجل قريبة منك الحين' : ''; ul.appendChild(e); }
+        if (!ul.children.length) { var e = el('li', 'usr-empty'); e.textContent = nbLoaded ? ('ما فيه زواجل قريبة منك الحين' + (nbWhy ? ' — ' + nbWhy : (nbSaved ? ' — تم حفظ موقعك، لازم الطرف الثاني يفتح القريبين ويسمح بالموقع' : ''))) : ''; ul.appendChild(e); }
         nbBusy = false; return;
       }
       var batch = list.slice(nbShown, nbShown + 8); nbShown += batch.length;
