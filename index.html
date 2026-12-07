@@ -16119,16 +16119,29 @@ window.addEventListener('pageshow', function (e) {
     });
     bar.appendChild(w);
   }
+  function jFail(msg) { try { toast(msg); var s = $('lv-sub'); if (s) s.textContent = '⚠️ ' + msg; } catch (e) {} }
+  function jErrText(err) {
+    var st = err && err.context && err.context.status;
+    if (st === 503) return 'البث بالفيديو غير مفعّل: أسرار JaaS ناقصة في Supabase';
+    if (st === 401) return 'الدالة رفضت الدخول: أطفئ Verify JWT';
+    if (st === 404) return 'دالة jaas-token غير موجودة في Supabase';
+    if (st === 403) return 'ما تقدر تدخل هذا البث';
+    if (st === 500) return 'خطأ في مفتاح JaaS: تأكد من الأسرار الثلاثة';
+    if (err && err.name === 'FunctionsFetchError') return 'تعذر الاتصال بدالة jaas-token (غير منشورة أو CORS)';
+    return 'تعذر تشغيل الفيديو: ' + String((err && err.message) || '').slice(0, 80);
+  }
   function jitsiStart(role, hostUid) {
     if (!sb || !sb.functions || !window.authUser || !hostUid) return;
     jitsiStop();
     var seq = jSeq;
     sb.functions.invoke('jaas-token', { body: { action: role, host_id: hostUid, name: String((state && state.name) || '').slice(0, 40) } }).then(function (r) {
-      if (seq !== jSeq || r.error || !r.data || !r.data.jwt) return;
+      if (seq !== jSeq) return;
+      if (r.error || !r.data || !r.data.jwt) { jFail(jErrText(r.error)); return; }
       var d = r.data;
       return jLoad(d.appId).then(function () {
         if (seq !== jSeq) return;
-        var stage = $('lv'), art = $('lv-art'); if (!stage || !art || typeof window.JitsiMeetExternalAPI !== 'function') return;
+        var stage = $('lv'), art = $('lv-art'); if (!stage || !art) return;
+        if (typeof window.JitsiMeetExternalAPI !== 'function') { jFail('تعذر تحميل خدمة الفيديو (8x8.vc)'); return; }
         jBox = document.createElement('div'); jBox.id = 'lv-video';
         jBox.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:0;background:#000;pointer-events:none';
         stage.insertBefore(jBox, art.nextSibling);
@@ -16140,7 +16153,7 @@ window.addEventListener('pageshow', function (e) {
         });
         if (host) jHostButtons();
       });
-    }).catch(function () {});
+    }).catch(function () { if (seq === jSeq) jFail('تعذر تحميل خدمة الفيديو (8x8.vc)'); });
   }
   function startMyLive(aud) {
     myLive = { t0: Date.now(), n: 0, aud: aud, seed: 4000 + (++lvSeed) * 29 };
