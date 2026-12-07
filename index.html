@@ -15383,6 +15383,22 @@ window.addEventListener('pageshow', function (e) {
     var nm = 'جار ' + p.n;
     openActs({ kind: 'منشور', who: nm, bk: 'nm:' + nm, bl: nm, onHide: function () { p.hid = true; frjRender(); } });
   }
+  function frjDeleteOwn(p) {
+    if (!sb || !window.authUser || !p.id) { toast('تعذر الحذف'); return; }
+    sb.from('neighborhood_posts').delete().eq('id', p.id).eq('user_id', window.authUser.id).then(function (r) {
+      if (r.error) { toast('تعذر حذف المنشور: ' + r.error.message); return; }
+      FRJ = FRJ.filter(function (x) { return x !== p; });
+      FRJ.forEach(function (x, i) { x.idx = i; });
+      frjRender(); toast('انحذف المنشور');
+    }, function () { toast('تعذر حذف المنشور'); });
+  }
+  function frjMoreOwn(p) {
+    mngT({}, function (sheet, close) {
+      sheet.appendChild(el('h3')).textContent = 'منشورك في الفريج';
+      sheet.appendChild(mrow('حذف المنشور', MI.del, 'danger', function () { close(); frjDeleteOwn(p); }));
+      var bt = el('div', 'mng-btns', '<button>إلغاء</button>'); bt.firstChild.addEventListener('click', close); sheet.appendChild(bt);
+    });
+  }
   function frjOpen(p) {
     var cm = frjCm(p);
     var a = { k: 'frj', by: null, ai: 0, seed: 33000 + (p.idx || 0) * 7, title: p.t, cm: cm,
@@ -15417,7 +15433,7 @@ window.addEventListener('pageshow', function (e) {
       var who = '<b>' + (p.me ? 'جار ' + p.n + ' (أنت)' : 'جار ' + p.n + (p.km != null ? ' · ' + frjDist(p.km) : '')) + '</b><span>' + frjTime(p.m) + '</span>';
       return '<article class="frj-post" data-i="' + p.idx + '"><div class="frj-meta"><span class="frj-av">' + frjAv(p.n) + '</span><div class="frj-who">' + who + '</div></div>' +
         '<p class="frj-txt" dir="auto"></p><div class="frj-foot"><div class="frj-vote"><button type="button" class="up' + (p.v === 1 ? ' on' : '') + '" data-a="up" aria-label="أعجبني" aria-pressed="' + (p.v === 1) + '"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button><b>' + sc + '</b><button type="button" class="dn' + (p.v === -1 ? ' on' : '') + '" data-a="dn" aria-label="ما أعجبني" aria-pressed="' + (p.v === -1) + '"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button></div>' +
-        '<button type="button" class="frj-act shr" data-a="rep" aria-label="التعليقات"><i class="ai ai-comment"></i>' + (p.r ? p.r.length : 0) + '</button><button type="button" class="frj-act sp fbm" data-a="fav" aria-label="المفضلة" aria-pressed="' + favHas('dove', 'n' + p.idx) + '">' + BM_ICO + '</button><button type="button" class="frj-act shr" data-a="share" aria-label="شارك"><i class="ai ai-share"></i></button>' + (p.me ? '' : '<button type="button" class="frj-act mo" data-a="more" aria-label="المزيد: إبلاغ أو حظر">' + RPT_DOTS + '</button>') + '</div></article>';
+        '<button type="button" class="frj-act shr" data-a="rep" aria-label="التعليقات"><i class="ai ai-comment"></i>' + (p.r ? p.r.length : 0) + '</button><button type="button" class="frj-act sp fbm" data-a="fav" aria-label="المفضلة" aria-pressed="' + favHas('dove', 'n' + p.idx) + '">' + BM_ICO + '</button><button type="button" class="frj-act shr" data-a="share" aria-label="شارك"><i class="ai ai-share"></i></button>' + '<button type="button" class="frj-act mo" data-a="more" aria-label="' + (p.me ? 'المزيد: حذف' : 'المزيد: إبلاغ أو حظر') + '">' + RPT_DOTS + '</button>' + '</div></article>';
     }).join('');
     [].forEach.call(feed.querySelectorAll('.frj-post'), function (el) {
       var p = FRJ[+el.getAttribute('data-i')];
@@ -15438,7 +15454,7 @@ window.addEventListener('pageshow', function (e) {
     var b = e.target.closest('button');
     if (!b) { var tx = e.target.closest('.frj-txt, .frj-meta'); if (tx) { var ar = tx.closest('.frj-post'); frjOpen(FRJ[+ar.getAttribute('data-i')]); } return; }
     var art = b.closest('.frj-post'), p = FRJ[+art.getAttribute('data-i')], a = b.getAttribute('data-a');
-    if (a === 'more') { frjMore(p); return; }
+    if (a === 'more') { if (p.me) frjMoreOwn(p); else frjMore(p); return; }
     if (a === 'up') { p.v = p.v === 1 ? 0 : 1; frjSyncVote(p); } else if (a === 'dn') { p.v = p.v === -1 ? 0 : -1; frjSyncVote(p); }
     else if (a === 'rep') { frjOpen(p); return; } else if (a === 'fav') favToggle('dove', 'n' + p.idx, { t: p.t, n: p.n, m: p.m }); else if (a === 'share') { openShs({ k: 'frj', seed: 33000 + (p.idx || 0) * 7, title: p.t, by: null, ai: 0, dur: '', who: 'جار ' + p.n + (p.km != null ? ' · ' + frjDist(p.km) : ''), sub: frjTime(p.m) }); return; }
     frjRender();
