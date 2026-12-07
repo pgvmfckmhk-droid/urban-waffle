@@ -14274,7 +14274,7 @@ window.addEventListener('pageshow', function (e) {
     var inner = el('div', 'inner');
     var arow = el('div', 'avatar-row upf-arow', '<div class="avatar">' + avatarHtml(c) + '</div>');
     arow.appendChild(nm);
-    if (c.verified) nm.querySelector('b').appendChild(vbEl());
+    if (c.verified) cv.querySelector('.uname').appendChild(vbEl());
     var avWrap = arow.querySelector('.avatar');
     if (uid && REAL_LIVE[uid]) {
       avWrap.classList.add('lv-on');
