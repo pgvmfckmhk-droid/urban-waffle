@@ -5119,7 +5119,7 @@ window.addEventListener('pageshow', function (e) {
   })();
   function render() {
     $('o-uname').textContent = state.user || 'username';
-    $('o-name').textContent = state.name || 'اسمك'; $('o-uname').appendChild(vbEl());
+    $('o-name').textContent = state.name || 'اسمك'; if (state.verified) $('o-uname').appendChild(vbEl());
     $('o-bio').textContent = state.bio;
     $('o-bio').hidden = !state.bio;
     $('o-followers').textContent = fmt(state.followers);
@@ -15161,10 +15161,11 @@ window.addEventListener('pageshow', function (e) {
         try { renderMyVideos(); } catch (e) {}
       }
       authUser = session.user; window.authUser = authUser;
-      sb.from('profiles').select('name,username').eq('id', authUser.id).maybeSingle().then(function (r) {
+      sb.from('profiles').select('name,username,verified').eq('id', authUser.id).maybeSingle().then(function (r) {
         if (r.data && r.data.username) {
           state.name = r.data.name || state.name;
           state.user = r.data.username || state.user;
+          state.verified = !!r.data.verified;
           try { render(); renderAll(true); } catch (e) {}
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
