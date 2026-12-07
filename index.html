@@ -8102,6 +8102,7 @@ window.addEventListener('pageshow', function (e) {
         if (threadLive(c)) { addBubble('in', m.content || '', timeText, att, null, arr); markConvRead(c); } else { c.u++; updateBadges(); }
         if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
         if (m.image_url) refreshConvMeta(c);
+        if (!threadLive(c)) ntFire({ t: 'msg', ch: c, text: m.image_url ? '📷 صورة' : (m.voice_url ? '🎙️ رسالة صوتية' : (m.content || '')), go: ntThread(c), dot: 'follow' });
       }
       var c = null;
       for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === m.conversation_id) { c = CHATS[i]; break; } }
@@ -8151,6 +8152,7 @@ window.addEventListener('pageshow', function (e) {
         if (r.error && retry && /reply_n|reply_t|column/i.test(String(r.error.message || ''))) { var r2 = { conversation_id: rw.conversation_id, sender_id: rw.sender_id, content: rw.content }; ins(r2, false); return; }
         if (r.error) { toast('تعذر إرسال الرسالة: ' + r.error.message); return; }
         if (mm && r.data) mm.mid = r.data.id;
+        if (c.otherId) sendPush(c.otherId, state.name || 'Your World', text);
       });
     }
     ins(row, !!q);
@@ -8165,7 +8167,7 @@ window.addEventListener('pageshow', function (e) {
         var url = pub.data.publicUrl;
         return sb.from('messages').insert({ conversation_id: c.convId, sender_id: window.authUser.id, image_url: url }).then(function (r) {
           if (r.error) toast('تعذر إرسال الصورة: ' + r.error.message);
-          else refreshConvMeta(c);
+          else { refreshConvMeta(c); if (c.otherId) sendPush(c.otherId, state.name || 'Your World', '📷 صورة'); }
         });
       });
     }).catch(function () { toast('تعذر رفع الصورة'); });
@@ -8179,7 +8181,7 @@ window.addEventListener('pageshow', function (e) {
         var pub = mediaStore().getPublicUrl(path);
         return sb.from('messages').insert({ conversation_id: c.convId, sender_id: window.authUser.id, voice_url: pub.data.publicUrl, voice_secs: secs || 0 }).select('id').single().then(function (r) {
           if (r.error) { toast('تعذر إرسال التسجيل: ' + r.error.message); if (cb) cb(null); return; }
-          refreshConvMeta(c); if (cb) cb(r.data && r.data.id);
+          refreshConvMeta(c); if (c.otherId) sendPush(c.otherId, state.name || 'Your World', '🎙️ رسالة صوتية'); if (cb) cb(r.data && r.data.id);
         });
       });
     }).catch(function () { toast('تعذر رفع التسجيل'); if (cb) cb(null); });
@@ -11402,6 +11404,40 @@ window.addEventListener('pageshow', function (e) {
     var row = { recipient_id: recipientId, actor_id: window.authUser.id, type: type, text: text || '', read: false };
     if (extra) { for (var k in extra) row[k] = extra[k]; }
     sb.from('notifications').insert(row).then(function () {}, function () {});
+    sendPush(recipientId, state.name || 'Your World', text || '');
+  }
+  /* ---------- إشعارات Push حقيقية (تصل حتى لو التطبيق مقفول، مثل واتساب) ---------- */
+  var VAPID_PUBLIC_KEY = 'BA_-wNaY5BB59hQVuf6dgFf-n84ujuBmPQ6Ao2DMTPvntU3EmEtsmeA4FA-CjuzUMR0eEvHstw3weUV9mZ34Qok';
+  function urlB64ToUint8(base64String) {
+    var padding = '===='.slice((base64String.length % 4) || 4);
+    var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(base64), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function sendPush(recipientId, title, body) {
+    try { if (sb && window.authUser && recipientId && recipientId !== window.authUser.id) sb.functions.invoke('send-push', { body: { recipient_id: recipientId, title: title, body: body } }).then(function () {}, function () {}); } catch (e) {}
+  }
+  function setupPushNotifications() {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !sb || !window.authUser) return;
+      navigator.serviceWorker.register('/sw.js').then(function (reg) {
+        function saveSub(sub) {
+          if (!sub) return;
+          var j = sub.toJSON();
+          sb.from('push_subscriptions').upsert({ user_id: window.authUser.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' }).then(function () {}, function () {});
+        }
+        function subscribe() {
+          reg.pushManager.getSubscription().then(function (sub) {
+            if (sub) { saveSub(sub); return; }
+            reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(VAPID_PUBLIC_KEY) }).then(saveSub).catch(function () {});
+          });
+        }
+        if (!('Notification' in window)) return;
+        if (Notification.permission === 'granted') subscribe();
+        else if (Notification.permission === 'default') { Notification.requestPermission().then(function (p) { if (p === 'granted') subscribe(); }); }
+      }).catch(function () {});
+    } catch (e) {}
   }
   function mapNotifRow(row, actorMap) {
     var a = row.actor_id ? actorMap[row.actor_id] : null;
@@ -15118,6 +15154,7 @@ window.addEventListener('pageshow', function (e) {
           loadRealChannels(); setupRealtimeChannelPosts();
           loadMyNotifications(); setupRealtimeNotifications();
           loadMarketplace(); loadAds(); loadJobs(); loadNeighborhood();
+          setupPushNotifications();
           if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); sb.from('live_viewers').delete().eq('host_id', window.authUser.id).then(function () {}); sb.from('live_viewers').delete().eq('viewer_id', window.authUser.id).then(function () {}); }
           loadRealLiveSet(); setupRealtimeLive();
           syncMyStoriesFromServer();
