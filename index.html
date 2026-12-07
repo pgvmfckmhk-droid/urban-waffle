@@ -15897,7 +15897,7 @@ window.addEventListener('pageshow', function (e) {
     $('lv-art').innerHTML = storyArt(hashOf(uid), 4, 6);
     $('lv-cm').innerHTML = ''; $('lv-hearts').innerHTML = ''; $('lv-lk').textContent = '0'; $('lv-in').value = ''; $('lv-s').disabled = true;
     $('lv-form').hidden = false; $('lv-host').hidden = true; $('lv-ask').hidden = true; $('lv-over').hidden = true; $('lv-n').textContent = '0';
-    $('lv').hidden = false;
+    $('lv').hidden = false; jitsiStart('join', uid);
     sb.from('live_viewers').upsert({ host_id: uid, viewer_id: window.authUser.id }, { onConflict: 'host_id,viewer_id' }).then(function () {});
     refreshRealViewerCount(uid);
     LV_REAL_VIEW_VSUB = sb.channel('lv-viewers-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: 'live_viewers', filter: 'host_id=eq.' + uid }, function () { refreshRealViewerCount(uid); }).subscribe();
@@ -16063,6 +16063,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function lvClose(noNav) {
     var w = lvCur; lvStopTimers();
+    if (w && w.real && !w.mine) jitsiStop();
     if (w && w.real && !w.mine && sb && window.authUser) { sb.from('live_viewers').delete().eq('host_id', w.hostUid).eq('viewer_id', window.authUser.id).then(function () {}); closeRealLiveSubs(); }
     $('lv').hidden = true; lvCur = null; if (!noNav && w && !w.mine) lvGoSyw(); else if (sywTab === 'live') lvListRender();
   }
@@ -16080,19 +16081,74 @@ window.addEventListener('pageshow', function (e) {
   $('lv-no').addEventListener('click', function () { $('lv-ask').hidden = true; });
   $('lv-yes').addEventListener('click', function () {
     var L = myLive, sec = L ? Math.floor((Date.now() - L.t0) / 1000) : 0, finalN = $('lv-n').textContent || (L ? L.n : 0);
-    myLive = null; lvClose(); paintMyLive();
+    myLive = null; lvClose(); jitsiStop(); paintMyLive();
     setRealLive(false);
     if (LV_REAL_HOST_SUB) { try { sb.removeChannel(LV_REAL_HOST_SUB); } catch (e) {} LV_REAL_HOST_SUB = null; }
     if (LV_REAL_HOST_VSUB) { try { sb.removeChannel(LV_REAL_HOST_VSUB); } catch (e) {} LV_REAL_HOST_VSUB = null; }
     if (sb && window.authUser) sb.from('live_viewers').delete().eq('host_id', window.authUser.id).then(function () {});
     toast('انتهى بثك · ' + finalN + ' مشاهد · ' + fmtDur(sec));
   });
+  /* ===== البث المباشر بالفيديو (المرحلة 6): Jitsi عبر JaaS، ولو غير مفعّل يبقى الشكل القديم ===== */
+  var jApi = null, jBox = null, jSeq = 0, jScript = {};
+  function jLoad(appId) {
+    if (window.JitsiMeetExternalAPI) return Promise.resolve();
+    if (jScript[appId]) return jScript[appId];
+    jScript[appId] = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = 'https://8x8.vc/' + appId + '/external_api.js'; s.async = true;
+      s.onload = function () { res(); };
+      s.onerror = function () { jScript[appId] = null; rej(new Error('jitsi script')); };
+      document.head.appendChild(s);
+    });
+    return jScript[appId];
+  }
+  function jitsiStop() {
+    jSeq++;
+    try { if (jApi) jApi.dispose(); } catch (e) {}
+    jApi = null;
+    if (jBox) { try { jBox.remove(); } catch (e) {} jBox = null; }
+    var hb = document.getElementById('lv-jbtns'); if (hb) hb.remove();
+  }
+  function jHostButtons() {
+    var bar = $('lv-host'); if (!bar || document.getElementById('lv-jbtns')) return;
+    var w = document.createElement('span'); w.id = 'lv-jbtns'; w.style.cssText = 'display:inline-flex;gap:6px;margin-inline-start:8px';
+    [['🎤', 'toggleAudio'], ['📷', 'toggleVideo'], ['🔄', 'toggleCamera']].forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = x[0]; b.setAttribute('aria-label', x[1]);
+      b.style.cssText = 'appearance:none;border:0;border-radius:999px;width:40px;height:40px;background:rgba(18,18,20,.42);color:#fff;font-size:18px;cursor:pointer';
+      b.addEventListener('click', function () { try { if (jApi) jApi.executeCommand(x[1]); } catch (e) {} });
+      w.appendChild(b);
+    });
+    bar.appendChild(w);
+  }
+  function jitsiStart(role, hostUid) {
+    if (!sb || !sb.functions || !window.authUser || !hostUid) return;
+    jitsiStop();
+    var seq = jSeq;
+    sb.functions.invoke('jaas-token', { body: { action: role, host_id: hostUid, name: String((state && state.name) || '').slice(0, 40) } }).then(function (r) {
+      if (seq !== jSeq || r.error || !r.data || !r.data.jwt) return;
+      var d = r.data;
+      return jLoad(d.appId).then(function () {
+        if (seq !== jSeq) return;
+        var stage = $('lv'), art = $('lv-art'); if (!stage || !art || typeof window.JitsiMeetExternalAPI !== 'function') return;
+        jBox = document.createElement('div'); jBox.id = 'lv-video';
+        jBox.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:0;background:#000;pointer-events:none';
+        stage.insertBefore(jBox, art.nextSibling);
+        var host = role === 'host';
+        jApi = new window.JitsiMeetExternalAPI('8x8.vc', {
+          roomName: d.appId + '/' + d.room, jwt: d.jwt, parentNode: jBox, width: '100%', height: '100%',
+          configOverwrite: { prejoinConfig: { enabled: false }, startWithAudioMuted: !host, startWithVideoMuted: !host, disableInitialGUM: !host, toolbarButtons: [], hideConferenceSubject: true, hideConferenceTimer: true, disableTileView: true, filmstrip: { disabled: true }, disableDeepLinking: true, doNotStoreRoom: true, disableThirdPartyRequests: true, notifications: [], enableWelcomePage: false, enableClosePage: false },
+          interfaceConfigOverwrite: { TOOLBAR_BUTTONS: [], SHOW_JITSI_WATERMARK: false, SHOW_WATERMARK_FOR_GUESTS: false, SHOW_BRAND_WATERMARK: false, HIDE_INVITE_MORE_HEADER: true, MOBILE_APP_PROMO: false, DISABLE_JOIN_LEAVE_NOTIFICATIONS: true, VIDEO_QUALITY_LABEL_DISABLED: true }
+        });
+        if (host) jHostButtons();
+      });
+    }).catch(function () {});
+  }
   function startMyLive(aud) {
     myLive = { t0: Date.now(), n: 0, aud: aud, seed: 4000 + (++lvSeed) * 29 };
     paintMyLive(); openLive(null, true);
     setRealLive(true);
     if (sb && window.authUser) {
       lvCur.real = true; lvCur.hostUid = window.authUser.id;
+      jitsiStart('host', window.authUser.id);
       lvStopTimers();
       $('lv-n').textContent = '0'; $('lv-cm').innerHTML = '';
       refreshRealViewerCount(window.authUser.id);
