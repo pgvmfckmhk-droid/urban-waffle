@@ -14278,7 +14278,7 @@ window.addEventListener('pageshow', function (e) {
     if (uid) { stG.setAttribute('role', 'button'); stG.setAttribute('tabindex', '0'); stG.style.cursor = 'pointer'; stG.addEventListener('click', function () { openRealFollowList(uid, 'following', c.n); }); }
     st.appendChild(stF); st.appendChild(stG); st.appendChild(stI);
     var bb = el('button', 'stat stat-bd', '<span class="bd-i">' + badgeSvg('') + '</span>'); bb.setAttribute('aria-label', 'الأوسمة'); bb.setAttribute('aria-haspopup', 'dialog');
-    bb.addEventListener('click', function () { whenPrivacyKnown(function (locked) { if (locked) { toast('هذا الحساب خاص، تابعه عشان تشوف أوسمته'); return; } openRealBadgesFor(uid, c.n); }); });
+    bb.addEventListener('click', function () { openRealBadgesFor(uid, c.n); });
     st.appendChild(bb);
     inner2.appendChild(st); body.appendChild(inner2);
     var tabsWrap = el('div', 'upf-tabs');
