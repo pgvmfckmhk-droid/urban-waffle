@@ -4371,7 +4371,7 @@ body.sp-off #v-spot { display: none !important; }
         <div class="frj-seg" id="frj-scope" role="group" aria-label="النطاق"><button type="button" data-c="near" aria-pressed="true">حولك</button><button type="button" data-c="world" aria-pressed="false">المهاجرة</button></div>
         <div class="frj-seg" id="frj-sort" role="group" aria-label="الترتيب"><button type="button" data-s="new" aria-pressed="true">جديد</button><button type="button" data-s="top" aria-pressed="false">رائج</button></div>
       </div>
-      <div class="frj-rad" id="frj-rad" role="group" aria-label="المسافة"><span class="frj-loc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>حي الياسمين</span></div>
+      <div class="frj-rad" id="frj-rad" role="group" aria-label="المسافة"><span class="frj-loc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>الفريج</span></div>
       <div class="frj-rad" id="frj-lang" role="group" aria-label="اللغة" hidden></div>
       <div id="frj-feed"></div>
     </div>
@@ -15304,6 +15304,26 @@ window.addEventListener('pageshow', function (e) {
   var FRJ = [];
   var frjRad = 25, frjSort = 'new', frjMine = 0;
   var MY_LL = null, frjLocTried = false;
+  var MY_CITY = null, frjCityTried = false;
+  function frjUpdateLocLabel() {
+    var el = document.querySelector('.frj-loc');
+    if (!el) return;
+    var svg = el.querySelector('svg'), html = svg ? svg.outerHTML : '';
+    el.innerHTML = html;
+    el.appendChild(document.createTextNode(MY_CITY || (MY_LL ? 'موقعك' : 'الفريج')));
+  }
+  function frjCityLookup(cb) {
+    if (!MY_LL) { cb(null); return; }
+    if (MY_CITY || frjCityTried) { cb(MY_CITY); return; }
+    frjCityTried = true;
+    fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + MY_LL[0] + '&longitude=' + MY_LL[1] + '&localityLanguage=ar')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var name = d && (d.city || d.locality || d.principalSubdivision);
+        MY_CITY = name ? ('مدينة ' + name) : null;
+        frjUpdateLocLabel(); cb(MY_CITY);
+      }).catch(function () { cb(null); });
+  }
   function frjAskLocation(cb) {
     if (MY_LL) { cb(true); return; }
     if (frjLocTried) { cb(!!MY_LL); return; }
@@ -15311,7 +15331,7 @@ window.addEventListener('pageshow', function (e) {
     if (!navigator.geolocation) { cb(false); return; }
     navigator.geolocation.getCurrentPosition(function (pos) {
       MY_LL = [Math.round(pos.coords.latitude * 100) / 100, Math.round(pos.coords.longitude * 100) / 100];
-      cb(true);
+      frjCityLookup(function () {}); cb(true);
     }, function () { cb(false); }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
   }
   function frjTime(m) { return m < 1 ? 'الآن' : m < 60 ? 'قبل ' + m + ' د' : m < 1440 ? 'قبل ' + Math.floor(m / 60) + ' س' : 'قبل ' + Math.floor(m / 1440) + ' يوم'; }
@@ -15366,8 +15386,8 @@ window.addEventListener('pageshow', function (e) {
   function frjOpen(p) {
     var cm = frjCm(p);
     var a = { k: 'frj', by: null, ai: 0, seed: 33000 + (p.idx || 0) * 7, title: p.t, cm: cm,
-      who: 'جار ' + p.n + (p.me ? ' (أنت)' : ''),
-      sub: frjDist(p.km) + ' · ' + frjTime(p.m),
+      who: 'جار ' + p.n + (p.km != null ? ' · ' + frjDist(p.km) : '') + (p.me ? ' (أنت)' : ''),
+      sub: frjTime(p.m),
       meName: 'جار ' + frjMineNum() + ' (أنت)', liked: p.v === 1, hideActs: true,
       rpt: p.me ? null : { kind: 'منشور', who: 'جار ' + p.n, bk: 'nm:جار ' + p.n, bl: 'جار ' + p.n, onHide: function () { p.hid = true; closePvw(); } },
       c: p.pc || (p.pc = { like: p.s || 0, cm: cm.length, rp: 0 }),
@@ -15394,7 +15414,7 @@ window.addEventListener('pageshow', function (e) {
     if (!list.length) { feed.innerHTML = '<p class="frj-empty">' + (world ? 'ما فيه منشورات بعيدة للحين.' : 'ما فيه شي ضمن هالمسافة. وسّع الدائرة أو اكتب أنت.') + '</p>'; return; }
     feed.innerHTML = list.map(function (p) {
       var sc = p.s + p.v;
-      var who = '<b>' + (p.me ? 'جار ' + p.n + ' (أنت)' : 'جار ' + p.n) + '</b><span>' + frjDist(p.km) + ' · ' + frjTime(p.m) + '</span>';
+      var who = '<b>' + (p.me ? 'جار ' + p.n + ' (أنت)' : 'جار ' + p.n + (p.km != null ? ' · ' + frjDist(p.km) : '')) + '</b><span>' + frjTime(p.m) + '</span>';
       return '<article class="frj-post" data-i="' + p.idx + '"><div class="frj-meta"><span class="frj-av">' + frjAv(p.n) + '</span><div class="frj-who">' + who + '</div></div>' +
         '<p class="frj-txt" dir="auto"></p><div class="frj-foot"><div class="frj-vote"><button type="button" class="up' + (p.v === 1 ? ' on' : '') + '" data-a="up" aria-label="أعجبني" aria-pressed="' + (p.v === 1) + '"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button><b>' + sc + '</b><button type="button" class="dn' + (p.v === -1 ? ' on' : '') + '" data-a="dn" aria-label="ما أعجبني" aria-pressed="' + (p.v === -1) + '"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button></div>' +
         '<button type="button" class="frj-act shr" data-a="rep" aria-label="التعليقات"><i class="ai ai-comment"></i>' + (p.r ? p.r.length : 0) + '</button><button type="button" class="frj-act sp fbm" data-a="fav" aria-label="المفضلة" aria-pressed="' + favHas('dove', 'n' + p.idx) + '">' + BM_ICO + '</button><button type="button" class="frj-act shr" data-a="share" aria-label="شارك"><i class="ai ai-share"></i></button>' + (p.me ? '' : '<button type="button" class="frj-act mo" data-a="more" aria-label="المزيد: إبلاغ أو حظر">' + RPT_DOTS + '</button>') + '</div></article>';
@@ -15411,7 +15431,7 @@ window.addEventListener('pageshow', function (e) {
     [].forEach.call($('frj-rad').children, function (x) { x.hidden = w; });
     $('frj-rad').hidden = w;
     [].forEach.call($('frj-scope').children, function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-c') === frjScope)); });
-    frjSetLabels(); frjRender();
+    frjSetLabels(); frjUpdateLocLabel(); frjRender();
   }
   $('frj-scope').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; frjScope = b.getAttribute('data-c'); frjMode(); });
   $('frj-feed').addEventListener('click', function (e) {
@@ -15420,7 +15440,7 @@ window.addEventListener('pageshow', function (e) {
     var art = b.closest('.frj-post'), p = FRJ[+art.getAttribute('data-i')], a = b.getAttribute('data-a');
     if (a === 'more') { frjMore(p); return; }
     if (a === 'up') { p.v = p.v === 1 ? 0 : 1; frjSyncVote(p); } else if (a === 'dn') { p.v = p.v === -1 ? 0 : -1; frjSyncVote(p); }
-    else if (a === 'rep') { frjOpen(p); return; } else if (a === 'fav') favToggle('dove', 'n' + p.idx, { t: p.t, n: p.n, m: p.m }); else if (a === 'share') { openShs({ k: 'frj', seed: 33000 + (p.idx || 0) * 7, title: p.t, by: null, ai: 0, dur: '', who: 'جار ' + p.n, sub: frjDist(p.km) + ' · ' + frjTime(p.m) }); return; }
+    else if (a === 'rep') { frjOpen(p); return; } else if (a === 'fav') favToggle('dove', 'n' + p.idx, { t: p.t, n: p.n, m: p.m }); else if (a === 'share') { openShs({ k: 'frj', seed: 33000 + (p.idx || 0) * 7, title: p.t, by: null, ai: 0, dur: '', who: 'جار ' + p.n + (p.km != null ? ' · ' + frjDist(p.km) : ''), sub: frjTime(p.m) }); return; }
     frjRender();
   });
   $('frj-sort').addEventListener('click', function (e) {
