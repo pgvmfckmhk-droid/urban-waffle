@@ -12104,21 +12104,60 @@ window.addEventListener('pageshow', function (e) {
   var SP_CATS = ['الكل', 'أزياء', 'إلكترونيات', 'منزل', 'جمال', 'فن وتصميم', 'طعام'];
   var SP_ACC = ['#C8651F', '#18181B', '#52525B', '#8C8C94', '#E0782B'];
   var SP_DESC = ['صُنع بعناية بخامات مختارة وتفاصيل هندسية بسيطة. الكمية محدودة وتتجدد كل أسبوع.', 'تصميم هادئ يناسب الاستخدام اليومي، وخفيف على العين واليد. يُشحن خلال يومين عمل.', 'قطعة مصمّمة بتوازن بين الشكل والوظيفة، تجي مغلّفة بعبوة أنيقة جاهزة للإهداء.', 'نسخة محدودة من مجموعة الموسم، مع ضمان استبدال خلال 14 يوم.'];
-  var SP_STORES = [
-    { id: 's1', n: 'ورشة الخطوط', h: 'khutoot.studio', cat: 'فن وتصميم', seed: 31, f: 12400, ver: true, d: 'مطبوعات وأدوات رسم بتصاميم هندسية بسيطة.', items: [['مطبوعة دوائر A3', 120], ['دفتر خطوط مربّعة', 45], ['طقم أقلام رسم', 89], ['ملصق هندسي كبير', 75], ['لوحة مقاس 50×70', 260], ['حقيبة قماش مطبوعة', 65]] },
-    { id: 's2', n: 'نسيج', h: 'naseej.wear', cat: 'أزياء', seed: 44, f: 8700, ver: true, d: 'ملابس يومية بقصّات نظيفة وألوان هادئة.', items: [['قميص كتان رمادي', 189], ['سويت شيرت أسود', 215], ['وشاح صوف خفيف', 99], ['بنطلون واسع', 240], ['قبعة قطن', 55], ['جاكيت خفيف', 330]] },
-    { id: 's3', n: 'بيت القهوة', h: 'baytqahwa', cat: 'طعام', seed: 57, f: 15200, ver: false, d: 'حبوب مختصة محمّصة عندنا كل أسبوع.', items: [['حبوب إثيوبية 250غ', 68], ['حبوب كولومبية 250غ', 62], ['فنجان سيراميك', 38], ['مطحنة يدوية', 175], ['قهوة مبرّدة × 6', 90], ['صندوق التذوق', 145]] },
-    { id: 's4', n: 'صدى', h: 'sada.audio', cat: 'إلكترونيات', seed: 69, f: 21900, ver: true, d: 'سماعات ومكبرات بتصميم مينيمال وصوت نقي.', items: [['سماعة لاسلكية', 399], ['مكبر صوت صغير', 259], ['حامل هاتف معدني', 49], ['شاحن سريع 65W', 120], ['كابل مضفّر', 35], ['ساعة ذكية', 520]] },
-    { id: 's5', n: 'ظل', h: 'zill.home', cat: 'منزل', seed: 82, f: 6300, ver: false, d: 'إضاءة وأثاث صغير يغيّر شكل الغرفة.', items: [['مصباح طاولة دائري', 210], ['رف جداري', 135], ['وسادة هندسية', 70], ['شمعة معطّرة', 58], ['مزهرية خزف', 95], ['سجادة صغيرة', 280]] },
-    { id: 's6', n: 'نقاء', h: 'naqaa.care', cat: 'جمال', seed: 93, f: 10100, ver: true, d: 'عناية يومية بمكونات بسيطة وواضحة.', items: [['سيروم ترطيب', 110], ['واقي شمس 50', 85], ['غسول لطيف', 60], ['زيت شعر', 72], ['عطر خشبي 50مل', 240], ['صابون طبيعي × 3', 48]] }
-  ];
+  /* المتاجر الحقيقية تنحمّل من سوبابيس (loadMarketplace) بدل بيانات وهمية */
+  var SP_STORES = [];
   var SP_ALL = {};
-  SP_STORES.forEach(function (s) {
-    s.p = s.items.map(function (it, i) { var p = { id: s.id + 'p' + i, title: it[0], price: it[1], cat: s.cat, seed: s.seed * 13 + i * 7, desc: SP_DESC[(i + s.seed) % SP_DESC.length], stock: 3 + (i * 5 + s.seed) % 20, store: s }; SP_ALL[p.id] = p; return p; });
-  });
   var MYSTORE = null;
   try { var _ms = JSON.parse(localStorage.getItem('zawiya-store') || 'null'); if (_ms && _ms.n) { MYSTORE = _ms; MYSTORE.mine = true; MYSTORE.p.forEach(function (p) { p.store = MYSTORE; SP_ALL[p.id] = p; }); } } catch (e) { MYSTORE = null; }
-  function spSave() { try { var c = JSON.parse(JSON.stringify(MYSTORE, function (k, v) { return k === 'store' ? undefined : v; })); localStorage.setItem('zawiya-store', JSON.stringify(c)); } catch (e) {} }
+  function spProdSeed(id) { var n = 0, t = String(id); for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 997; return 200 + n; }
+  function mkProdObj(row, storeRef) {
+    return { id: row.id, rowId: row.id, title: row.title, price: Number(row.price), cat: row.category || (storeRef && storeRef.cat) || '', desc: row.description || '', stock: row.stock || 0, img: row.image_url || null, seed: spProdSeed(row.id), store: storeRef };
+  }
+  function mkStoreObj(row, prodRows, profile) {
+    profile = profile || {};
+    var s = { id: row.id, rowId: row.id, ownerId: row.owner_id, mine: !!(window.authUser && row.owner_id === window.authUser.id), n: row.name, h: row.handle || profile.username || 'متجر', cat: row.category || SP_CATS[1], acc: row.accent || SP_ACC[0], lay: row.layout || 'grid', d: row.description || '', seed: spProdSeed(row.id), f: 0, ver: !!profile.verified, p: [] };
+    s.p = (prodRows || []).map(function (r) { var p = mkProdObj(r, s); SP_ALL[p.id] = p; return p; });
+    return s;
+  }
+  function ensureStoreRow(cb) {
+    if (!(sb && window.authUser && MYSTORE)) { cb(null); return; }
+    sb.from('marketplace_stores').upsert({ owner_id: window.authUser.id, name: MYSTORE.n, handle: MYSTORE.h, category: MYSTORE.cat, accent: MYSTORE.acc, layout: MYSTORE.lay, description: MYSTORE.d, updated_at: new Date().toISOString() }, { onConflict: 'owner_id' }).select('id').single().then(function (r) {
+      if (r.error) { toast('تعذر حفظ المتجر: ' + r.error.message); cb(null); return; }
+      MYSTORE.id = r.data.id; MYSTORE.rowId = r.data.id; cb(MYSTORE.id);
+    });
+  }
+  function syncProduct(p, del) {
+    if (!(sb && window.authUser)) return;
+    ensureStoreRow(function (sid) {
+      if (!sid) return;
+      if (del) { if (p.rowId) sb.from('marketplace_products').delete().eq('id', p.rowId).then(function (r) { if (r.error) toast('تعذر حذف المنتج: ' + r.error.message); }); return; }
+      var payload = { store_id: sid, title: p.title, price: p.price, category: p.cat, description: p.desc, image_url: p.img || null, stock: p.stock || 0 };
+      if (p.rowId) sb.from('marketplace_products').update(payload).eq('id', p.rowId).then(function (r) { if (r.error) toast('تعذر حفظ المنتج: ' + r.error.message); });
+      else sb.from('marketplace_products').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر حفظ المنتج: ' + r.error.message); return; } p.rowId = r.data.id; p.id = r.data.id; SP_ALL[p.id] = p; });
+    });
+  }
+  function loadMarketplace() {
+    if (!(sb && window.authUser)) return;
+    sb.from('marketplace_stores').select('id,owner_id,name,handle,category,accent,layout,description,created_at').order('created_at', { ascending: false }).then(function (r) {
+      var rows = r.data || [], mineRow = null, others = [];
+      rows.forEach(function (row) { if (row.owner_id === window.authUser.id) mineRow = row; else others.push(row); });
+      var ids = rows.map(function (x) { return x.id; });
+      var ownerIds = rows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      function withProducts(cb) { if (!ids.length) { cb({}); return; } sb.from('marketplace_products').select('id,store_id,title,price,category,description,image_url,stock').in('store_id', ids).then(function (rp) { var byStore = {}; (rp.data || []).forEach(function (p) { (byStore[p.store_id] = byStore[p.store_id] || []).push(p); }); cb(byStore); }); }
+      function withProfiles(cb) { if (!ownerIds.length) { cb({}); return; } sb.from('profiles').select('id,name,username,verified').in('id', ownerIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p; }); cb(map); }); }
+      withProducts(function (byStore) {
+        withProfiles(function (profMap) {
+          if (mineRow) { MYSTORE = mkStoreObj(mineRow, byStore[mineRow.id], profMap[mineRow.owner_id]); MYSTORE.mine = true; MYSTORE.linked = true; MYSTORE.h = spUser(); }
+          SP_STORES = others.map(function (row) { return mkStoreObj(row, byStore[row.id], profMap[row.owner_id]); });
+          try { if (spTab) spRender(); } catch (e) {}
+        });
+      });
+    });
+  }
+  function spSave() {
+    try { var c = JSON.parse(JSON.stringify(MYSTORE, function (k, v) { return k === 'store' ? undefined : v; })); localStorage.setItem('zawiya-store', JSON.stringify(c)); } catch (e) {}
+    ensureStoreRow(function () {});
+  }
   var SP_CART = [], spTab = 'explore', spCat = 'الكل', spPages = [], spQ = '';
   function fmtP(v) { return Number(v).toLocaleString('en-US'); }
   function priceHtml(v) { return '<b>' + fmtP(v) + '</b><small>ر.س</small>'; }
@@ -12268,7 +12307,7 @@ window.addEventListener('pageshow', function (e) {
       var bar = el('div', 'sp-bar');
       if (own) {
         var e = el('button', 'sp-b2', SPI.edit + '<span>تعديل</span>'); e.type = 'button'; e.addEventListener('click', function () { close(); setTimeout(function () { openProdForm(p); }, 240); });
-        var dl = el('button', 'sp-b2 dng', SPI.trash + '<span>حذف</span>'); dl.type = 'button'; dl.addEventListener('click', function () { MYSTORE.p = MYSTORE.p.filter(function (x) { return x !== p; }); delete SP_ALL[p.id]; spSave(); close(); spRender(); toast('انحذف المنتج'); });
+        var dl = el('button', 'sp-b2 dng', SPI.trash + '<span>حذف</span>'); dl.type = 'button'; dl.addEventListener('click', function () { MYSTORE.p = MYSTORE.p.filter(function (x) { return x !== p; }); delete SP_ALL[p.id]; spSave(); syncProduct(p, true); close(); spRender(); toast('انحذف المنتج'); });
         bar.appendChild(e); bar.appendChild(dl);
       } else {
         var a = el('button', 'sp-b2', SPI.bag + '<span>أضف للسلة</span>'); a.type = 'button'; a.addEventListener('click', function () { spAdd(p, 1); });
@@ -12359,7 +12398,7 @@ window.addEventListener('pageshow', function (e) {
         var data = { title: t, price: pr, cat: st.cat, desc: iD.value.trim() || SP_DESC[0], stock: parseInt(iS.value, 10) || 10, img: st.img || null };
         if (p) { for (var k in data) p[k] = data[k]; if (!p.img) p.seed = p.seed || 7; }
         else { var q = data; q.id = 'm' + Date.now(); q.seed = 400 + MYSTORE.p.length * 11; q.store = MYSTORE; MYSTORE.p.unshift(q); SP_ALL[q.id] = q; }
-        spSave(); close(); spPages.forEach(function (x) { if (x.classList.contains('store')) x.remove(); }); spPages = spPages.filter(function (x) { return !x.classList.contains('store'); });
+        spSave(); syncProduct(p || q); close(); spPages.forEach(function (x) { if (x.classList.contains('store')) x.remove(); }); spPages = spPages.filter(function (x) { return !x.classList.contains('store'); });
         spRender(); toast(p ? 'انحفظ التعديل' : 'انضاف المنتج لمتجرك');
         if (!p) setTimeout(function () { pushNote({ t: 'sys', ttl: 'الشغل والإعلانات', text: 'زائر أضاف «' + t + '» إلى سلته' }); }, 6000);
       });
@@ -12431,7 +12470,46 @@ window.addEventListener('pageshow', function (e) {
   var SW_UNITS = ['للمشروع', 'للساعة', 'للطبق', 'للزيارة'];
   var MYWORK = null;
   try { var _mw = JSON.parse(localStorage.getItem('zawiya-work') || 'null'); if (_mw && _mw.items) MYWORK = _mw; } catch (e) { MYWORK = null; }
-  function swSave() { try { localStorage.setItem('zawiya-work', JSON.stringify(MYWORK)); } catch (e) {} }
+  function ensureJobRow(cb) {
+    if (!(sb && window.authUser && MYWORK)) { cb(null); return; }
+    sb.from('marketplace_jobs').upsert({ owner_id: window.authUser.id, area: MYWORK.area || null, avail: !!MYWORK.avail, updated_at: new Date().toISOString() }, { onConflict: 'owner_id' }).select('id').single().then(function (r) {
+      if (r.error) { toast('تعذر حفظ أشغالك: ' + r.error.message); cb(null); return; }
+      MYWORK.rowId = r.data.id; cb(MYWORK.rowId);
+    });
+  }
+  function syncJobItem(it, del) {
+    if (!(sb && window.authUser)) return;
+    ensureJobRow(function (jid) {
+      if (!jid) return;
+      if (del) { if (it.rowId) sb.from('marketplace_job_items').delete().eq('id', it.rowId).then(function (r) { if (r.error) toast('تعذر حذف الشغل: ' + r.error.message); }); return; }
+      var payload = { job_id: jid, title: it.title, category: it.cat, price: it.price, unit: it.unit, description: it.desc, image_url: it.img || null };
+      if (it.rowId) sb.from('marketplace_job_items').update(payload).eq('id', it.rowId).then(function (r) { if (r.error) toast('تعذر حفظ الشغل: ' + r.error.message); });
+      else sb.from('marketplace_job_items').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر حفظ الشغل: ' + r.error.message); return; } it.rowId = r.data.id; it.id = r.data.id; });
+    });
+  }
+  function loadJobs() {
+    if (!(sb && window.authUser)) return;
+    sb.from('marketplace_jobs').select('id,owner_id,area,avail,created_at').eq('avail', true).neq('owner_id', window.authUser.id).then(function (r) {
+      var rows = r.data || [];
+      var jobIds = rows.map(function (x) { return x.id; });
+      var ownerIds = rows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      function withItems(cb) { if (!jobIds.length) { cb({}); return; } sb.from('marketplace_job_items').select('id,job_id,title,category,price,unit,description,image_url').in('job_id', jobIds).then(function (ri) { var byJob = {}; (ri.data || []).forEach(function (x) { (byJob[x.job_id] = byJob[x.job_id] || []).push(x); }); cb(byJob); }); }
+      function withProfiles(cb) { if (!ownerIds.length) { cb({}); return; } sb.from('profiles').select('id,name,username,verified').in('id', ownerIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p; }); cb(map); }); }
+      withItems(function (byJob) {
+        withProfiles(function (profMap) {
+          JB_REAL = rows.filter(function (row) { return (byJob[row.id] || []).length; }).map(function (row) {
+            var prof = profMap[row.owner_id] || {};
+            return {
+              id: row.id, ownerId: row.owner_id, u: prof.username || '', profile: prof, area: row.area || '', avail: !!row.avail, rate: 0, rv: 0,
+              works: (byJob[row.id] || []).map(function (x) { return { id: x.id, title: x.title, cat: x.category, price: Number(x.price) || 0, unit: x.unit, desc: x.description || '', img: x.image_url || null }; })
+            };
+          });
+          try { if (spTab) spRender(); } catch (e) {}
+        });
+      });
+    });
+  }
+  function swSave() { try { localStorage.setItem('zawiya-work', JSON.stringify(MYWORK)); } catch (e) {} ensureJobRow(function () {}); }
   function swQuick() { MYWORK = { on: true, avail: true, area: '', req: 0, items: [] }; swSave(); spTab = 'work'; spRender(); toast('فتحت أشغالك بحسابك'); }
   function swSeed(it) { var n = 0, t = String(it.id); for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 997; return 200 + n % 90; }
   function swCard(it) {
@@ -12448,7 +12526,7 @@ window.addEventListener('pageshow', function (e) {
     var e2 = el('button', 'sw-x', '<span>حذف</span>'); e2.type = 'button'; var armed = false, tm;
     e2.addEventListener('click', function () {
       if (!armed) { armed = true; e2.classList.add('arm'); e2.firstChild.textContent = 'تأكيد الحذف'; tm = setTimeout(function () { armed = false; e2.classList.remove('arm'); e2.firstChild.textContent = 'حذف'; }, 3000); return; }
-      clearTimeout(tm); MYWORK.items = MYWORK.items.filter(function (x) { return x !== it; }); swSave(); spRender(); toast('انحذف الشغل');
+      clearTimeout(tm); MYWORK.items = MYWORK.items.filter(function (x) { return x !== it; }); swSave(); syncJobItem(it, true); spRender(); toast('انحذف الشغل');
     });
     ac.appendChild(e1); ac.appendChild(e2); bd.appendChild(ac);
     c.appendChild(th); c.appendChild(bd); return c;
@@ -12483,7 +12561,7 @@ window.addEventListener('pageshow', function (e) {
         var data = { title: t, price: pr, cat: st.cat, unit: st.unit, area: iA.value.trim(), desc: iD.value.trim(), img: st.img || null };
         if (it) { for (var k in data) it[k] = data[k]; } else { data.id = 'w' + Date.now(); MYWORK.items.unshift(data); }
         if (data.area) MYWORK.area = data.area;
-        swSave(); close(); spRender(); toast(it ? 'انحفظ التعديل' : 'انضاف لأشغالك');
+        swSave(); syncJobItem(it || data); close(); spRender(); toast(it ? 'انحفظ التعديل' : 'انضاف لأشغالك');
         if (!it) setTimeout(function () { if (MYWORK && MYWORK.avail) { MYWORK.req = (MYWORK.req || 0) + 1; swSave(); pushNote({ t: 'sys', ttl: 'أشغالي', text: 'زائر طلب «' + t + '»' }); spRender(); } }, 7000);
       });
       body.appendChild(go);
@@ -12526,60 +12604,23 @@ window.addEventListener('pageshow', function (e) {
 
 
   /* ================= الشغل: مزوّدو الخدمات من مستخدمي التطبيق ================= */
-  var JB_DEMO = [
-    { id: 'j1', u: 'dana.r', area: 'الرياض · شمال', avail: true, rate: 4.9, rv: 128, works: [
-      { id: 'j1a', title: 'ولائم منزلية ومناسبات', cat: 'طبخ', price: 150, unit: 'للطبق', desc: 'كبسة ومندي ومشاوي للتجمعات العائلية، أجهز وأوصل لين باب البيت.' },
-      { id: 'j1b', title: 'حلويات ومعجنات مخصصة', cat: 'طبخ', price: 90, unit: 'للمشروع', desc: 'طلبات المناسبات والهدايا بتصميم حسب رغبتك.' }] },
-    { id: 'j2', u: 'faisal.d', area: 'جدة', avail: true, rate: 4.7, rv: 86, works: [
-      { id: 'j2a', title: 'تركيب وصيانة مواسير', cat: 'سباكة', price: 120, unit: 'للزيارة', desc: 'كشف تسريبات، تركيب خلاطات وسخانات، وضمان شهر على العمل.' },
-      { id: 'j2b', title: 'تسليك مجاري', cat: 'سباكة', price: 200, unit: 'للزيارة', desc: 'بجهاز ضغط ومعدات حديثة، وصول خلال ساعتين.' }] },
-    { id: 'j3', u: 'reem.q', area: 'الرياض · وسط', avail: true, rate: 5.0, rv: 214, works: [
-      { id: 'j3a', title: 'تصميم شعار وهوية بصرية', cat: 'تصميم', price: 800, unit: 'للمشروع', desc: 'شعار + ألوان + خطوط + ملف استخدام كامل، مع 3 تعديلات.' },
-      { id: 'j3b', title: 'تصاميم سوشال ميديا', cat: 'تصميم', price: 60, unit: 'للمشروع', desc: 'قوالب منشورات وقصص بنفس هوية مشروعك.' }] },
-    { id: 'j4', u: 'noura.sh', area: 'الدمام', avail: false, rate: 4.8, rv: 97, works: [
-      { id: 'j4a', title: 'نقش حناء للعروس', cat: 'حناء', price: 350, unit: 'للمشروع', desc: 'نقوش عربية وهندية ناعمة، بحناء طبيعية ثابتة.' },
-      { id: 'j4b', title: 'حناء للمناسبات', cat: 'حناء', price: 60, unit: 'للساعة', desc: 'أجي للمناسبة وأنقش للضيفات.' }] },
-    { id: 'j5', u: 'badr.m', area: 'الرياض · شرق', avail: true, rate: 4.6, rv: 54, works: [
-      { id: 'j5a', title: 'تفصيل خزائن ومطابخ', cat: 'نجارة', price: 1800, unit: 'للمشروع', desc: 'قياس وتركيب، خشب MDF وحرارة معالجة، تسليم خلال أسبوعين.' },
-      { id: 'j5b', title: 'إصلاح أبواب وأثاث', cat: 'نجارة', price: 100, unit: 'للزيارة', desc: 'تعديل وصيانة وتغيير مفصلات.' }] },
-    { id: 'j6', u: 'sultan_g', area: 'مكة', avail: true, rate: 4.9, rv: 73, works: [
-      { id: 'j6a', title: 'تصوير مناسبات', cat: 'تصوير', price: 400, unit: 'للساعة', desc: 'تصوير فوتوغرافي وفيديو، مع تسليم الصور معدّلة خلال 3 أيام.' }] },
-    { id: 'j7', u: 'lama.z', area: 'جدة', avail: true, rate: 4.5, rv: 41, works: [
-      { id: 'j7a', title: 'تنظيف شقق وفلل', cat: 'تنظيف', price: 45, unit: 'للساعة', desc: 'فريق مجهز بالمواد والأدوات، تنظيف عميق بعد السكن.' }] },
-    { id: 'j10', u: 'khalid.d', area: 'الرياض · وسط', avail: true, rate: 4.9, rv: 59, works: [
-      { id: 'j10a', title: 'مبرمج تطبيقات جوال iOS وأندرويد', cat: 'برمجة', price: 3500, unit: 'للمشروع', desc: 'تصميم وبرمجة تطبيقك من الفكرة للنشر، مع لوحة تحكم وصيانة شهر.' },
-      { id: 'j10b', title: 'برمجة مواقع ومتاجر إلكترونية', cat: 'برمجة', price: 1800, unit: 'للمشروع', desc: 'موقع سريع وآمن، ربط الدفع والشحن، ولوحة إدارة بالعربي.' }] },
-    { id: 'j11', u: 'abdullah.h', area: 'القصيم', avail: true, rate: 4.6, rv: 38, works: [
-      { id: 'j11a', title: 'سباك لتمديدات المطابخ والحمامات', cat: 'سباكة', price: 150, unit: 'للزيارة', desc: 'تأسيس وتبديل خلاطات ومواسير، شغل نظيف وضمان على التركيب.' }] },
-    { id: 'j12', u: 'ziyad.q', area: 'الدمام', avail: true, rate: 4.7, rv: 44, works: [
-      { id: 'j12a', title: 'تنجيد وتفصيل كنب حسب الطلب', cat: 'تنجيد', price: 900, unit: 'للمشروع', desc: 'تفصيل كنب مودرن وتغيير القماش والإسفنج، مع استلام وتوصيل.' }] },
-    { id: 'j13', u: 'dana.r', area: 'جدة', avail: true, rate: 4.8, rv: 71, works: [
-      { id: 'j13a', title: 'حناء عروس بنقوش ناعمة', cat: 'حناء', price: 300, unit: 'للمشروع', desc: 'حناء طبيعية بلون غامق وثابت، أجي لين البيت وأجهز قبل الحفلة.' },
-      { id: 'j13b', title: 'حناء سريعة للضيفات والمناسبات', cat: 'حناء', price: 40, unit: 'للشخص', desc: 'تصاميم بسيطة وجميلة، مناسبة للأعياد والتجمعات.' }] },
-    { id: 'j8', u: 'haifa.an', area: 'الرياض · غرب', avail: true, rate: 4.8, rv: 66, works: [
-      { id: 'j8a', title: 'تدريس رياضيات وإنجليزي', cat: 'تدريس', price: 70, unit: 'للساعة', desc: 'من الابتدائي للثانوي، حضوري أو أونلاين، وخطة أسبوعية.' }] }
-  ];
+  var JB_REAL = [];
   function jbHash(t) { var n = 0; t = String(t); for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 9973; return n; }
   function jbAll() {
     var L = [];
     if (MYWORK && MYWORK.avail && MYWORK.items && MYWORK.items.length) L.push({ id: 'jme', mine: true, u: spUser(), area: MYWORK.area || '', avail: true, rate: 0, rv: 0, works: MYWORK.items });
-    return L.concat(JB_DEMO);
+    return L.concat(JB_REAL);
   }
   function jbById(id) { var f = null; jbAll().forEach(function (p) { if (p.id === id) f = p; }); return f; }
   function jbWho(p) {
     if (p.mine) return { n: state.name || 'اسمك', h: spUser(), idx: -1, ver: false, mine: true };
-    var q = personByHandle(p.u) || [p.u, p.u, 1]; return { n: q[0], h: q[1], idx: q[2], ver: isVer(q[1]), mine: false };
+    var prof = p.profile || {}; return { n: prof.name || 'مستخدم', h: prof.username || p.u || '', idx: -1, ver: !!prof.verified, mine: false };
   }
   function jbAd(p, w) { return { id: 'job:' + w.id, job: true, provider: p, work: w, title: w.title, price: w.price, unit: w.unit, cat: w.cat, city: p.area || '', seed: 500 + jbHash(w.id) % 90, img: w.img || null, desc: w.desc || '' }; }
   function jbFrom(p) { var m = null; p.works.forEach(function (w) { if (!m || w.price < m.price) m = w; }); return m; }
   function jbMatch(p, q) { var w = jbWho(p); return norm(w.n + ' ' + w.h + ' ' + p.area + ' ' + p.works.map(function (x) { return x.title + ' ' + x.cat + ' ' + (x.desc || ''); }).join(' ')).indexOf(q) > -1; }
-  var JB_CMT = ['كم المدة تقريباً؟', 'تشتغل في منطقتي؟', 'شغل ممتاز، جربته وما ندمت', 'متاح هالأسبوع؟', 'السعر شامل المواد؟', 'وش أقرب موعد عندك؟'];
-  var JB_CU = ['majed.s', 'reem.q', 'noura.sh', 'khalid.d', 'sultan_g', 'dana.r', 'lama.z', 'badr.m', 'faisal.d', 'haifa.an'];
   function jbComments(p, it) {
-    if (!it.cm) {
-      it.cm = []; if (!p.mine) { var h = jbHash(it.id), n = h % 4;
-        for (var k = 0; k < n; k++) { var u = JB_CU[(h + k * 3) % JB_CU.length]; if (u !== p.u) it.cm.push([u, JB_CMT[(h + k * 5) % JB_CMT.length], 20 + (h * (k + 2)) % 900]); } }
-    }
+    if (!it.cm) it.cm = [];
     return it.cm;
   }
   function openWork(p, it) {
@@ -12621,7 +12662,7 @@ window.addEventListener('pageshow', function (e) {
       var cb = el('div', 'ad-cb', '<input type="text" maxlength="140" placeholder="اكتب تعليقك"><button type="button">نشر</button>'); var ci = cb.querySelector('input');
       cb.querySelector('button').addEventListener('click', function () {
         var v = ci.value.trim(); if (!v) return; if (!p.mine) fyRec('job', it.cat, p.area || '', 3); jbComments(p, it).push(['@me', v, 0]); ci.value = ''; if (p.mine) swSave(); pc();
-        if (!p.mine) setTimeout(function () { if (!cl.isConnected) return; jbComments(p, it).push([w.h, 'هلا، راسلني في الزاجل ونرتب التفاصيل.', 0]); pc(); }, 2400);
+        /* مزوّد حقيقي: ما نحط رد مفبرك باسمه، تعليقه يوصله ويرد بنفسه في الزاجل */
       });
       inf.appendChild(cb); body.appendChild(inf);
       var bar = el('div', 'sp-bar');
@@ -12659,13 +12700,7 @@ window.addEventListener('pageshow', function (e) {
   /* التقييم: كل شخص يقيّم المزوّد مرة وحدة وتقدر تعدّل تقييمك */
   var RATES = {}; try { RATES = JSON.parse(localStorage.getItem('zawiya-rates') || '{}') || {}; } catch (e) { RATES = {}; }
   function rtSave() { try { localStorage.setItem('zawiya-rates', JSON.stringify(RATES)); } catch (e) {} }
-  var RT_TXT = ['شغل مرتب والتزام بالموعد', 'تعامل راقي وسريع في الرد', 'النتيجة طلعت أحسن من المتوقع', 'أنصح فيه، وأكيد أكرر الطلب', 'سعر مناسب وجودة ممتازة', 'تأخر شوي بس الشغل يستاهل'];
-  function rtSim(p) {
-    if (p.mine) return [];
-    var h = jbHash(p.id), n = Math.min(3, 1 + h % 3), L = [];
-    for (var k = 0; k < n; k++) { var u = JB_CU[(h + k * 4) % JB_CU.length]; if (u === p.u) u = JB_CU[(h + k * 4 + 1) % JB_CU.length]; L.push({ u: u, s: (p.rate || 4.5) >= 4.7 ? 5 - ((h + k) % 4 === 0 ? 1 : 0) : 4 + ((h + k) % 2), t: RT_TXT[(h + k * 2) % RT_TXT.length], d: 2 + (h + k * 9) % 40 }); }
-    return L;
-  }
+  function rtSim(p) { return []; }
   function rtStat(p) {
     var base = p.mine ? 0 : (p.rv || 0), sum = base * (p.rate || 0), m = RATES[p.id];
     if (m && !p.mine) { base += 1; sum += m.s; }
@@ -13005,33 +13040,36 @@ window.addEventListener('pageshow', function (e) {
   var AD_CITIES = ['كل المدن', 'الرياض', 'جدة', 'الدمام', 'مكة', 'المدينة', 'أبها', 'القصيم'];
   var adCat = 'الكل', adCity = 'كل المدن', adMine = false;
   var AD_NOW = Date.now(), MIN = 60000;
-  var AD_DEMO = [
-    { id: 'd1', title: 'كامري 2019 فل كامل نظيفة جداً', price: 58000, cat: 'سيارات', city: 'الرياض', m: 6, u: 'majed.s', zj: true, seed: 301, desc: 'ماشية 96 ألف، صيانة دورية بالوكالة، فحص كامل، بدون حوادث. السعر قابل للتفاوض البسيط للجاد.', cm: [['majed.s', 'لا، صبغ وكالة', 2]] },
-    { id: 'd2', title: 'آيفون 15 برو 256 مستخدم شهرين', price: 3600, cat: 'أجهزة', city: 'جدة', m: 14, u: 'reem.q', zj: true, seed: 312, desc: 'الجهاز نظيف بدون خدوش، الكرتون والشاحن الأصلي موجودين، البطارية 98٪.', cm: [] },
-    { id: 'd3', title: 'كنب مودرن 7 مقاعد لون رمادي', price: 1800, cat: 'أثاث', city: 'الدمام', m: 35, u: 'noura.sh', zj: true, seed: 323, desc: 'استخدام خفيف سنة وحدة، القماش قابل للغسيل. التوصيل داخل الدمام بسعر إضافي.', cm: [['khalid.d', 'التوصيل للخبر؟', 20]] },
-    { id: 'd4', title: 'شقة للإيجار 3 غرف وصالة حي النرجس', price: 38000, cat: 'عقارات', city: 'الرياض', m: 52, u: 'haifa.an', zj: false, seed: 334, desc: 'الإيجار سنوي، دور ثاني، مصعد، مواقف، قريبة من الخدمات. التواصل عبر التعليقات فقط.', cm: [['lama.z', 'كم رسوم الوساطة؟', 40]] },
-    { id: 'd5', title: 'صقر شاهين جير مدرّب', price: 0, cat: 'حيوانات', city: 'القصيم', m: 90, u: 'turki_sh', zj: false, seed: 345, desc: 'مدرّب على اللحم والتلواح، صحته ممتازة. السوم في التعليقات وأنا أرد على من يعجبني سومه.', cm: [['fahd_alotaibi', 'كم عمره؟', 70], ['sultan_g', 'سومي 12 ألف', 55]] },
-    { id: 'd6', title: 'ساعة ذكية سلسلة 9 ألمنيوم 45 ملم', price: 1150, cat: 'أجهزة', city: 'مكة', m: 140, u: 'sultan_g', zj: true, seed: 356, desc: 'مفتوحة للتجربة فقط، ضمان سنة باقي، مع سوار إضافي.', cm: [] },
-    { id: 'd7', title: 'عباية رسمية مطرزة مقاس 54', price: 220, cat: 'ملابس', city: 'المدينة', m: 200, u: 'dana.r', zj: true, seed: 367, desc: 'لبسة وحدة بس، قماش فاخر وتطريز يدوي.', cm: [] },
-    { id: 'd8', title: 'خيمة 4×6 مع الفرش والإضاءة', price: 950, cat: 'مستلزمات', city: 'أبها', m: 310, u: 'faisal.d', zj: false, seed: 378, desc: 'مجهزة للرحلات، مقاومة للمطر، مع شنطة حمل.', cm: [] },
-    { id: 'd9', title: 'طاولة طعام خشب زان 6 كراسي', price: 1400, cat: 'أثاث', city: 'جدة', m: 600, u: 'lama.z', zj: true, seed: 389, desc: 'خشب زان أصلي، نظيفة وما فيها أي كسور.', cm: [] },
-    { id: 'd10', title: 'لابتوب جيمنج RTX 4060 رام 16', price: 4200, cat: 'أجهزة', city: 'الرياض', m: 900, u: 'badr.m', zj: true, seed: 400, desc: 'يشغّل كل الألعاب على إعدادات عالية، ضمان باقي 8 شهور.', cm: [] },
-    { id: 'd11', title: 'بيت شعبي أرض 600 متر للبيع', price: 0, cat: 'عقارات', city: 'القصيم', m: 1500, u: 'abdullah.h', zj: false, seed: 411, desc: 'الموقع ممتاز على شارعين، الصك إلكتروني. السعر عند المعاينة.', cm: [] },
-    { id: 'd13', title: 'بطارية سيارة 70 أمبير جديدة بضمان سنة', price: 380, cat: 'سيارات', city: 'الرياض', m: 70, u: 'khalid.d', zj: true, seed: 433, desc: 'بطارية جافة جديدة تناسب أغلب السيارات اليابانية والكورية، مع التركيب مجاناً داخل الرياض.', cm: [] },
-    { id: 'd14', title: 'بطاريات ليثيوم للطاقة الشمسية 100 أمبير', price: 1900, cat: 'مستلزمات', city: 'جدة', m: 180, u: 'sultan_g', zj: true, seed: 444, desc: 'عدد 2 بطارية بحالة ممتازة وشواحن أصلية، مناسبة للمنازل والمخيمات.', cm: [] },
-    { id: 'd16', title: 'زوج ببغاء كوكتيل مع القفص', price: 450, cat: 'حيوانات', city: 'الدمام', m: 260, u: 'ziyad.q', zj: false, seed: 466, desc: 'ألوان جميلة وهادئة، القفص كبير ومعه مستلزمات الأكل.', cm: [] },
-    { id: 'd17', title: 'فستان سهرة أزرق ملكي مقاس 38', price: 350, cat: 'ملابس', city: 'جدة', m: 120, u: 'dana.r', zj: true, seed: 477, desc: 'لبسة وحدة في مناسبة، نظيف ومكوي ومعه كيس حفظ.', cm: [] },
-    { id: 'd18', title: 'فستان زفاف مطرز بالأحجار', price: 2200, cat: 'ملابس', city: 'الرياض', m: 400, u: 'noura.sh', zj: true, seed: 488, desc: 'ذيل طويل وتطريز يدوي، تم تعديل المقاس مرة واحدة فقط.', cm: [] },
-    { id: 'd19', title: 'كنب ركنة حرف L جلد صناعي بني', price: 2600, cat: 'أثاث', city: 'مكة', m: 330, u: 'faisal.d', zj: true, seed: 499, desc: 'سنة استخدام، الجلد نظيف بدون تشققات، مع طاولة جانبية.', cm: [] },
-    { id: 'd20', title: 'لكزس ES350 2017 نظيفة', price: 74000, cat: 'سيارات', city: 'الدمام', m: 520, u: 'majed.s', zj: false, seed: 510, desc: 'ماشية 120 ألف، صيانة وكالة وبدون حوادث، فحص كامل متاح.', cm: [] },
-    { id: 'd12', title: 'دراجة جبلية مقاس 27.5 شبه جديدة', price: 700, cat: 'مستلزمات', city: 'الدمام', m: 2300, u: 'ziyad.q', zj: true, seed: 422, desc: 'مستخدمة 3 مرات فقط، فرامل هيدروليك.', cm: [] }
-  ];
   var MYADS = { items: [] };
   try { var _ma = JSON.parse(localStorage.getItem('zawiya-ads') || 'null'); if (_ma && _ma.items) MYADS = _ma; } catch (e) {}
+  var AD_REAL = [];
   var AD_ST = { mine: true, id: 'ads', n: 'إعلاناتي', h: 'ads', cat: 'سلع', seed: 150, f: 0, p: [], d: '' };
   function adReg(a) { SP_ALL[a.id] = { id: a.id, title: a.title, price: a.price, cat: a.cat, seed: a.seed, desc: a.desc, stock: 1, img: a.img || null, store: AD_ST, ad: a }; }
   MYADS.items.forEach(adReg);
   function adSave() { try { localStorage.setItem('zawiya-ads', JSON.stringify(MYADS)); } catch (e) {} }
+  function syncAd(a, del) {
+    if (!(sb && window.authUser)) return;
+    if (del) { if (a.rowId) sb.from('marketplace_ads').delete().eq('id', a.rowId).then(function (r) { if (r.error) toast('تعذر حذف الإعلان: ' + r.error.message); }); return; }
+    var payload = { owner_id: window.authUser.id, title: a.title, price: a.price || null, category: a.cat, city: a.city, description: a.desc, image_url: a.img || null };
+    if (a.rowId) sb.from('marketplace_ads').update(payload).eq('id', a.rowId).then(function (r) { if (r.error) toast('تعذر حفظ الإعلان: ' + r.error.message); });
+    else sb.from('marketplace_ads').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر نشر الإعلان: ' + r.error.message); return; } a.rowId = r.data.id; a.id = r.data.id; adReg(a); });
+  }
+  function loadAds() {
+    if (!(sb && window.authUser)) return;
+    sb.from('marketplace_ads').select('id,owner_id,title,price,category,city,description,image_url,created_at').neq('owner_id', window.authUser.id).order('created_at', { ascending: false }).limit(200).then(function (r) {
+      var rows = r.data || [];
+      var ownerIds = rows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      function withProfiles(cb) { if (!ownerIds.length) { cb({}); return; } sb.from('profiles').select('id,name,username,verified').in('id', ownerIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p; }); cb(map); }); }
+      withProfiles(function (profMap) {
+        AD_REAL = rows.map(function (row) {
+          var prof = profMap[row.owner_id] || {};
+          return { id: row.id, rowId: row.id, title: row.title, price: Number(row.price) || 0, cat: row.category, city: row.city, desc: row.description || '', img: row.image_url || null, seed: spProdSeed(row.id), t: Date.parse(row.created_at) || Date.now(), zj: true, cm: [], ownerId: row.owner_id, ownerProfile: prof };
+        });
+        AD_REAL.forEach(adReg);
+        try { if (spTab) spRender(); } catch (e) {}
+      });
+    });
+  }
   var RN_GAP = 24 * 60 * MIN;
   function adRnLeft(a) { return a.rn ? Math.max(0, a.rn + RN_GAP - Date.now()) : 0; }
   function adRnText(ms) { var m = Math.ceil(ms / MIN), h = Math.floor(m / 60); m = m % 60; return h ? h + ' س' + (m ? ' و ' + m + ' د' : '') : m + ' د'; }
@@ -13042,14 +13080,14 @@ window.addEventListener('pageshow', function (e) {
   function adAgo(t) { var m = Math.max(0, Math.round((Date.now() - t) / MIN)); if (m < 1) return 'الآن'; if (m < 60) return 'قبل ' + m + ' د'; var h = Math.round(m / 60); if (h < 24) return 'قبل ' + h + ' س'; return 'قبل ' + Math.round(h / 24) + ' يوم'; }
   function adAll() {
     var mine = MYADS.items.map(function (a) { a.mineAd = true; a.by = adWho(a); return a; });
-    var demo = AD_DEMO.map(function (a) { if (!a.t) a.t = AD_NOW - a.m * MIN; a.by = adWho(a); return a; });
-    return mine.concat(demo).filter(function (a) { return a.mineAd || (!a.hid && !(a.by && isBlocked(a.by.h))); }).sort(function (a, b) { return b.t - a.t; });
+    var real = AD_REAL.map(function (a) { a.by = adWho(a); return a; });
+    return mine.concat(real).filter(function (a) { return a.mineAd || (!a.hid && !(a.by && isBlocked(a.by.h))); }).sort(function (a, b) { return b.t - a.t; });
   }
 
   function adWho(a) {
     if (a.mineAd || (a.id && MYADS.items.indexOf(a) > -1)) return { n: state.name || 'اسمك', h: spUser(), idx: -1, ver: false, mine: true, zj: a.zj !== false };
-    var q = personByHandle(a.u) || [a.u, a.u, 1];
-    return { n: q[0], h: q[1], idx: q[2], ver: isVer(q[1]), mine: false, zj: !!a.zj };
+    var prof = a.ownerProfile || {};
+    return { n: prof.name || 'مستخدم', h: prof.username || '', idx: -1, ver: !!prof.verified, mine: false, zj: !!a.zj, ownerId: a.ownerId };
   }
   function whoAv(w) { return w.mine ? (state.avatar ? '<img alt="" src="' + state.avatar + '">' : SILHOUETTE) : personAvatar(w.idx); }
   function cmWho(c) {
@@ -13102,21 +13140,6 @@ window.addEventListener('pageshow', function (e) {
       sheet.appendChild(el('p', 'cm-n', 'ما يشوف أحد غيرك ملف المعلّق. إذا كلّمته تنرسل له بطاقة إعلانك مع رسالتك.'));
     });
   }
-  function adSellerReach(a, w, done) {
-    if (a.__reaching || a.__rev) return; a.__reaching = true;
-    setTimeout(function () {
-      var q = [w.n, w.h, w.idx], c = ensureChat(q), tm = nowText();
-      a.__rev = true;
-      c.__ads = c.__ads || {}; c.__ads[a.id] = 1;
-      var t = a.price > 0 ? 'شفت تعليقك على إعلاني وعجبني، نكمل هنا في الزاجل. تفضل أي استفسار.' : 'شفت سومك على إعلاني وعجبني، نكمل هنا في الزاجل ونتفق.';
-      var at = { k: 'ad', ref: a }; c.m.push(['in', t, tm, at]); c.last = 'إعلان: ' + a.title; c.t = tm;
-      if (openItem === c && !msgsEl.hidden) addBubble('in', t, tm, at); else c.u++;
-      updateBadges();
-      (a.cm = a.cm || []).push([w.h, 'شفت تعليقك وكلمتك في الزاجل', 0]);
-      pushNote({ t: 'sys', ttl: 'الزاجل', text: w.n + ' دخل على تعليقك وكلّمك بخصوص «' + a.title + '»' });
-      if (done) done();
-    }, 4500);
-  }
   function adGoUser(h) { if (!h) return; closeAllSp(); openUpf(h); }
   function openSeller(h) {
     var all = adAll(), mineSeller = all.filter(function (a) { return !a.mineAd && a.by.h === h; }); if (!mineSeller.length) return;
@@ -13158,7 +13181,7 @@ window.addEventListener('pageshow', function (e) {
       b2.addEventListener('click', function () { openAdForm(a); });
       var armed = false, tm; b3.addEventListener('click', function () {
         if (!armed) { armed = true; b3.classList.add('arm'); b3.firstChild.textContent = 'تأكيد الحذف'; tm = setTimeout(function () { armed = false; b3.classList.remove('arm'); b3.firstChild.textContent = 'حذف'; }, 3000); return; }
-        clearTimeout(tm); MYADS.items = MYADS.items.filter(function (x) { return x !== a; }); delete SP_ALL[a.id]; adSave(); spRender(); toast('انحذف الإعلان');
+        clearTimeout(tm); MYADS.items = MYADS.items.filter(function (x) { return x !== a; }); delete SP_ALL[a.id]; adSave(); syncAd(a, true); spRender(); toast('انحذف الإعلان');
       });
       w.appendChild(ac);
     }
@@ -13291,12 +13314,7 @@ window.addEventListener('pageshow', function (e) {
         rp.querySelector('.ad-rf button').addEventListener('click', function () {
           var v = inp.value.trim(); if (!v) return;
           (c[3] = c[3] || []).push(['@me', v, 0]); if (a.mineAd) adSave(); pc();
-          if (w.mine) {
-            var rep = ['أقدر أزيد شوي، يناسبك؟', 'تمام، متى أقدر أعاين؟', 'ممكن أنزل شوي بعد؟', 'اتفقنا، نكمل بالتفاصيل'][(c[1].length + v.length) % 4];
-            setTimeout(function () { (c[3] = c[3] || []).push([c[0], rep, 0]); if (a.mineAd) adSave(); if (cl.isConnected) pc(); pushNote({ t: 'sys', ttl: 'تعليقات', text: u.n + ' ردّ عليك في إعلان «' + a.title + '»' }); }, 3200);
-          } else if (!w.zj) {
-            adSellerReach(a, w, function () { if (cl.isConnected) { paintSl(); pc(); toast('البائع كلّمك في الزاجل'); } });
-          }
+          /* إعلان حقيقي: ما نفبرك رد البائع أو تواصله، التعليق يوصله فعلياً وهو يرد بنفسه */
         });
         wr.appendChild(rp); inp.focus({ preventScroll: true }); rp.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
@@ -13305,9 +13323,7 @@ window.addEventListener('pageshow', function (e) {
       var ci = cb.querySelector('input');
       cb.querySelector('button').addEventListener('click', function () {
         var v = ci.value.trim(); if (!v) return; if (!a.mineAd) fyRec('ad', a.cat, a.city, 3); (a.cm = a.cm || []).push(['@me', v, 0]); ci.value = ''; if (a.mineAd) adSave(); pc();
-        if (w.mine) return;
-        if (!w.zj) { var mc = a.cm[a.cm.length - 1]; setTimeout(function () { (mc[3] = mc[3] || []).push([w.h, a.price > 0 ? 'وصلني سومك، ما يناسبني بالضبط. آخر سعر عندي أقل شوي من المطلوب، تقدر ترد هنا.' : 'وصلني عرضك، شكراً. ردّ علي هنا وأوضح أكثر.', 0]); if (cl.isConnected) { pc(); toast('البائع ردّ على تعليقك'); } }, 3000); return; }
-        setTimeout(function () { if (!cl.isConnected) return; a.cm.push([w.h, 'أهلاً، تقدر تراسلني في الزاجل.', 0]); pc(); }, 2200);
+        /* إعلان حقيقي: ما نحط رد مفبرك باسم البائع الحقيقي، التعليق يوصله ويرد هو بنفسه */
       });
       inf.appendChild(cb);
       body.appendChild(inf);
@@ -13367,24 +13383,9 @@ window.addEventListener('pageshow', function (e) {
         var data = { title: t, price: st.open ? 0 : pr, cat: st.cat, city: st.city, desc: iD.value.trim(), img: st.imgs[0] || null, imgs: st.imgs.slice(), zj: st.zj };
         if (a) { for (var k in data) a[k] = data[k]; adReg(a); }
         else { data.id = 'a' + Date.now(); data.t = Date.now(); data.seed = 430 + MYADS.items.length * 7; data.cm = []; MYADS.items.unshift(data); adReg(data); }
-        adSave(); close(); adMine = false; spRender(); toast(a ? 'انحفظ التعديل' : 'انتشر إعلانك');
-        if (!a) adSimulate(data);
+        adSave(); syncAd(a || data); close(); adMine = false; spRender(); toast(a ? 'انحفظ التعديل' : 'انتشر إعلانك');
       });
       body.appendChild(go);
-    });
-  }
-  var AD_BUYERS = ['fahd_alotaibi', 'khalid.d', 'lama.z', 'sultan_g', 'noura.sh'];
-  function adSimulate(ad) {
-    var live = function () { return MYADS.items.indexOf(ad) > -1; };
-    setTimeout(function () { if (!live()) return; var h = AD_BUYERS[0], q = personByHandle(h); ad.cm = ad.cm || []; ad.cm.push([h, 'هل الإعلان لسا متوفر؟', 0]); adSave(); pushNote({ t: 'sys', ttl: 'السلع', text: q[0] + ' علّق على إعلانك «' + ad.title + '»' }); }, 5000);
-    if (ad.zj === false) {
-      [[AD_BUYERS[1], 'سومي ' + Math.max(100, Math.round((ad.price || 1000) * 0.9 / 10) * 10) + ' ريال', 12000], [AD_BUYERS[2], 'ممكن أشوفه اليوم؟', 22000]].forEach(function (b) {
-        setTimeout(function () { if (!live()) return; ad.cm = ad.cm || []; ad.cm.push([b[0], b[1], 0]); adSave(); pushNote({ t: 'sys', ttl: 'السلع', text: personByHandle(b[0])[0] + ' علّق على إعلانك «' + ad.title + '»' }); }, b[2]);
-      });
-      return;
-    }
-    [[AD_BUYERS[1], 'السلام عليكم، آخر سعر للإعلان؟', 9000], [AD_BUYERS[2], 'ممكن أشوفه اليوم؟ وين الموقع؟', 18000]].forEach(function (b) {
-      setTimeout(function () { if (!live() || ad.zj === false) return; var q = personByHandle(b[0]); var c = ensureChat(q); var t = b[1], at = { k: 'ad', ref: ad }; c.m.push(['in', t, nowText(), at]); c.last = 'إعلان: ' + ad.title; c.t = nowText(); if (openItem === c && !msgsEl.hidden) addBubble('in', t, nowText(), at); else c.u++; updateBadges(); pushNote({ t: 'sys', ttl: 'الزاجل', text: q[0] + ' راسلك بخصوص «' + ad.title + '»' }); }, b[2]);
     });
   }
   function adsFill(body) {
@@ -15050,6 +15051,7 @@ window.addEventListener('pageshow', function (e) {
           loadRealGroups(); setupRealtimeGroupMessages();
           loadRealChannels(); setupRealtimeChannelPosts();
           loadMyNotifications(); setupRealtimeNotifications();
+          loadMarketplace(); loadAds(); loadJobs();
           if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); sb.from('live_viewers').delete().eq('host_id', window.authUser.id).then(function () {}); sb.from('live_viewers').delete().eq('viewer_id', window.authUser.id).then(function () {}); }
           loadRealLiveSet(); setupRealtimeLive();
           syncMyStoriesFromServer();
