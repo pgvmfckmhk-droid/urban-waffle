@@ -436,16 +436,7 @@ button { -webkit-tap-highlight-color: transparent; }
   gap: 2px;
   cursor: pointer;
 }
-.stat + .stat::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 50%;
-  height: 30px;
-  width: 1px;
-  transform: translateY(-50%);
-  background: var(--divider);
-}
+.stat + .stat::before { content: none; display: none; }
 .stats { grid-template-columns: 1fr 1fr 1fr 64px; }
 .upf-bdw { appearance: none; border: 0; font: inherit; color: inherit; width: calc(100% - 32px); margin: 16px 16px 0; padding: 12px 14px; border-radius: 18px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; text-align: start; }
 .ubw-t { display: grid; gap: 2px; }
@@ -4048,7 +4039,6 @@ body.sp-off #v-spot { display: none !important; }
 
         <div class="ident">
           <h1 class="name" id="o-name"></h1>
-          <span class="uid" id="o-id"></span>
           <p class="bio" id="o-bio"></p>
         </div>
 
@@ -5074,8 +5064,7 @@ window.addEventListener('pageshow', function (e) {
 
   /* ---------- بيانات الملف الشخصي ---------- */
   var PKEY = 'zawiya-profile-v2';
-  function randomId() { return String(Math.floor(10000000 + Math.random() * 90000000)); }
-  var defaults = { verified: false, name: 'اسمك', user: 'username', id: '', bio: '', followers: 0, following: 0, likes: 0, comments: 0, shares: 0, views: 0, avatar: '', cover: '', coverX: 50, coverY: 50, coverZ: 1 };
+  var defaults = { verified: false, name: 'اسمك', user: 'username', bio: '', followers: 0, following: 0, likes: 0, comments: 0, shares: 0, views: 0, avatar: '', cover: '', coverX: 50, coverY: 50, coverZ: 1 };
   var state = load();
   function load() {
     var s = {};
@@ -5085,14 +5074,8 @@ window.addEventListener('pageshow', function (e) {
       if (raw) { var o = JSON.parse(raw); for (var k2 in defaults) if (o[k2] !== undefined) s[k2] = o[k2]; }
     } catch (e) {}
     if (s.following === 18 || s.following === 24) s.following = 36;
-    /* المعرّف ثابت: يتولد مرة وحدة ويتخزن بشكل مستقل ولا يتغير أبداً */
-    var AKEY = 'zawiya-account-id', fixed = '';
-    try { fixed = localStorage.getItem(AKEY) || ''; } catch (e) {}
-    if (!/^\d{8}$/.test(fixed)) {
-      fixed = /^\d{8}$/.test(String(s.id || '')) ? String(s.id) : randomId();
-      try { localStorage.setItem(AKEY, fixed); } catch (e) {}
-    }
-    s.id = fixed; persist(s);
+    try { localStorage.removeItem('zawiya-account-id'); } catch (e) {}
+    persist(s);
     return s;
   }
   function persist(s) {
@@ -5133,7 +5116,6 @@ window.addEventListener('pageshow', function (e) {
   function render() {
     $('o-uname').textContent = state.user || 'username';
     $('o-name').textContent = state.name || 'اسمك'; $('o-uname').appendChild(vbEl());
-    $('o-id').textContent = 'ID: ' + state.id;
     $('o-bio').textContent = state.bio;
     $('o-bio').hidden = !state.bio;
     $('o-followers').textContent = fmt(state.followers);
@@ -12638,7 +12620,6 @@ window.addEventListener('pageshow', function (e) {
       setAvatar(ob.querySelector('.sp-lc.a .sp-av'), state.avatar);
       ob.querySelector('.sp-lc.a b').textContent = state.name || 'اسمك';
       ob.querySelector('.sp-lc.a small').textContent = '@' + spUser();
-      ob.querySelector('.sp-lc.a em').textContent = 'ID ' + state.id;
       ob.querySelector('.sp-lc.s small').textContent = '@' + spUser();
       var st = el('button', 'sp-b1 wide', 'ابدأ أشغالي بحسابي'); st.type = 'button'; st.addEventListener('click', swQuick);
       ob.appendChild(st); body.appendChild(ob); return;
@@ -12655,7 +12636,7 @@ window.addEventListener('pageshow', function (e) {
     var bnb = el('button', 'sw-bn', '<span>تغيير البنر</span>'); bnb.type = 'button'; bnb.setAttribute('aria-label', 'تغيير صورة البنر'); bnb.addEventListener('click', function () { bnOpen(function () { bnb.classList.toggle('has', !!(MYWORK && MYWORK.banner)); }); }); bnb.classList.toggle('has', !!w.banner);
     st2.appendChild(bnb);
     var lb = el('button', 'sp-lb', '<span class="sp-av"></span><span class="sp-lt"><b>مربوط بحسابك الرئيسي</b><small></small></span><span class="sp-lx" aria-hidden="true"></span>'); lb.type = 'button';
-    setAvatar(lb.querySelector('.sp-av'), state.avatar); lb.querySelector('small').textContent = '@' + spUser() + ' · ID ' + state.id;
+    setAvatar(lb.querySelector('.sp-av'), state.avatar); lb.querySelector('small').textContent = '@' + spUser();
     lb.addEventListener('click', function () { var t = document.querySelector('.tab[data-view="me"]'); if (t) t.click(); });
     body.appendChild(lb);
     body.appendChild(el('div', 'sp-stat', '<span><b>' + w.items.length + '</b><small>شغل</small></span><span><b>' + (w.req || 0) + '</b><small>طلب</small></span><span><b>—</b><small>تقييم</small></span>'));
@@ -14524,7 +14505,7 @@ window.addEventListener('pageshow', function (e) {
       var w = el('div', 'qr-wrap', '<div class="qr-card"></div><div class="qr-id"><b></b><span></span></div><div class="qr-url"></div>');
       w.querySelector('.qr-card').innerHTML = qrSvg(url);
       w.querySelector('b').textContent = nm;
-      w.querySelector('.qr-id span').textContent = '@' + (state.user || 'username') + ' · ID ' + state.id;
+      w.querySelector('.qr-id span').textContent = '@' + (state.user || 'username');
       w.querySelector('.qr-url').textContent = url;
       sheet.appendChild(w);
       var bt = el('div', 'mng-btns', '<button class="pri" data-a="share">مشاركة</button><button data-a="copy">نسخ الرابط</button>');
@@ -14688,16 +14669,13 @@ window.addEventListener('pageshow', function (e) {
     me.querySelector('.st-share').addEventListener('click', openShare);
     setAvatar(me.querySelector('.av'), state.avatar);
     me.querySelector('b').textContent = state.name || 'اسمك';
-    me.querySelector('small').textContent = '@' + (state.user || 'username') + ' · ID ' + state.id;
+    me.querySelector('small').textContent = '@' + (state.user || 'username');
     stBody.appendChild(me);
 
     stBody.appendChild(stSec('الحساب', [
       stRowLink('user', 'تعديل الملف الشخصي', '', function () { closeSettings(); setTimeout(openSheet, 260); }),
       stRowLink('mail', 'البريد الإلكتروني', '', function () { closeSettings(); setTimeout(function () { window.__emch(); }, 260); }),
       stRowLink('key', 'تغيير كلمة السر', '', function () { closeSettings(); setTimeout(function () { window.__pwch(); }, 260); }),
-      stRowLink('id', 'المعرّف ID', state.id, function () {
-        try { navigator.clipboard.writeText(String(state.id)).then(function () { toast('اننسخ المعرّف'); }, function () { toast('ID: ' + state.id); }); } catch (e) { toast('ID: ' + state.id); }
-      }),
       stRowToggle('lock', 'حساب خاص', 'بس المشتركين يشوفون منشوراتك', 'priv'),
       (function () { var b = stRowToggle('spot', 'إغلاق صفحة الشغل والإعلانات', 'تختفي من يمين صفحة أنا وما تظهر لك', 'spOff'); b.addEventListener('click', function () { applySpOff(); toast(sets.spOff ? 'انغلقت صفحة الشغل والإعلانات' : 'رجعت صفحة الشغل والإعلانات'); }); return b; })()
     ]));
@@ -14810,7 +14788,6 @@ window.addEventListener('pageshow', function (e) {
     try { localStorage.removeItem(PKEY); } catch (e) {}
     try { localStorage.removeItem('yw-registered'); } catch (e) {}
     for (var k in defaults) state[k] = defaults[k];
-    state.id = randomId();
     ACCT_GEN++;
     myPosts = []; myFeed = []; MY_SH.length = 0; myVideos.length = 0;
     try { renderMyTiles(); } catch (e) {}
