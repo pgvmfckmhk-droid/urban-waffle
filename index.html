@@ -16120,9 +16120,11 @@ window.addEventListener('pageshow', function (e) {
     bar.appendChild(w);
   }
   function jFail(msg) { try { toast(msg); var s = $('lv-sub'); if (s) s.textContent = '⚠️ ' + msg; } catch (e) {} }
-  function jErrText(err) {
+  function jErrText(err, body) {
     var st = err && err.context && err.context.status;
-    if (st === 503) return 'البث بالفيديو غير مفعّل: أسرار JaaS ناقصة في Supabase';
+    if (body && body.missing && body.missing.length) return 'الأسرار الناقصة في Supabase: ' + body.missing.join('، ');
+    if (body && body.error === 'bad key') return 'المفتاح الخاص JAAS_PRIVATE_KEY غير صالح: أعد لصقه كامل';
+    if (st === 503) return 'الدالة رجعت 503: إما أسرار JaaS ناقصة أو الدالة فيها خطأ تشغيل (شوف Logs)';
     if (st === 401) return 'الدالة رفضت الدخول: أطفئ Verify JWT';
     if (st === 404) return 'دالة jaas-token غير موجودة في Supabase';
     if (st === 403) return 'ما تقدر تدخل هذا البث';
@@ -16136,7 +16138,12 @@ window.addEventListener('pageshow', function (e) {
     var seq = jSeq;
     sb.functions.invoke('jaas-token', { body: { action: role, host_id: hostUid, name: String((state && state.name) || '').slice(0, 40) } }).then(function (r) {
       if (seq !== jSeq) return;
-      if (r.error || !r.data || !r.data.jwt) { jFail(jErrText(r.error)); return; }
+      if (r.error || !r.data || !r.data.jwt) {
+        var er = r.error;
+        if (er && er.context && typeof er.context.json === 'function') { er.context.json().then(function (b) { if (seq === jSeq) jFail(jErrText(er, b)); }, function () { if (seq === jSeq) jFail(jErrText(er)); }); }
+        else jFail(jErrText(er));
+        return;
+      }
       var d = r.data;
       return jLoad(d.appId).then(function () {
         if (seq !== jSeq) return;
