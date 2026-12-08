@@ -7393,24 +7393,12 @@ window.addEventListener('pageshow', function (e) {
     if (it.mine) { card.classList.add('mine'); setAvatar(card.querySelector('.fav'), state.avatar); }
     return card;
   }
-  function appendFeed() {
-    var feed = $('feed'), frag = document.createDocumentFragment();
-    if (feedQuery) {
-      if (feedN > 0) return;
-      var found = 0;
-      for (var n = 0; n < 240 && found < 30; n++) { var it = mkFeed(n); if (feedMatches(it)) { frag.appendChild(feedCard(it)); found++; } }
-      feedN = 240;
-    } else {
-      var added = 0, k = feedN;
-      while (added < 8 && k < feedN + 80) { var it2 = mkFeed(k++); if (feedMatches(it2)) { frag.appendChild(feedCard(it2)); added++; } }
-      feedN = k;
-    }
-    feed.appendChild(frag);
-  }
-  function fillFeed() {
-    var guard = 0;
-    while (!feedQuery && guard++ < 4 && $('fsent').getBoundingClientRect().top < homeView.getBoundingClientRect().bottom + 800) appendFeed();
-  }
+  /* شلنا تعبئة الرئيسية بمنشورات وهمية (mkFeed) بالكامل - الفيد الحين يعرض بس منشورات حقيقية
+     (REAL_FEED من قاعدة البيانات) ومنشوراتك انت، عن طريق liveFeed() فوق. ما فيه تمرير لا نهائي
+     لمحتوى وهمي بعد كذا، فخلينا appendFeed/fillFeed بدون أي تأثير (مبقّينها عشان الكود اللي ينادي
+     عليها بأماكن ثانية ما ينكسر) وأخفينا مؤشر "تحميل المزيد" نهائياً لأنه ما فيه شي وهمي يتحمّل. */
+  function appendFeed() {}
+  function fillFeed() {}
   function renderFeed(keepScroll) {
     var raw = $('hq').value;
     feedQuery = norm(raw);
@@ -7418,11 +7406,10 @@ window.addEventListener('pageshow', function (e) {
     $('feed').innerHTML = '';
     feedN = 0;
     liveFeed().forEach(function (m) { if (feedMatches(m)) $('feed').appendChild(feedCard(m)); });
-    appendFeed();
+    $('hq-empty').textContent = feedQuery ? 'ما لقينا نتائج' : 'ما فيه منشورات للحين. تابع حسابات عشان تشوف منشوراتها هنا.';
     $('hq-empty').hidden = $('feed').children.length > 0;
-    $('fsent').hidden = !!feedQuery || !$('feed').children.length;
+    $('fsent').hidden = true;
     if (!keepScroll) homeView.scrollTop = 0;
-    fillFeed();
   }
   var myFeed = [], cmpCtx = null, txtN = 0, REPOSTED = {};
   var tpvPost = null;
