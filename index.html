@@ -15553,6 +15553,7 @@ window.addEventListener('pageshow', function (e) {
 
   var meTab = document.querySelector('.tab[data-view="me"]'), meLast = 0;
   function setMeMode(on) {
+    if (!meTab) return;
     meTab.classList.toggle('is-set', on);
     meTab.querySelector('span').textContent = on ? 'الإعدادات' : 'أنا';
     meTab.setAttribute('aria-label', on ? 'الإعدادات' : 'أنا');
