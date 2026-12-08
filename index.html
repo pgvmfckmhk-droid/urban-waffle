@@ -5661,15 +5661,20 @@ window.addEventListener('pageshow', function (e) {
   function rebakeAvatar() {
     if (!draft) return;
     if (!draft.avatarRaw) { draft.avatar = ''; return; }
-    var d = bakeAvatarFromImg($('e-avatar-img'), draft.avatarX, draft.avatarY, draft.avatarZ, 320);
-    if (d) draft.avatar = d;
+    /* avatarRaw ممكن يكون رابط حقيقي (https) لو المستخدم ما بدّل صورته من قبل - نحاول نعيد
+       رسمها بالكانفس عشان القص/الزوم، لكن لو صار خطأ أمان (canvas tainted لعدم وجود CORS)
+       نتجاهله بهدوء ونخلي draft.avatar زي ما هو (الرابط الأصلي) بدل ما نكسر باقي الكود. */
+    try {
+      var d = bakeAvatarFromImg($('e-avatar-img'), draft.avatarX, draft.avatarY, draft.avatarZ, 320);
+      if (d) draft.avatar = d;
+    } catch (e) {}
   }
   function paintAvatarEdit() {
     if (!draft) return;
     var pv = $('avatar-prev'), img = $('e-avatar-img'), has = !!draft.avatarRaw;
     pv.classList.toggle('has', has); $('ap-hint').hidden = !has; $('avatar-zoom').hidden = !has;
     $('ap-ph').innerHTML = has ? '' : SILHOUETTE;
-    if (has) { img.src = draft.avatarRaw; img.hidden = false; } else { img.hidden = true; img.removeAttribute('src'); }
+    if (has) { if (/^https?:/.test(draft.avatarRaw)) img.crossOrigin = 'anonymous'; else img.removeAttribute('crossorigin'); img.src = draft.avatarRaw; img.hidden = false; } else { img.hidden = true; img.removeAttribute('src'); }
     $('avatar-z').value = String(draft.avatarZ || 1);
     placeCover(img, pv, draft.avatarX, draft.avatarY, draft.avatarZ);
     if (has && img.complete) rebakeAvatar();
@@ -5782,12 +5787,26 @@ window.addEventListener('pageshow', function (e) {
   });
   function syncProfileToServer() {
     if (!sb || !window.authUser) return;
-    function doUpsert(avatarUrl, coverUrl) {
-      sb.from('profiles').upsert({ id: window.authUser.id, name: state.name, username: state.user, bio: state.bio || '', avatar_url: avatarUrl || null, cover_url: coverUrl || null }).then(function (r) {
+    function doUpsert(avatarRes, coverRes) {
+      var row = { id: window.authUser.id, name: state.name, username: state.user, bio: state.bio || '' };
+      /* لو رفع صورة جديدة فشل (نت متقطع مثلاً) ما نرسل avatar_url/cover_url أبداً، عشان
+         ما نصفّر القيمة المحفوظة بقاعدة البيانات من قبل بالغلط. نرسلها بس لو عندنا رابط
+         فعلي (رفع ناجح) أو الصورة أصلاً ما كانت تحتاج رفع (رابط https جاهز من قبل). */
+      if (avatarRes.ok) row.avatar_url = avatarRes.url || null;
+      if (coverRes.ok) row.cover_url = coverRes.url || null;
+      sb.from('profiles').upsert(row).then(function (r) {
         if (r.error) {
           if (r.error.code === '23505' || /duplicate|unique/i.test(r.error.message || '')) toast('اسم المستخدم "@' + state.user + '" مستخدم من حساب ثاني. غيّره من تعديل الملف الشخصي.');
           else toast('تعذر مزامنة الملف: ' + r.error.message);
+          return;
         }
+        /* نستبدل نسخة الصورة المحلية الثقيلة (data: base64) برابط التخزين النحيف بعد
+           نجاح الرفع، عشان ما تتكدس نسخ base64 ضخمة في localStorage وتسبب فشل/تلف
+           بالحفظ المحلي لاحقاً (وهذا كان سبب اختفاء الصورتين عند صاحب الحساب نفسه بس). */
+        var changed = false;
+        if (avatarRes.ok && avatarRes.url && avatarRes.url !== state.avatar) { state.avatar = avatarRes.url; changed = true; }
+        if (coverRes.ok && coverRes.url && coverRes.url !== state.cover) { state.cover = coverRes.url; changed = true; }
+        if (changed) { try { render(); } catch (e) {} persist(); }
       });
     }
     function uploadIfNeeded(val, tag, cb) {
@@ -5795,15 +5814,15 @@ window.addEventListener('pageshow', function (e) {
         fetch(val).then(function (res) { return res.blob(); }).then(function (blob) {
           var path = window.authUser.id + '/' + tag + '-' + Date.now() + '.jpg';
           return mediaStore().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
-            if (up.error) { cb(null); return; }
-            cb(mediaStore().getPublicUrl(path).data.publicUrl);
+            if (up.error) { cb({ ok: false }); return; }
+            cb({ ok: true, url: mediaStore().getPublicUrl(path).data.publicUrl });
           });
-        }).catch(function () { cb(null); });
-      } else cb(val || null);
+        }).catch(function () { cb({ ok: false }); });
+      } else cb({ ok: true, url: val || null });
     }
-    uploadIfNeeded(state.avatar, 'avatar', function (avatarUrl) {
-      uploadIfNeeded(state.cover, 'cover', function (coverUrl) {
-        doUpsert(avatarUrl, coverUrl);
+    uploadIfNeeded(state.avatar, 'avatar', function (avatarRes) {
+      uploadIfNeeded(state.cover, 'cover', function (coverRes) {
+        doUpsert(avatarRes, coverRes);
       });
     });
   }
@@ -15169,11 +15188,16 @@ window.addEventListener('pageshow', function (e) {
         try { renderMyVideos(); } catch (e) {}
       }
       authUser = session.user; window.authUser = authUser;
-      sb.from('profiles').select('name,username,verified').eq('id', authUser.id).maybeSingle().then(function (r) {
+      sb.from('profiles').select('name,username,verified,avatar_url,cover_url').eq('id', authUser.id).maybeSingle().then(function (r) {
         if (r.data && r.data.username) {
           state.name = r.data.name || state.name;
           state.user = r.data.username || state.user;
           state.verified = !!r.data.verified;
+          /* لو الصورتين عندنا محلياً فاضيتين (أول دخول على جهاز جديد، أو تلف/امتلأ تخزين المتصفح)
+             نرجّعهم من قاعدة البيانات - هذا يصلّح اختفاء صورة الملف/الغلاف عند صاحب الحساب نفسه
+             حتى لو انحذف أو تعطّب المخزون المحلي، بدل ما يضلوا فاضيين للأبد. */
+          if (!state.avatar && r.data.avatar_url) state.avatar = r.data.avatar_url;
+          if (!state.cover && r.data.cover_url) state.cover = r.data.cover_url;
           try { render(); renderAll(true); } catch (e) {}
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
