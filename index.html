@@ -5049,7 +5049,7 @@ window.addEventListener('pageshow', function (e) {
     } catch (e) {}
   }
   /* لوحة تشخيص - معطّلة بالإصدار النهائي (تطبع بالـ console فقط) */
-  var __dbgPanel = null, __dbgLines = [], __dbgOn = false;
+  var __dbgPanel = null, __dbgLines = [], __dbgOn = true;
   function dbgShow(msg) {
     try { console.log('[dbg]', msg); } catch (e) {}
     if (!__dbgOn) return;
@@ -5063,6 +5063,14 @@ window.addEventListener('pageshow', function (e) {
       __dbgPanel.textContent = __dbgLines.join('\n');
     } catch (e) {}
   }
+  /* لوحة تشخيص مؤقتة: تلتقط أي خطأ جافاسكربت أو وعد مرفوض بدون معالجة وتعرضه فوراً بالأسفل،
+     عشان نكتشف سبب أي عطل صامت (زي زر ما يستجيب) بدل ما نخمّن. */
+  window.addEventListener('error', function (e) {
+    try { dbgShow('💥 JS ERROR: ' + (e.message || '') + ' @ ' + (e.filename || '') + ':' + (e.lineno || '') + ':' + (e.colno || '')); } catch (e2) {}
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    try { dbgShow('💥 PROMISE REJECTION: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason))); } catch (e2) {}
+  });
   /* حالة الحظر والبلاغات (تُعرَّف بدري لأن القوائم تستعملها وقت التشغيل) */
   var BLK = [], RPTS = [], HID_SET = {};
   var RPT_DOTS = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/></svg>';
