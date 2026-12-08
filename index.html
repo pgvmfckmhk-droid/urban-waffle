@@ -1331,10 +1331,7 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 /* رسائلك إنت (out) يمين الشاشة، ورسائل الطرف الثاني (in) يسارها - نفس عادة تطبيقات المحادثة
    المعروفة بالعربي، بدل ما كانت معكوسة. */
 .bub.in { align-self: flex-end; background: var(--surface-2); border-radius: 18px; border-start-end-radius: 4px; }
-/* فقاعة رسائلك بلون "يو وورلد" البرتقالي المميز، بدل الأسود العام المستنسخ من تطبيقات
-   المحادثة المعروفة - هوية بصرية خاصة بالموقع. */
-.bub.out { align-self: flex-start; background: var(--orange); color: #fff; border-radius: 18px; border-start-start-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-.bub.out .bt { opacity: .82; }
+.bub.out { align-self: flex-start; background: var(--fg); color: var(--on-fg); border-radius: 18px; border-start-start-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .bub .bt { display: block; margin-top: 2px; font-size: 11px; opacity: 0.6; text-align: end; }
 .post { padding: 14px; border-radius: var(--r-m); background: var(--surface); box-shadow: 0 0 0 1px var(--hair); display: grid; gap: 10px; }
 .post .pa { display: block; aspect-ratio: 16 / 9; border-radius: var(--r-s); overflow: hidden; background: var(--surface-2); }
@@ -6035,28 +6032,52 @@ window.addEventListener('pageshow', function (e) {
       sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', uids).then(function (rp) {
         var prof = {}; (rp.data || []).forEach(function (q) { prof[q.id] = q; });
         var keep = rows.filter(function (p) { return !(window.authUser && p.user_id === window.authUser.id); });
-        loadRealThreadParts(keep.map(function (p) { return p.id; }), function (partsMap) {
-          REAL_FEED = keep.map(function (p, idx) {
-            var pr = prof[p.user_id] || {};
-            var by = [pr.name || pr.username || 'مستخدم', pr.username || '', 0];
-            var parts = partsMap[p.id];
-            return {
-              kind: parts && parts.length ? 'thread' : 'flash', realPostId: p.id, authorId: p.user_id,
-              by: by,
-              avatarUrl: pr.avatar_url || '', verified: !!pr.verified,
-              text: p.caption || '',
-              replies: parts ? parts.map(function (t) { return { real: true, mine: false, n: by[0], avatarUrl: pr.avatar_url || '', text: t }; }) : [],
-              img: p.kind === 'photo' ? p.media_url : null,
-              time: agoText(Date.parse(p.created_at)), ts: Date.parse(p.created_at) || 0,
-              art: false, n: 500000 + idx,
-              counts: { c: 0, s: 0, l: 0, v: p.view_count || 0 }
-            };
+        var ids = keep.map(function (p) { return p.id; });
+        /* خوارزمية ترتيب حقيقية للرئيسية: نجيب عدد اللايكات والتعليقات الفعلي لكل منشور دفعة
+           وحدة (مو رقم وهمي)، ونحسب "نقطة سخونة" تجمع التفاعل الحقيقي مع حداثة المنشور -
+           نفس فكرة خوارزميات الترتيب المعروفة (منشور حديث بتفاعل عالي يسبق منشور أقدم وتفاعله أقل)
+           بدل الترتيب الزمني البحت. */
+        function bulkCount(table, done) {
+          if (!ids.length) { done({}); return; }
+          sb.from(table).select('post_id').in('post_id', ids).then(function (rr) {
+            var m = {}; (rr.data || []).forEach(function (x) { m[x.post_id] = (m[x.post_id] || 0) + 1; });
+            done(m);
+          }, function () { done({}); });
+        }
+        loadRealThreadParts(ids, function (partsMap) {
+          bulkCount('post_likes', function (likeMap) {
+            bulkCount('post_comments', function (cmMap) {
+              REAL_FEED = keep.map(function (p, idx) {
+                var pr = prof[p.user_id] || {};
+                var by = [pr.name || pr.username || 'مستخدم', pr.username || '', 0];
+                var parts = partsMap[p.id];
+                var likes = likeMap[p.id] || 0, cms = cmMap[p.id] || 0;
+                return {
+                  kind: parts && parts.length ? 'thread' : 'flash', realPostId: p.id, authorId: p.user_id,
+                  by: by,
+                  avatarUrl: pr.avatar_url || '', verified: !!pr.verified,
+                  text: p.caption || '',
+                  replies: parts ? parts.map(function (t) { return { real: true, mine: false, n: by[0], avatarUrl: pr.avatar_url || '', text: t }; }) : [],
+                  img: p.kind === 'photo' ? p.media_url : null,
+                  time: agoText(Date.parse(p.created_at)), ts: Date.parse(p.created_at) || 0,
+                  art: false, n: 500000 + idx,
+                  counts: { c: cms, s: 0, l: likes, v: p.view_count || 0 }
+                };
+              });
+              if (cb) cb(REAL_FEED);
+            });
           });
-          if (cb) cb(REAL_FEED);
         });
       }).catch(function () { REAL_FEED = []; if (cb) cb(REAL_FEED); });
     }).catch(function () { REAL_FEED = []; if (cb) cb(REAL_FEED); });
   }
+  /* زائر بدون تسجيل دخول: نجيب له منشورات الرئيسية الحقيقية من الكل (نفس خوارزمية الترتيب)
+     عشان يتصفح محتوى حقيقي فوراً، بدون ما نطلب منه تسجيل دخول. يحتاج قاعدة بيانات تسمح
+     بقراءة الجداول دي للزوار (RLS) - لو ما فيها صلاحية بترجع فاضية بهدوء بدون ما تكسر الموقع. */
+  window.enterGuestMode = function () {
+    if (window.__guestLoaded) return; window.__guestLoaded = true;
+    try { loadGlobalFeedPosts(function () { try { renderFeed(true); } catch (e) {} }); } catch (e) {}
+  };
   /* ---------- حالة البث الحقيقية: مين شغّال لايف الآن (حضور فقط، بدون فيديو حقيقي) ---------- */
   var REAL_LIVE = {};
   function paintRealLiveAll() { try { renderItems(); } catch (e) {} try { if (typeof updateBadges === 'function') {} } catch (e) {} try { var top = upfStack[upfStack.length - 1]; if (top && top.real && !upfEl.hidden) upfRender(); } catch (e) {} }
@@ -7355,6 +7376,7 @@ window.addEventListener('pageshow', function (e) {
     var rkey = it.by[1] + '|' + String(it.text).slice(0, 60);
     if (REPOSTED[rkey]) { bR.setAttribute('aria-pressed', 'true'); bR.querySelector('span').textContent = fmtK(Math.round(c.s * 0.6) + 1); }
     bR.addEventListener('click', function () {
+      if (it.realPostId && !(sb && window.authUser)) { window.requireAuth(); return; }
       var on = bR.getAttribute('aria-pressed') !== 'true';
       bR.setAttribute('aria-pressed', String(on));
       if (it.realPostId && sb && window.authUser) {
@@ -7377,6 +7399,7 @@ window.addEventListener('pageshow', function (e) {
       if (typeof renderFeed === 'function') renderFeed(true);
     });
     bL.addEventListener('click', function () {
+      if (it.realPostId && !(sb && window.authUser)) { window.requireAuth(); return; }
       var on = bL.getAttribute('aria-pressed') !== 'true';
       bL.setAttribute('aria-pressed', String(on));
       if (it.realPostId && sb && window.authUser) {
@@ -7449,11 +7472,20 @@ window.addEventListener('pageshow', function (e) {
       remove: function () { var i = myPosts.indexOf(p); if (i > -1) myPosts.splice(i, 1); closeTxt(); renderMyTiles(); renderAll(true); }
     });
   });
+  /* خوارزمية "السخونة": تجمع التفاعل الحقيقي (لايكات + تعليقات بوزن أعلى) مع عامل تلاشي
+     حسب عمر المنشور بالساعات - منشور حديث بتفاعل عالي يسبق منشور أقدم وتفاعله أقل، ونفس
+     المنشور تضعف نقطته تدريجياً كل ما كبر بالعمر حتى لو ما تغيّر تفاعله. تُحسب كل مرة
+     بدل ما تُخزّن مرة وحدة، عشان الترتيب يبقى طازج مع مرور الوقت. */
+  function hotScoreOf(it) {
+    var ageH = Math.max(0, (Date.now() - (it.ts || Date.now())) / 3600000);
+    var likes = (it.counts && it.counts.l) || 0, cms = (it.counts && it.counts.c) || 0;
+    return (1 + likes + cms * 3) / Math.pow(ageH + 2, 1.35);
+  }
   function liveFeed() {
     myFeed = myFeed.filter(function (m) { return !m.post || myPosts.indexOf(m.post) > -1; });
     myFeed.forEach(function (m) { if (m.post) m.text = m.post.cap; if (!m.ts) m.ts = Date.now(); });
     var others = REAL_FEED.filter(function (r) { return !(window.authUser && r.authorId === window.authUser.id); });
-    return others.concat(myFeed).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    return others.concat(myFeed).sort(function (a, b) { return hotScoreOf(b) - hotScoreOf(a); });
   }
   var RP_T = ['فكرة حلوة، شكرًا على المشاركة', 'أتفق معك تمامًا', 'جربتها قبل وطلعت ممتازة', 'ممكن توضح أكثر؟', 'هذا بالضبط اللي كنت أدور عليه', 'Love this, well said', 'Great point, thanks for sharing', 'يعطيك العافية'];
   var rpgCur = null;
@@ -7547,6 +7579,7 @@ window.addEventListener('pageshow', function (e) {
   $('rpg-in').addEventListener('input', function () { $('rpg-go').disabled = !$('rpg-in').value.trim(); });
   $('rpg-bar').addEventListener('submit', function (e) {
     e.preventDefault(); var t = $('rpg-in').value.trim(); if (!t || !rpgCur) return;
+    if (rpgCur.it.realPostId && !(sb && window.authUser)) { window.requireAuth(); return; }
     rpgAdd(rpgCur.it, rpgCur.card, t); $('rpg-in').value = ''; $('rpg-go').disabled = true;
   });
   function openCmp(ctx) {
@@ -7631,7 +7664,7 @@ window.addEventListener('pageshow', function (e) {
     cmpImg = null;
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('cmp').hidden) closeCmp(); });
-  $('hcomp').addEventListener('click', function () { openCmp({}); });
+  $('hcomp').addEventListener('click', function () { window.requireAuth(function () { openCmp({}); }); });
   renderFeed(true);
 
   var hTimer;
@@ -9865,7 +9898,7 @@ window.addEventListener('pageshow', function (e) {
   var PAGES = ['me', 'info', 'follow', 'home'];
   var tabs = [].slice.call(document.querySelectorAll('.tab'));
   var pager = document.querySelector('.scroll');
-  var currentPage = 'me';
+  var currentPage = 'info';
   var navIntent = false;
   function setActive(id) {
     if (typeof ntDot === 'function') ntDot(id, false);
@@ -9893,8 +9926,10 @@ window.addEventListener('pageshow', function (e) {
     $('v-' + id).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest', inline: 'start' });
     setActive(id);
   }
-  function homePage() { var m = $('v-me'); if (m) pager.scrollLeft = pager.scrollLeft + (m.getBoundingClientRect().left - pager.getBoundingClientRect().left); }
-  homePage(); setTimeout(homePage, 60); window.addEventListener('load', homePage); window.addEventListener('resize', function () { if (currentPage === 'me') homePage(); });
+  /* نفتح الموقع على شورت SYW مباشرة (زي تيك توك)، مو على "أنا"، عشان الزائر يشوف محتوى فوراً. */
+  function homePage() { var m = $('v-' + currentPage); if (m) pager.scrollLeft = pager.scrollLeft + (m.getBoundingClientRect().left - pager.getBoundingClientRect().left); }
+  homePage(); setTimeout(homePage, 60); window.addEventListener('load', homePage); window.addEventListener('resize', homePage);
+  setActive(currentPage);
   var pagerRaf = 0;
   pager.addEventListener('scroll', function () {
     if (pagerRaf) return;
@@ -9912,6 +9947,12 @@ window.addEventListener('pageshow', function (e) {
   tabs.forEach(function (t) {
     t.addEventListener('click', function () {
       var id = t.getAttribute('data-view');
+      /* صفحتا "أنا" و"عالمك" محتواهم شخصي (ملفك، رسائلك، قصص اللي تتابعهم) فيضلوا يحتاجون
+         تسجيل دخول حتى بوضع الزائر - كل شي ثاني (الشورت والرئيسية) مفتوح بدون تسجيل. */
+      if ((id === 'me' || id === 'follow') && !(sb && window.authUser)) {
+        window.requireAuth(function () { show(id); });
+        return;
+      }
       if (id === 'follow') {
         var nw = Date.now();
         if (nw - followLast < 450 && finApi) { followLast = 0; show('follow'); finApi.open(); return; }
@@ -14388,12 +14429,13 @@ window.addEventListener('pageshow', function (e) {
   function realProfileRender(c) {
     var body = $('upf-body'), uid = c.otherId || c.id;
     /* الخصوصية: لو الحساب مقفل وما نتابعه، نمنع عرض منشوراته وشورتاته وفيديوهاته وأوسمته */
-    var profileLocked = false, profileLockReady = (!sb || !uid || uid === window.authUser.id), profileLockWaiters = [];
+    var profileLocked = false, profileLockReady = (!sb || !uid || uid === (window.authUser && window.authUser.id)), profileLockWaiters = [];
     function whenPrivacyKnown(fn) { if (profileLockReady) fn(profileLocked); else profileLockWaiters.push(fn); }
     if (!profileLockReady) {
       sb.from('profiles').select('is_private').eq('id', uid).maybeSingle().then(function (rp) {
         var priv = !!(rp.data && rp.data.is_private);
         if (!priv) { profileLocked = false; profileLockReady = true; profileLockWaiters.forEach(function (f) { f(false); }); profileLockWaiters = []; return; }
+        if (!window.authUser) { profileLocked = true; profileLockReady = true; profileLockWaiters.forEach(function (f) { f(true); }); profileLockWaiters = []; return; }
         sb.from('follows').select('follower_id').eq('follower_id', window.authUser.id).eq('following_id', uid).maybeSingle().then(function (rf) {
           profileLocked = !rf.data; profileLockReady = true;
           profileLockWaiters.forEach(function (f) { f(profileLocked); }); profileLockWaiters = [];
@@ -14418,7 +14460,7 @@ window.addEventListener('pageshow', function (e) {
       rbell.setAttribute('aria-label', (rbellOn ? 'إيقاف تنبيهات ' : 'تفعيل تنبيهات ') + c.n);
       rbell.innerHTML = BELL_ICO;
     }
-    if (sb && uid && uid !== window.authUser.id) {
+    if (sb && uid && window.authUser && uid !== window.authUser.id) {
       paintRBell();
       sb.from('post_subscriptions').select('subscriber_id').eq('subscriber_id', window.authUser.id).eq('target_id', uid).maybeSingle().then(function (r) { rbellOn = !!r.data; paintRBell(); });
       rbell.addEventListener('click', function () {
@@ -14467,7 +14509,7 @@ window.addEventListener('pageshow', function (e) {
     var mini = el('div', 'pact upf-mini');
     var fb = el('button', 'pbtn add', ADD_ICO); fb.setAttribute('aria-label', 'إضافة');
     var mb = el('button', 'pbtn', ZAJ_ICO); mb.setAttribute('aria-label', 'راسله');
-    mb.addEventListener('click', function (e) { e.stopPropagation(); closeUpf(); openMsgs(); openThread(c); });
+    mb.addEventListener('click', function (e) { e.stopPropagation(); if (!(sb && window.authUser)) { window.requireAuth(); return; } closeUpf(); openMsgs(); openThread(c); });
     mini.appendChild(fb); mini.appendChild(mb); arow.appendChild(mini);
     var st = el('div', 'stats upf-st'), inner2 = el('div', 'inner');
     function statBox(lbl) { var b = el('div', 'stat'), s = el('span', 'num'); s.textContent = '0'; b.appendChild(s); var l = el('span', 'lbl'); l.textContent = lbl; b.appendChild(l); return b; }
@@ -14554,10 +14596,13 @@ window.addEventListener('pageshow', function (e) {
         fb.innerHTML = on ? OK_ICO : ADD_ICO; fb.className = 'pbtn' + (on ? ' on' : ' add'); fb.setAttribute('aria-pressed', String(on));
         fb.setAttribute('aria-label', amFollowing ? 'تمت الإضافة' : (theyFollowMe ? 'يتابعك' : 'إضافة'));
       }
-      sb.from('follows').select('follower_id').eq('follower_id', window.authUser.id).eq('following_id', uid).maybeSingle().then(function (r) { amFollowing = !!r.data; paintFollow(); });
-      sb.from('follows').select('follower_id').eq('follower_id', uid).eq('following_id', window.authUser.id).maybeSingle().then(function (r) { theyFollowMe = !!r.data; paintFollow(); });
+      if (window.authUser) {
+        sb.from('follows').select('follower_id').eq('follower_id', window.authUser.id).eq('following_id', uid).maybeSingle().then(function (r) { amFollowing = !!r.data; paintFollow(); });
+        sb.from('follows').select('follower_id').eq('follower_id', uid).eq('following_id', window.authUser.id).maybeSingle().then(function (r) { theyFollowMe = !!r.data; paintFollow(); });
+      } else { paintFollow(); }
       fb.addEventListener('click', function (e) {
         e.stopPropagation();
+        if (!(sb && window.authUser)) { window.requireAuth(); return; }
         if (amFollowing) { amFollowing = false; paintFollow(); sb.from('follows').delete().eq('follower_id', window.authUser.id).eq('following_id', uid).then(refreshFollowerCount); }
         else { amFollowing = true; paintFollow(); sb.from('follows').insert({ follower_id: window.authUser.id, following_id: uid }).then(function (r) { refreshFollowerCount(); if (!r.error) notifyUser(uid, 'follow', 'بدأ يتابعك'); }); }
       });
@@ -15303,8 +15348,29 @@ window.addEventListener('pageshow', function (e) {
     window.__auth = { show: showAuth };
     $('lg-btn').addEventListener('click', function () { showAuth('login'); });
     $('lg-new').addEventListener('click', function () { pic = ''; $('au-pv').innerHTML = SILHOUETTE; ['au-em','au-pw','su-em','su-pw','au-code','au-nm','au-us'].forEach(function (i) { $(i).value = ''; }); window.__bdReset(); $('au-ag').checked = false; syncC(); syncP(); showAuth('new'); });
-    function showWelcome() { authResolved = true; AUTH_SETTLED = true; if (window.seedDemoBadgeGifts) window.seedDemoBadgeGifts(); $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
+    function showWelcome() {
+      /* زائر بدون تسجيل دخول: نخلي الموقع يفتح ويتصفح عادي (شورت/الرئيسية) بدل ما نحجبه بشاشة
+         تسجيل دخول إجبارية - زي تيك توك ويوتيوب. شاشة الدخول نفسها تفتح بس لما يحاول يسوي
+         إجراء يحتاج حساب (لايك، تعليق، متابعة، نشر، رسالة) عن طريق requireAuth()، أو لما يضغط
+         تبويب "أنا"/"عالمك" اللي يضلوا يحتاجون تسجيل دخول. */
+      authResolved = true; AUTH_SETTLED = true;
+      window.authUser = null; window.isGuest = true;
+      if (window.seedDemoBadgeGifts) window.seedDemoBadgeGifts();
+      $('au-art').innerHTML = storyArt(8800, 4, 8); step('welcome');
+      au.hidden = true; $('login').hidden = true;
+      try { if (window.enterGuestMode) window.enterGuestMode(); } catch (e) {}
+    }
     window.showWelcome = showWelcome;
+    /* بوابة الدخول: أي إجراء يحتاج حساب يمر من هنا. لو فيه جلسة دخول ينفذ الإجراء فوراً، غير
+       كذا يفتح شاشة الدخول ويحفظ الإجراء عشان يكمله تلقائياً بعد ما يسجل/يدخل. */
+    window.requireAuth = function (cb, msg) {
+      if (sb && window.authUser) { if (cb) cb(); return true; }
+      window.__pendingAuthCb = (typeof cb === 'function') ? cb : null;
+      toast(msg || 'سجّل دخولك عشان تكمل هالخطوة');
+      $('au-art').innerHTML = storyArt(8800, 4, 8); step('welcome');
+      au.hidden = false; $('login').hidden = true;
+      return false;
+    };
     var authResolved = false;
     function handleSession(session, isFresh) {
       authResolved = true; AUTH_SETTLED = true;
@@ -15335,7 +15401,9 @@ window.addEventListener('pageshow', function (e) {
           try { render(); renderAll(true); } catch (e) {}
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
+          window.isGuest = false;
           au.hidden = true; $('login').hidden = true;
+          if (window.__pendingAuthCb) { var _pAuthCb = window.__pendingAuthCb; window.__pendingAuthCb = null; try { _pAuthCb(); } catch (e) {} }
           loadMyBlocks(); loadMySettings(); loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
           loadPendingBadges(); setupRealtimeBadges(); loadMyRealBadges();
           loadRealGroups(); setupRealtimeGroupMessages();
@@ -16857,14 +16925,19 @@ window.addEventListener('pageshow', function (e) {
     var ix = +node.getAttribute('data-ix'), it = shvItems[ix];
     var rb = e.target.closest('.shr-b'), au = e.target.closest('.shv-a'), ad = e.target.closest('.shr-add');
     if (au) { if (it.mine) { closeShv(); var tm = document.querySelector('.tab[data-view="me"]'); if (tm) tm.click(); } else openAuthor(it.by[1]); return; }
-    if (ad) { var q = personByHandle(it.by[1]); if (q) { setFollow(q, true); toast('تمت إضافة ' + q[0]); shvItems.forEach(function (o, k) { if (o.by[1] === q[1]) shvPaint(k); }); } return; }
+    if (ad) {
+      if (it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
+      var q = personByHandle(it.by[1]); if (q) { setFollow(q, true); toast('تمت إضافة ' + q[0]); shvItems.forEach(function (o, k) { if (o.by[1] === q[1]) shvPaint(k); }); } return;
+    }
     if (rb) {
       var a = rb.getAttribute('data-a');
       if (a === 'like') {
+        if (it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
         if (it.id && sb && window.authUser) { var nl = !it.liked; it.liked = nl; shvPaint(ix); realToggleLike('short', it.id, nl, function (n, liked) { it.c.like = n; it.liked = liked; shvPaint(ix); }); }
         else { it.liked = !it.liked; shvPaint(ix); }
       }
       else if (a === 'rp') {
+        if (it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
         if (it.id && sb && window.authUser) { var nr = !it.rp; it.rp = nr; shvPaint(ix); realToggleRepost('short', it.id, nr, function (n, mine) { it.c.rp = n; it.rp = mine; shvPaint(ix); if (mine) toast('أُعيد نشره في حسابك'); }); }
         else { it.rp = !it.rp; shvPaint(ix); if (it.rp) toast('أُعيد نشره في حسابك'); }
       }
@@ -16876,6 +16949,7 @@ window.addEventListener('pageshow', function (e) {
     var now = Date.now();
     if (now - shvTap < 320) {
       if (!it.liked) {
+        if (it.id && !(sb && window.authUser)) { window.requireAuth(); shvTap = 0; return; }
         it.liked = true; shvPaint(ix);
         if (it.id && sb && window.authUser) realToggleLike('short', it.id, true, function (n, liked) { it.c.like = n; it.liked = liked; shvPaint(ix); });
       }
@@ -16980,6 +17054,7 @@ window.addEventListener('pageshow', function (e) {
   $('shc-in').addEventListener('input', function () { $('shc-send').disabled = !$('shc-in').value.trim(); });
   $('shc-form').addEventListener('submit', function (e) {
     e.preventDefault(); var v = $('shc-in').value.trim(); if (!v || !shcIt) return;
+    if ((shcIt.realPostId || shcIt.realShortId || shcIt.realVideoId) && !(sb && window.authUser)) { window.requireAuth(); return; }
     var bad = modCheck(v); if (bad) { toast(bad); return; }
     var wasReply = !!cmTarget, hold = shcIt;
     var rp = cmSubmit(shcIt.cm, shcIt, v); cnts(shcIt).cm++;
@@ -17105,6 +17180,7 @@ window.addEventListener('pageshow', function (e) {
       acts.appendChild(fb);
     }
     function actClick(a) {
+      if ((a === 'like' || a === 'rp') && it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
       if (a === 'like') {
         if (it.id && sb && window.authUser) { var nl = !it.liked; it.liked = nl; paintActs(); realToggleLike('video', it.id, nl, function (n, liked) { it.c.like = n; it.liked = liked; paintActs(); }); }
         else { it.liked = !it.liked; paintActs(); }
