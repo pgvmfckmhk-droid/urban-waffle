@@ -15348,18 +15348,7 @@ window.addEventListener('pageshow', function (e) {
     window.__auth = { show: showAuth };
     $('lg-btn').addEventListener('click', function () { showAuth('login'); });
     $('lg-new').addEventListener('click', function () { pic = ''; $('au-pv').innerHTML = SILHOUETTE; ['au-em','au-pw','su-em','su-pw','au-code','au-nm','au-us'].forEach(function (i) { $(i).value = ''; }); window.__bdReset(); $('au-ag').checked = false; syncC(); syncP(); showAuth('new'); });
-    function showWelcome() {
-      /* زائر بدون تسجيل دخول: نخلي الموقع يفتح ويتصفح عادي (شورت/الرئيسية) بدل ما نحجبه بشاشة
-         تسجيل دخول إجبارية - زي تيك توك ويوتيوب. شاشة الدخول نفسها تفتح بس لما يحاول يسوي
-         إجراء يحتاج حساب (لايك، تعليق، متابعة، نشر، رسالة) عن طريق requireAuth()، أو لما يضغط
-         تبويب "أنا"/"عالمك" اللي يضلوا يحتاجون تسجيل دخول. */
-      authResolved = true; AUTH_SETTLED = true;
-      window.authUser = null; window.isGuest = true;
-      if (window.seedDemoBadgeGifts) window.seedDemoBadgeGifts();
-      $('au-art').innerHTML = storyArt(8800, 4, 8); step('welcome');
-      au.hidden = true; $('login').hidden = true;
-      try { if (window.enterGuestMode) window.enterGuestMode(); } catch (e) {}
-    }
+    function showWelcome() { authResolved = true; AUTH_SETTLED = true; window.authUser = null; if (window.seedDemoBadgeGifts) window.seedDemoBadgeGifts(); $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
     window.showWelcome = showWelcome;
     /* بوابة الدخول: أي إجراء يحتاج حساب يمر من هنا. لو فيه جلسة دخول ينفذ الإجراء فوراً، غير
        كذا يفتح شاشة الدخول ويحفظ الإجراء عشان يكمله تلقائياً بعد ما يسجل/يدخل. */
