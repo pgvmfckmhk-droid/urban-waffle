@@ -4080,9 +4080,9 @@ body.sp-off #v-spot { display: none !important; }
           <button class="hfab-b" id="hcomp" type="button" aria-label="اكتب منشوراً"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M11 2.5h14L33.5 11v14L25 33.5H11L2.5 25V11Z"/><path class="hfp" d="M18 12v12M12 18h12"/></svg></button>
         </div>
         <div class="chips" role="tablist" aria-label="نوع المنشورات">
-          <button class="chip" role="tab" aria-selected="true" data-kind="all">الكل</button>
+          <button class="chip" role="tab" aria-selected="true" data-kind="all">لك</button>
           <button class="chip" role="tab" aria-selected="false" data-kind="thread">خيوط</button>
-          <button class="chip" role="tab" aria-selected="false" data-kind="flash"><svg class="hash" viewBox="0 0 24 24" aria-hidden="true"><path class="hv" d="M10 3.5L8 20.5M17 3.5L15 20.5"/><path d="M4.5 9h16M3.5 15h16"/></svg>هاشتاق</button>
+          <button class="chip" role="tab" aria-selected="false" data-kind="flash" hidden><svg class="hash" viewBox="0 0 24 24" aria-hidden="true"><path class="hv" d="M10 3.5L8 20.5M17 3.5L15 20.5"/><path d="M4.5 9h16M3.5 15h16"/></svg>هاشتاق</button>
         </div>
         <p class="sempty" id="hq-empty" hidden>ما لقينا نتائج</p>
         <div class="feed" id="feed"></div>
@@ -7207,7 +7207,11 @@ window.addEventListener('pageshow', function (e) {
     else kd.hidden = true;
     var vw = card.querySelector('.fviews'); vw.querySelector('span').textContent = fmtK(it.counts.v); vw.setAttribute('aria-label', 'المشاهدات ' + fmtK(it.counts.v));
     if (it.kind === 'thread') card.querySelector('.ftext').textContent = it.text; else setRich(card.querySelector('.ftext'), it.text);
-    if (it.img) { var fi = el('span', 'fart'); var im = document.createElement('img'); im.src = it.img; im.alt = ''; fi.appendChild(im); card.insertBefore(fi, card.querySelector('.ftext').nextSibling); }
+    if (it.img) {
+      var fi = el('span', 'fart'); var im = document.createElement('img'); im.src = it.img; im.alt = ''; fi.appendChild(im); card.insertBefore(fi, card.querySelector('.ftext').nextSibling);
+      fi.style.cursor = 'zoom-in';
+      fi.addEventListener('click', function (e) { e.stopPropagation(); openPhotos(['<img src="' + it.img + '" alt="">'], 0); });
+    }
     else if (it.art) card.insertBefore(el('span', 'fart', storyArt(15000 + homeGen * 131 + it.n * 19, 6, 3)), card.querySelector('.ftext').nextSibling);
 
     var spine = null, open = null;
@@ -7316,7 +7320,12 @@ window.addEventListener('pageshow', function (e) {
     bL.setAttribute('aria-pressed', 'false');
     bR.setAttribute('aria-pressed', 'false');
     bC.addEventListener('click', function () { if (it.kind === 'thread' && !it.realPostId) openCmp({ reply: it, card: card }); else openRpg(it, card); });
-    if (it.kind !== 'thread' || it.realPostId) card.querySelector('.ftext').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.htag')) return; openRpg(it, card); });
+    /* نخلي كل بطاقة المنشور (مو بس النص) ضغطة وحدة تفتح المنشور، إلا الصورة (تفتح نفسها بالعرض
+       الكامل) والأزرار/الروابط (كل وحدة لها وظيفتها). هذا نفس النظام لجميع المستخدمين. */
+    if (it.kind !== 'thread' || it.realPostId) card.addEventListener('click', function (e) {
+      if (e.target.closest && (e.target.closest('button') || e.target.closest('a') || e.target.closest('.htag') || (it.img && e.target.closest('.fart')))) return;
+      openRpg(it, card);
+    });
     it.onShareDone = function (n) { bS.querySelector('span').textContent = fmtK(n); };
     bS.addEventListener('click', function () { openShs({ k: 'post', ref: it, seed: 15000 + homeGen * 131 + it.n * 19, title: it.text, by: it.by, ai: it.ai, dur: '', art: !!it.art, who: it.by[0], sub: '@' + it.by[1] + ' · ' + it.time }); });
     var rkey = it.by[1] + '|' + String(it.text).slice(0, 60);
