@@ -1487,7 +1487,8 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 .hv { stroke: var(--orange); }
 .htag { color: var(--orange); font-weight: 500; }
 .chip:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
-.feed { margin-top: 16px; display: grid; gap: 14px; }
+.feed { margin-top: 16px; display: grid; gap: 0; margin-inline: -20px; }
+.feed .fcard:last-of-type { border-bottom: 1px solid var(--hair); }
 /* كتابة منشور وتعليق في الرئيسية */
 .hsh { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 6; background: var(--bg); padding-bottom: 8px; }
 .hsh .search { flex: 1; min-width: 0; }
@@ -1584,8 +1585,8 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 .tpv-b svg circle { fill: currentColor; stroke: none; }
 .tpv-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
 .tpv-hint { margin: 14px 4px 0; text-align: center; font-size: 12.5px; color: var(--muted); }
-.fcard.mine { box-shadow: 0 0 0 1.5px var(--orange); }
-.fcard { padding: 16px 16px 0; display: grid; gap: 12px; border-radius: var(--r-l); background: var(--surface); box-shadow: 0 0 0 1px var(--hair); overflow: hidden; }
+.fcard.mine { box-shadow: none; border-inline-start: 3px solid var(--orange); }
+.fcard { padding: 16px 16px 0; display: grid; gap: 12px; border-radius: 0; background: var(--surface); box-shadow: none; border-top: 1px solid var(--hair); overflow: hidden; }
 .fh { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; }
 .fav { display: block; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--hair); }
 .fav svg { display: block; width: 100%; height: 100%; }
@@ -3929,6 +3930,12 @@ body.sp-off #v-spot { display: none !important; }
 .ph-x { appearance: none; border: 0; width: 44px; height: 44px; display: grid; place-items: center; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
 .ph-x svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .ph-n { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .08em; direction: ltr; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.ph-who { appearance: none; border: 0; background: none; display: flex; align-items: center; gap: 8px; padding: 4px 6px; color: #fff; cursor: pointer; max-width: 46%; }
+.ph-wav { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: var(--surface-2); box-shadow: 0 0 0 1.5px rgba(255,255,255,.35); }
+.ph-wav img, .ph-wav svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph-wn { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; text-align: start; }
+.ph-wn b { font-size: 13px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ph-wn small { font-size: 11.5px; color: rgba(255,255,255,.75); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ph-st { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; direction: rtl; }
 .ph-st::-webkit-scrollbar { display: none; }
 .ph-sl { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; padding: 8px 0 calc(24px + env(safe-area-inset-bottom, 0px)); }
@@ -7210,7 +7217,10 @@ window.addEventListener('pageshow', function (e) {
     if (it.img) {
       var fi = el('span', 'fart'); var im = document.createElement('img'); im.src = it.img; im.alt = ''; fi.appendChild(im); card.insertBefore(fi, card.querySelector('.ftext').nextSibling);
       fi.style.cursor = 'zoom-in';
-      fi.addEventListener('click', function (e) { e.stopPropagation(); openPhotos(['<img src="' + it.img + '" alt="">'], 0); });
+      fi.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openPhotos(['<img src="' + it.img + '" alt="">'], 0, { watermark: false, who: { name: it.by[0], username: it.by[1], avatar: avHtml, onClick: (it.realPostId && it.authorId) ? function () { openRealProfileById(it.authorId); } : null } });
+      });
     }
     else if (it.art) card.insertBefore(el('span', 'fart', storyArt(15000 + homeGen * 131 + it.n * 19, 6, 3)), card.querySelector('.ftext').nextSibling);
 
@@ -13330,12 +13340,25 @@ window.addEventListener('pageshow', function (e) {
     if (L) return L.map(function (u) { return '<img alt="" src="' + u + '">'; });
     return [0, 1, 2].map(function (k) { return storyArt(a.seed + k * 5, 4, 5); });
   }
-  function openPhotos(pics, i0) {
+  function openPhotos(pics, i0, opts) {
+    opts = opts || {};
+    /* الشعار (Your World) نحتفظ فيه بس بصفحة الشغل والإعلانات (اللي تنادي الدالة من هناك ما تمرر
+       opts.watermark=false)، ونشيله من بقية الأماكن (منشورات الرئيسية) لما نحدد ذلك صراحة. */
+    var wm = opts.watermark !== false;
     var v = el('div', 'ph-v'); v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'عرض الصور');
-    v.innerHTML = '<div class="ph-top"><button type="button" class="ph-x" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="ph-n"></span></div><div class="ph-st" dir="rtl"></div><button type="button" class="ph-a nx" aria-label="التالية"><i></i></button><button type="button" class="ph-a pv" aria-label="السابقة"><i></i></button>';
+    v.innerHTML = '<div class="ph-top"><button type="button" class="ph-x" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      (opts.who ? '<button type="button" class="ph-who"><span class="ph-wav"></span><span class="ph-wn"><b></b><small></small></span></button>' : '') +
+      '<span class="ph-n"></span></div><div class="ph-st" dir="rtl"></div><button type="button" class="ph-a nx" aria-label="التالية"><i></i></button><button type="button" class="ph-a pv" aria-label="السابقة"><i></i></button>';
+    if (opts.who) {
+      v.querySelector('.ph-wav').innerHTML = opts.who.avatar || SILHOUETTE;
+      v.querySelector('.ph-wn b').textContent = opts.who.name || '';
+      v.querySelector('.ph-wn small').textContent = opts.who.username ? '@' + opts.who.username : '';
+      if (!opts.who.onClick) v.querySelector('.ph-who').style.pointerEvents = 'none';
+      else v.querySelector('.ph-who').addEventListener('click', function () { done(); opts.who.onClick(); });
+    }
     var st = v.querySelector('.ph-st'), cn = v.querySelector('.ph-n'), cur = i0 || 0;
     var ratios = [];
-    pics.forEach(function (h) { var sl = el('div', 'ph-sl', '<div class="ph-fr">' + h + '<span class="ph-mk" aria-hidden="true"><i class="yw-mk"></i><b>Your World</b></span></div>'); st.appendChild(sl); var im = sl.querySelector('img'); if (im) { im.addEventListener('load', fit); } });
+    pics.forEach(function (h) { var sl = el('div', 'ph-sl', '<div class="ph-fr">' + h + (wm ? '<span class="ph-mk" aria-hidden="true"><i class="yw-mk"></i><b>Your World</b></span>' : '') + '</div>'); st.appendChild(sl); var im = sl.querySelector('img'); if (im) { im.addEventListener('load', fit); } });
     function fit() {
       [].forEach.call(st.children, function (sl) {
         var im = sl.querySelector('img'), r = im ? (im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 1) : 0.8, fr = sl.firstChild;
