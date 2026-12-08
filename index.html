@@ -6020,7 +6020,7 @@ window.addEventListener('pageshow', function (e) {
   var REAL_FEED = [];
   function loadGlobalFeedPosts(cb) {
     if (!sb) { if (cb) cb([]); return; }
-    sb.from('posts').select('id,kind,media_url,caption,created_at,user_id').order('created_at', { ascending: false }).limit(60).then(function (r) {
+    sb.from('posts').select('id,kind,media_url,caption,created_at,user_id,view_count').order('created_at', { ascending: false }).limit(60).then(function (r) {
       if (r.error || !r.data || !r.data.length) { REAL_FEED = []; if (cb) cb(REAL_FEED); return; }
       var rows = r.data;
       var uids = rows.map(function (p) { return p.user_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
@@ -6041,7 +6041,7 @@ window.addEventListener('pageshow', function (e) {
               img: p.kind === 'photo' ? p.media_url : null,
               time: agoText(Date.parse(p.created_at)), ts: Date.parse(p.created_at) || 0,
               art: false, n: 500000 + idx,
-              counts: { c: 0, s: 0, l: 0, v: 0 }
+              counts: { c: 0, s: 0, l: 0, v: p.view_count || 0 }
             };
           });
           if (cb) cb(REAL_FEED);
@@ -7213,6 +7213,12 @@ window.addEventListener('pageshow', function (e) {
     else if (tg0) { kd.querySelector('span').textContent = '#'; kd.setAttribute('aria-label', tg0); kd.classList.add('tg'); }
     else kd.hidden = true;
     var vw = card.querySelector('.fviews'); vw.querySelector('span').textContent = fmtK(it.counts.v); vw.setAttribute('aria-label', 'المشاهدات ' + fmtK(it.counts.v));
+    /* مشاهدة حقيقية: أول ما يظهر منشور حقيقي بالفيد نسجّل مشاهدة فعلية بقاعدة البيانات (مرة وحدة لكل منشور
+       بهذي الجلسة) ونحدّث الرقم المعروض فوراً، نفس آلية increment_post_view المستخدمة بمعرض صورك الشخصي. */
+    if (it.realPostId && sb && window.authUser && !it._viewed) {
+      it._viewed = true; it.counts.v = (it.counts.v || 0) + 1; vw.querySelector('span').textContent = fmtK(it.counts.v); vw.setAttribute('aria-label', 'المشاهدات ' + fmtK(it.counts.v));
+      sb.rpc('increment_post_view', { p_post_id: it.realPostId }).catch(function () {});
+    }
     if (it.kind === 'thread') card.querySelector('.ftext').textContent = it.text; else setRich(card.querySelector('.ftext'), it.text);
     if (it.img) {
       var fi = el('span', 'fart'); var im = document.createElement('img'); im.src = it.img; im.alt = ''; fi.appendChild(im); card.insertBefore(fi, card.querySelector('.ftext').nextSibling);
@@ -8031,9 +8037,19 @@ window.addEventListener('pageshow', function (e) {
       refreshDoveProgress(c);
     }).catch(function () {});
   }
+  /* يبني عنصر المرفق {k,url,...} من صف رسالة حقيقية (صورة/صوت/فيديو/ملف) - مكان واحد يستخدمه
+     كل تحميل/استقبال للرسائل الفردية والجماعية بدل ما نكرر نفس الشرط بأربع أماكن. */
+  function attFromMsgRow(m) {
+    if (m.image_url) return { k: 'img', url: m.image_url, name: 'صورة' };
+    if (m.voice_url) return { k: 'voice', url: m.voice_url, dur: fmtDur(m.voice_secs || 0), secs: m.voice_secs || 0, name: 'رسالة صوتية' };
+    if (m.video_url) return { k: 'vid', url: m.video_url, name: 'فيديو' };
+    if (m.file_url) return { k: 'file', url: m.file_url, name: m.file_name || 'ملف', ext: m.file_ext || '', size: m.file_size ? sizeText(m.file_size) : '' };
+    return null;
+  }
+  function attMsgLabel(m) { return m.image_url ? '📷 صورة' : m.voice_url ? '🎙️ رسالة صوتية' : m.video_url ? '🎥 فيديو' : m.file_url ? '📎 ' + (m.file_name || 'ملف') : (m.content || ''); }
   function loadConvMessages(c, cb) {
     if (!sb) { if (cb) cb(); return; }
-    var MC_EXT = 'id,sender_id,content,image_url,voice_url,voice_secs,created_at,reply_n,reply_t,deleted_all,read_at', MC_BASE = 'id,sender_id,content,image_url,created_at';
+    var MC_EXT = 'id,sender_id,content,image_url,voice_url,voice_secs,video_url,file_url,file_name,file_ext,file_size,created_at,reply_n,reply_t,deleted_all,read_at', MC_BASE = 'id,sender_id,content,image_url,created_at';
     function qMsgs(cols) { return sb.from('messages').select(cols).eq('conversation_id', c.convId).order('created_at', { ascending: true }).limit(300); }
     qMsgs(MC_EXT).then(function (r0) { return r0.error ? qMsgs(MC_BASE) : r0; }).then(function (r) {
       var ids = (r.data || []).map(function (m) { return m.id; });
@@ -8052,7 +8068,7 @@ window.addEventListener('pageshow', function (e) {
       var msgRows = (r.data || []).filter(function (m) { return (!clr || (Date.parse(m.created_at) || 0) > clr) && !(r.__hid && r.__hid[m.id]); }).map(function (m) {
         var kind = m.sender_id === window.authUser.id ? 'out' : 'in';
         var del = !!m.deleted_all;
-        var att = del ? null : (m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : (m.voice_url ? { k: 'voice', url: m.voice_url, dur: fmtDur(m.voice_secs || 0), secs: m.voice_secs || 0, name: 'رسالة صوتية' } : null));
+        var att = del ? null : attFromMsgRow(m);
         var rq = (!del && (m.reply_n || m.reply_t)) ? { n: m.reply_n || '', t: m.reply_t || '' } : null;
         var arr = [kind, del ? 'تم حذف هذه الرسالة' : (m.content || ''), fmtMsgTime(m.created_at), att, null, rq];
         arr.mid = m.id; arr.rm = true; arr.read = !!m.read_at; arr.del = del; arr.rx = (r.__rx && r.__rx[m.id]) || [];
@@ -8074,7 +8090,7 @@ window.addEventListener('pageshow', function (e) {
           var lastX = merged[merged.length - 1];
           if (lastX) {
             var a = lastX.arr;
-            c.last = a[3] && a[3].k === 'badge' ? 'وسام · ' + a[3].title : a[3] && a[3].k === 'voice' ? '🎙️ رسالة صوتية' : a[3] ? '📷 صورة' : (a[4] ? (a[4].type === 'video' ? '🎥 زاجلة فيديو' : '🖼️ زاجلة صورة') : (a[1] || 'ابدأ المحادثة'));
+            c.last = a[3] && a[3].k === 'badge' ? 'وسام · ' + a[3].title : a[3] && a[3].k === 'voice' ? '🎙️ رسالة صوتية' : a[3] && a[3].k === 'vid' ? '🎥 فيديو' : a[3] && a[3].k === 'file' ? '📎 ' + (a[3].name || 'ملف') : a[3] ? '📷 صورة' : (a[4] ? (a[4].type === 'video' ? '🎥 زاجلة فيديو' : '🖼️ زاجلة صورة') : (a[1] || 'ابدأ المحادثة'));
             c.t = a[2];
           }
           refreshDoveProgress(c);
@@ -8123,15 +8139,15 @@ window.addEventListener('pageshow', function (e) {
       var m = payload.new;
       if (!m || m.sender_id === window.authUser.id) return;
       function handleIncoming(c) {
-        var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : (m.voice_url ? { k: 'voice', url: m.voice_url, dur: fmtDur(m.voice_secs || 0), secs: m.voice_secs || 0, name: 'رسالة صوتية' } : null);
+        var att = attFromMsgRow(m);
         var timeText = fmtMsgTime(m.created_at);
         var arr = ['in', m.content || '', timeText, att, null, (m.reply_n || m.reply_t) ? { n: m.reply_n || '', t: m.reply_t || '' } : null]; arr.mid = m.id; arr.rm = true; c.m.push(arr);
-        c.last = m.image_url ? '📷 صورة' : (m.voice_url ? '🎙️ رسالة صوتية' : (m.content || '')); c.t = timeText; c.ts = Date.now();
+        c.last = attMsgLabel(m); c.t = timeText; c.ts = Date.now();
         toTop(c);
         if (threadLive(c)) { addBubble('in', m.content || '', timeText, att, null, arr); markConvRead(c); } else { c.u++; updateBadges(); }
         if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
-        if (m.image_url) refreshConvMeta(c);
-        if (!threadLive(c)) ntFire({ t: 'msg', ch: c, text: m.image_url ? '📷 صورة' : (m.voice_url ? '🎙️ رسالة صوتية' : (m.content || '')), go: ntThread(c), dot: 'follow' });
+        if (m.image_url || m.video_url || m.file_url) refreshConvMeta(c);
+        if (!threadLive(c)) ntFire({ t: 'msg', ch: c, text: attMsgLabel(m), go: ntThread(c), dot: 'follow' });
       }
       var c = null;
       for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === m.conversation_id) { c = CHATS[i]; break; } }
@@ -8214,6 +8230,37 @@ window.addEventListener('pageshow', function (e) {
         });
       });
     }).catch(function () { toast('تعذر رفع التسجيل'); if (cb) cb(null); });
+  }
+  /* فيديو وملف حقيقيين بالمحادثة الفردية: نفس مسار رفع الصورة/التسجيل الصوتي بالضبط،
+     يرفع للتخزين الحقيقي ويترك رابط دائم بجدول الرسائل بدل رابط blob: مؤقت يروح بإعادة التحميل. */
+  function sendRealVideo(c, blobUrl, cb) {
+    if (!sb || !window.authUser || !blobUrl) { if (cb) cb(null); return; }
+    fetch(blobUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var path = window.authUser.id + '/' + Date.now() + '-vid.mp4';
+      return mediaStore().upload(path, blob, { contentType: 'video/mp4', cacheControl: '31536000' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); if (cb) cb(null); return; }
+        var pub = mediaStore().getPublicUrl(path);
+        return sb.from('messages').insert({ conversation_id: c.convId, sender_id: window.authUser.id, video_url: pub.data.publicUrl }).select('id').single().then(function (r) {
+          if (r.error) { toast('تعذر إرسال الفيديو: ' + r.error.message); if (cb) cb(null); return; }
+          refreshConvMeta(c); if (c.otherId) sendPush(c.otherId, state.name || 'Your World', '🎥 فيديو'); if (cb) cb(r.data && r.data.id);
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الفيديو'); if (cb) cb(null); });
+  }
+  function sendRealFile(c, blobUrl, name, ext, size, cb) {
+    if (!sb || !window.authUser || !blobUrl) { if (cb) cb(null); return; }
+    fetch(blobUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var safeExt = String(ext || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'bin';
+      var path = window.authUser.id + '/' + Date.now() + '-file.' + safeExt;
+      return mediaStore().upload(path, blob, { contentType: blob.type || 'application/octet-stream' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الملف: ' + up.error.message); if (cb) cb(null); return; }
+        var pub = mediaStore().getPublicUrl(path);
+        return sb.from('messages').insert({ conversation_id: c.convId, sender_id: window.authUser.id, file_url: pub.data.publicUrl, file_name: String(name || 'ملف').slice(0, 120), file_ext: safeExt, file_size: blob.size || size || 0 }).select('id').single().then(function (r) {
+          if (r.error) { toast('تعذر إرسال الملف: ' + r.error.message); if (cb) cb(null); return; }
+          refreshConvMeta(c); if (c.otherId) sendPush(c.otherId, state.name || 'Your World', '📎 ملف'); if (cb) cb(r.data && r.data.id);
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الملف'); if (cb) cb(null); });
   }
   function sendRealDove(c, dataUrl, kind) {
     if (!sb || !window.authUser || !c.convId) return;
@@ -9537,8 +9584,21 @@ window.addEventListener('pageshow', function (e) {
     fs.forEach(function (f) {
       var nm = f.name || '', isI = /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|heic|heif|avif)$/i.test(nm), isV = /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(nm);
       if (isI) { imgs.push(f); }
-      else if (isV) { sendAtt(c, { k: 'vid', url: URL.createObjectURL(f), name: nm }, 'فيديو'); }
-      else { var m = /\.([^.]+)$/.exec(nm); sendAtt(c, { k: 'file', name: nm || 'ملف', ext: m ? m[1] : 'file', size: sizeText(f.size), url: URL.createObjectURL(f) }, 'ملف · ' + nm); }
+      else if (isV) {
+        var vurl = URL.createObjectURL(f);
+        sendAtt(c, { k: 'vid', url: vurl, name: nm }, 'فيديو');
+        /* فيديو حقيقي: نرفعه فعلياً للتخزين ونحفظ رابطه الدائم بجدول الرسائل، بدل رابط blob: مؤقت يختفي بإعادة التحميل أو عند الطرف الثاني */
+        var mmV = c.m[c.m.length - 1];
+        if (c.real && c.g) sendRealGroupVideo(c, vurl, function (id) { if (id && mmV) mmV.mid = id; });
+        else if (c.real) sendRealVideo(c, vurl, function (id) { if (id && mmV) mmV.mid = id; });
+      } else {
+        var m = /\.([^.]+)$/.exec(nm), ext = m ? m[1] : 'file', furl = URL.createObjectURL(f);
+        sendAtt(c, { k: 'file', name: nm || 'ملف', ext: ext, size: sizeText(f.size), url: furl }, 'ملف · ' + nm);
+        /* ملف حقيقي: نفس فكرة الفيديو فوق */
+        var mmF = c.m[c.m.length - 1];
+        if (c.real && c.g) sendRealGroupFile(c, furl, nm, ext, f.size, function (id) { if (id && mmF) mmF.mid = id; });
+        else if (c.real) sendRealFile(c, furl, nm, ext, f.size, function (id) { if (id && mmF) mmF.mid = id; });
+      }
     });
     if (imgs.length) peOpen(c, imgs);
   }
@@ -11566,13 +11626,13 @@ window.addEventListener('pageshow', function (e) {
   }
   function loadGroupMessages(c) {
     if (!sb || !c.groupId) return;
-    sb.from('group_messages').select('id,sender_id,content,image_url,voice_url,voice_secs,created_at').eq('group_id', c.groupId).order('created_at', { ascending: true }).limit(300).then(function (r) {
+    sb.from('group_messages').select('id,sender_id,content,image_url,voice_url,voice_secs,video_url,file_url,file_name,file_ext,file_size,created_at').eq('group_id', c.groupId).order('created_at', { ascending: true }).limit(300).then(function (r) {
       var rows = r.data || []; if (!rows.length) return;
       c.m = rows.map(function (m) {
-        var att = m.image_url ? { k: 'img', url: m.image_url, name: 'صورة' } : (m.voice_url ? { k: 'voice', url: m.voice_url, dur: fmtDur(m.voice_secs || 0), secs: m.voice_secs || 0, name: 'رسالة صوتية' } : null);
+        var att = attFromMsgRow(m);
         return [m.sender_id === window.authUser.id ? 'out' : 'in', m.content || '', fmtMsgTime(m.created_at), att, null, null, m.id];
       });
-      var last = rows[rows.length - 1]; c.t = fmtMsgTime(last.created_at); c.last = last.image_url ? '📷 صورة' : (last.voice_url ? '🎙️ رسالة صوتية' : (last.content || '')); c.ts = Date.parse(last.created_at) || c.ts;
+      var last = rows[rows.length - 1]; c.t = fmtMsgTime(last.created_at); c.last = attMsgLabel(last); c.ts = Date.parse(last.created_at) || c.ts;
       if (threadLive(c)) openThread(c); else renderItems();
     }).catch(function () {});
   }
@@ -11634,6 +11694,36 @@ window.addEventListener('pageshow', function (e) {
       });
     }).catch(function () { toast('تعذر رفع التسجيل'); if (cb) cb(null); });
   }
+  /* فيديو وملف حقيقيين بالمجموعة: نفس فكرة sendRealVideo/sendRealFile بالمحادثة الفردية */
+  function sendRealGroupVideo(c, blobUrl, cb) {
+    if (!sb || !window.authUser || !c.groupId || !blobUrl) { if (cb) cb(null); return; }
+    fetch(blobUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var path = window.authUser.id + '/' + Date.now() + '-gvid.mp4';
+      return mediaStore().upload(path, blob, { contentType: 'video/mp4', cacheControl: '31536000' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); if (cb) cb(null); return; }
+        var pub = mediaStore().getPublicUrl(path);
+        return sb.from('group_messages').insert({ group_id: c.groupId, sender_id: window.authUser.id, video_url: pub.data.publicUrl }).select('id').single().then(function (r) {
+          if (r.error) { toast('تعذر إرسال الفيديو: ' + r.error.message); if (cb) cb(null); return; }
+          if (cb) cb(r.data && r.data.id);
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الفيديو'); if (cb) cb(null); });
+  }
+  function sendRealGroupFile(c, blobUrl, name, ext, size, cb) {
+    if (!sb || !window.authUser || !c.groupId || !blobUrl) { if (cb) cb(null); return; }
+    fetch(blobUrl).then(function (res) { return res.blob(); }).then(function (blob) {
+      var safeExt = String(ext || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'bin';
+      var path = window.authUser.id + '/' + Date.now() + '-gfile.' + safeExt;
+      return mediaStore().upload(path, blob, { contentType: blob.type || 'application/octet-stream' }).then(function (up) {
+        if (up.error) { toast('تعذر رفع الملف: ' + up.error.message); if (cb) cb(null); return; }
+        var pub = mediaStore().getPublicUrl(path);
+        return sb.from('group_messages').insert({ group_id: c.groupId, sender_id: window.authUser.id, file_url: pub.data.publicUrl, file_name: String(name || 'ملف').slice(0, 120), file_ext: safeExt, file_size: blob.size || size || 0 }).select('id').single().then(function (r) {
+          if (r.error) { toast('تعذر إرسال الملف: ' + r.error.message); if (cb) cb(null); return; }
+          if (cb) cb(r.data && r.data.id);
+        });
+      });
+    }).catch(function () { toast('تعذر رفع الملف'); if (cb) cb(null); });
+  }
   var __rtGroupSub = false;
   function setupRealtimeGroupMessages() {
     if (__rtGroupSub || !sb || !window.authUser) return;
@@ -11642,9 +11732,9 @@ window.addEventListener('pageshow', function (e) {
       var row = payload.new; if (!row || row.sender_id === window.authUser.id) return;
       var c = null; CHATS.forEach(function (x) { if (x.g && x.real && x.groupId === row.group_id) c = x; });
       if (!c) return;
-      var att = row.image_url ? { k: 'img', url: row.image_url, name: 'صورة' } : (row.voice_url ? { k: 'voice', url: row.voice_url, dur: fmtDur(row.voice_secs || 0), secs: row.voice_secs || 0, name: 'رسالة صوتية' } : null);
+      var att = attFromMsgRow(row);
       var mm = ['in', row.content || '', fmtMsgTime(row.created_at), att, null, null, row.id];
-      c.m.push(mm); c.last = row.image_url ? '📷 صورة' : (row.voice_url ? '🎙️ رسالة صوتية' : (row.content || '')); c.t = fmtMsgTime(row.created_at); c.ts = Date.now(); toTop(c);
+      c.m.push(mm); c.last = attMsgLabel(row); c.t = fmtMsgTime(row.created_at); c.ts = Date.now(); toTop(c);
       if (threadLive(c)) addBubble('in', row.content || '', fmtMsgTime(row.created_at), att, null, mm); else { c.u = (c.u || 0) + 1; }
       updateBadges();
       if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
@@ -16496,7 +16586,10 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- الشورتات والفيديو والتعليقات ---------- */
   var DOVE_SM = '<svg viewBox="0 0 24 24" aria-hidden="true">' + DOVE_HEAD + '</svg>';
   function cnts(it) {
-    if (!it.c) it.c = { like: 1200 + (it.seed * 37) % 90000, cm: 60 + (it.seed * 13) % 4000, rp: 30 + (it.seed * 7) % 3000, sh: 20 + (it.seed * 5) % 2000 };
+    /* عنصر حقيقي (له it.id من القاعدة، زي شورت/فيديو حقيقي) يبدأ من صفر حقيقي لين توصل
+       الأرقام الفعلية من ensureRealInteract، مو رقم وهمي كبير يظهر لحظة ثم يتبدّل. العناصر
+       التجريبية (بدون id حقيقي) تبقى زي ما كانت. */
+    if (!it.c) it.c = it.id ? { like: 0, cm: 0, rp: 0, sh: 0 } : { like: 1200 + (it.seed * 37) % 90000, cm: 60 + (it.seed * 13) % 4000, rp: 30 + (it.seed * 7) % 3000, sh: 20 + (it.seed * 5) % 2000 };
     return it.c;
   }
   var CM_T = ['ما شاء الله، لقطة هادية وجميلة', 'Love the composition!', 'الألوان مريحة للعين مرة', 'This made my day', 'وين صوّرتها؟', 'Clean and calm, great work', 'أبدعت والله', 'Saving this one', 'تحفة', 'Can you share how you made it?', 'هالزاوية خطيرة', 'So smooth', 'تسلم يدك', 'More like this please'];
