@@ -728,6 +728,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .m-mid { min-width: 0; display: grid; gap: 2px; }
 .m-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-last { font-size: 13px; font-weight: 300; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-row.unread .m-last { color: var(--fg); font-weight: 500; }
+.m-row.unread .m-time { color: var(--orange); font-weight: 700; }
 .m-meta { display: grid; justify-items: end; gap: 13px; min-width: 36px; }
 .m-time { font-size: 12px; color: var(--muted); }
 .m-end { direction: ltr; display: flex; align-items: center; gap: 8px; }
@@ -785,7 +787,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .zaj-play[hidden] { display: none; }
 .zaj-dots { background: none; color: #fff; filter: drop-shadow(0 1px 5px rgba(0,0,0,0.55)); margin-inline-end: -8px; }
 .zaj-dots:active { opacity: .6; }
-.zaj { touch-action: none; will-change: transform; }
+.zaj { touch-action: none; }
+.zaj.novid-anim { animation: none; }
 .zaj.dg { animation: none; transition: none; }
 .zaj { transform-origin: 50% 50%; }
 .zaj.dr { transition: transform .28s cubic-bezier(.32,.72,0,1), opacity .24s ease-out, border-radius .28s cubic-bezier(.32,.72,0,1); }
@@ -1325,8 +1328,13 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 .pre-dur .u { opacity: .8; }
 .bub .btx { white-space: pre-wrap; }
 .bub { max-width: 78%; padding: 10px 14px 8px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
-.bub.in { align-self: flex-start; background: var(--surface-2); border-radius: 18px; border-start-start-radius: 4px; }
-.bub.out { align-self: flex-end; background: var(--fg); color: var(--on-fg); border-radius: 18px; border-start-end-radius: 4px; }
+/* رسائلك إنت (out) يمين الشاشة، ورسائل الطرف الثاني (in) يسارها - نفس عادة تطبيقات المحادثة
+   المعروفة بالعربي، بدل ما كانت معكوسة. */
+.bub.in { align-self: flex-end; background: var(--surface-2); border-radius: 18px; border-start-end-radius: 4px; }
+/* فقاعة رسائلك بلون "يو وورلد" البرتقالي المميز، بدل الأسود العام المستنسخ من تطبيقات
+   المحادثة المعروفة - هوية بصرية خاصة بالموقع. */
+.bub.out { align-self: flex-start; background: var(--orange); color: #fff; border-radius: 18px; border-start-start-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.bub.out .bt { opacity: .82; }
 .bub .bt { display: block; margin-top: 2px; font-size: 11px; opacity: 0.6; text-align: end; }
 .post { padding: 14px; border-radius: var(--r-m); background: var(--surface); box-shadow: 0 0 0 1px var(--hair); display: grid; gap: 10px; }
 .post .pa { display: block; aspect-ratio: 16 / 9; border-radius: var(--r-s); overflow: hidden; background: var(--surface-2); }
@@ -7826,6 +7834,9 @@ window.addEventListener('pageshow', function (e) {
     bar.style.transition = 'none'; bar.style.width = '0';
     zajKind = vid ? (zajV ? 'vid' : 'demo') : 'photo';
     barBox.style.visibility = zajKind === 'photo' ? 'hidden' : '';
+    /* فيديو حقيقي: نلغي حركة التكبير/الشفافية عند الفتح عشان ما يصير "برق" أثناء ما
+       الفيديو يبدأ يشتغل بنفس اللحظة اللي يتحرك فيها العنصر. الصورة تبقى بحركتها العادية. */
+    $('zaj').classList.toggle('novid-anim', zajKind === 'vid');
     $('zaj').hidden = false;
     void bar.offsetWidth;
     zajMs = ZAJ_MS;
@@ -7853,6 +7864,14 @@ window.addEventListener('pageshow', function (e) {
     function bye(fromDrag, dx, dy) {
       if (dying || z.hidden) return; dying = true;
       clearTimeout(zajT); zajT = null; if (zajV) { try { zajV.pause(); } catch (e) {} }
+      /* إغلاق فيديو بدون سحب يدوي: تلاشي شفافية بسيط بدون تكبير/تصغير (transform)، عشان ما
+         يصير "برق" أثناء إغلاق العنصر اللي فيه الفيديو. السحب اليدوي يبقى زي ما هو لأنه سلس أصلاً. */
+      if (!fromDrag && zajKind === 'vid') {
+        z.classList.remove('dg'); z.classList.add('dr');
+        z.style.transition = 'opacity .22s ease-out'; z.style.opacity = '0';
+        setTimeout(function () { z.style.transition = ''; closeZaj(); reset(); }, 220);
+        return;
+      }
       if (!fromDrag) { z.classList.add('dg'); clip('0px'); void z.offsetWidth; }
       z.classList.remove('dg'); z.classList.add('dr');
       clip('36px'); z.style.transform = fromDrag ? 'translate(' + (dx || 0) + 'px,' + ((dy || 0) + 140) + 'px) scale(0.3)' : 'scale(0.82)'; z.style.opacity = '0';
@@ -8455,7 +8474,7 @@ window.addEventListener('pageshow', function (e) {
     shown.sort(function (a, b) { var pa = a.pin ? 1 : 0, pb = b.pin ? 1 : 0; if (pa !== pb) return pb - pa; if (pa) return (b.pinAt || 0) - (a.pinAt || 0); return (b.ts || 0) - (a.ts || 0); });
     shown.forEach(function (c) {
       var li = document.createElement('li');
-      var b = el('button', 'm-row', '<span class="m-av' + (c.seed ? ' sq' : '') + '">' + avatarHtml(c) + '</span>' +
+      var b = el('button', 'm-row' + (c.u > 0 ? ' unread' : ''), '<span class="m-av' + (c.seed ? ' sq' : '') + '">' + avatarHtml(c) + '</span>' +
         '<span class="m-mid"><span class="m-name"></span><span class="m-last"></span></span>' +
         '<span class="m-meta"><span class="m-time"></span><span class="m-end">' + (c.seed ? '' : '<span class="m-pigw"><i class="m-pig" aria-hidden="true"></i><span class="m-zn" hidden></span></span><i class="m-sep"></i>') + '<span class="m-badge"></span></span></span>');
       b.querySelector('.m-name').textContent = c.n;
@@ -9472,6 +9491,9 @@ window.addEventListener('pageshow', function (e) {
   }
   function sendAtt(c, att, label) {
     var t = nowText(); c.m.push(['out', null, t, att]); c.last = label; c.t = t;
+    /* المحادثة لازم تطلع فوق القائمة أول ما ترسل فيها أي شي (صورة/فيديو/ملف)، نفس اللي يصير
+       لما تستقبل رسالة جديدة، وتضل فوق لما ترجع لقائمة المحادثات. */
+    c.ts = Date.now(); toTop(c);
     addBubble('out', '', t, att); autoReply(c);
   }
   function txSize() { var t = $('t-text'); t.dir = t.value.trim() ? 'auto' : 'rtl'; t.style.height = '44px'; t.style.height = Math.min(132, Math.max(44, t.scrollHeight)) + 'px'; }
@@ -9558,6 +9580,8 @@ window.addEventListener('pageshow', function (e) {
     var mm = ['out', v, nowText(), null, null, qt || null];
     c.m.push(mm);
     c.last = v.replace(/\s*\n\s*/g, ' '); c.t = nowText();
+    /* نفس إصلاح sendAtt: أي رسالة نصية ترسلها تطلع محادثتها فوق القائمة فوراً وتضل فوق. */
+    c.ts = Date.now(); toTop(c);
     addBubble('out', v, nowText(), null, null, mm);
     if (c.real && c.g) sendRealGroupMessage(c, v);
     else if (c.real) sendRealText(c, v, mm);
@@ -9786,7 +9810,7 @@ window.addEventListener('pageshow', function (e) {
     sendAtt(c, { k: 'img', url: url, name: 'صورة' }, 'صورة');
     if (c.real && c.g) sendRealGroupImage(c, url, function (id) { var mm2 = c.m[c.m.length - 1]; if (id && mm2) mm2.mid = id; });
     else if (c.real) sendRealImage(c, url);
-    if (cap) { var t = nowText(); var mc = ['out', cap, t]; c.m.push(mc); c.last = cap; addBubble('out', cap, t, null, null, mc); if (c.real) sendRealText(c, cap, mc); }
+    if (cap) { var t = nowText(); var mc = ['out', cap, t]; c.m.push(mc); c.last = cap; c.ts = Date.now(); addBubble('out', cap, t, null, null, mc); if (c.real) sendRealText(c, cap, mc); }
     peNext();
   });
   window.addEventListener('resize', function () { if (!$('pe').hidden) peFit(); });
@@ -9821,6 +9845,7 @@ window.addEventListener('pageshow', function (e) {
         var att = { k: 'voice', dur: fmtDur(dur), secs: dur, bars: mkBars(), url: url };
         var mm = ['out', '', nowText(), att, null, null]; c.m.push(mm);
         c.last = '🎙️ رسالة صوتية'; c.t = nowText();
+        c.ts = Date.now(); toTop(c);
         addBubble('out', '', nowText(), att, null, mm);
         if (c.g) sendRealGroupVoice(c, url, dur, function (id) { if (id) mm.mid = id; });
         else sendRealVoice(c, url, dur, function (id) { if (id) mm.mid = id; });
