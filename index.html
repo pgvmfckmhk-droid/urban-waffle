@@ -1956,7 +1956,11 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
    تنفتح بس لما تضغط تبويبها وتنقفل بس لما تضغط "أنا" (أو أي تبويب ثاني) - فمستحيل
    تقنياً إن أي سحب يحرّكها، لأنها أصلاً مو داخل الشريط اللي يتحرك. */
 #v-follow { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; overflow: hidden; }
-#v-follow.follow-open { display: flex; }
+/* touch-action هنا يمنع المتصفح نفسه (قبل أي جافاسكربت) من يسمح بسحب أفقي يبدأ من فوق عالمك
+   ويوصل لأي شي تحتها (زي شريط الصفحات القديم اللي كانت فيه صفحة "الشغل والإعلانات") -
+   هذا تصريح يفهمه المتصفح مباشرة، أضمن بكثير من أي كود جافاسكربت يحاول يوقف اللمس بعد ما يبدأ. */
+#v-follow.follow-open { display: flex; touch-action: pan-y; }
+body.trading-mode .scroll { touch-action: pan-y; }
 .vela-host { flex: 1; min-height: 0; background: var(--surface); }
 .vela-host.vela-hidden { visibility: hidden; }
 /* شريط المنصة السفلي — يحل محل شريط تنقل التطبيق وانت بصفحة عالمك */
