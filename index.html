@@ -5166,6 +5166,17 @@ window.addEventListener('pageshow', function (e) {
     return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   root.setAttribute('data-theme', readTheme());
+  /* إذا المستخدم على "تلقائي" وتغيّر ثيم نظام جهازه وهو فاتح الصفحة، نتبعه فوراً (وشارت عالمك وياه) */
+  if (window.matchMedia) {
+    try {
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        var saved; try { saved = localStorage.getItem(TKEY); } catch (err) { saved = null; }
+        if (saved === 'dark' || saved === 'light') return; // المستخدم محدد ثيم يدوي، ما نلمسه
+        root.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+        if (typeof window.__velaReinitTheme === 'function') window.__velaReinitTheme();
+      });
+    } catch (e) {}
+  }
 
   /* ---------- بيانات الملف الشخصي ---------- */
   var PKEY = 'zawiya-profile-v2';
@@ -10155,6 +10166,22 @@ window.addEventListener('pageshow', function (e) {
         el.setAttribute('data-vela-base-transform', baseT);
       }
       el.style.transform = (baseT ? baseT + ' ' : '') + 'translateY(-' + lift + 'px)';
+      /* إذا الصندوق أطول من محتواه الفعلي (فراغ أسود فاضي تحت الأزرار، على الأغلب مساحة
+         محجوزة لحافة الشاشة ما نحتاجها لأن شريطنا هو اللي يحجز تلك المساحة الحين) نقصّه لحجم
+         محتواه بالظبط عشان يلتصق الصندوقين ببعض بدون فراغ. نسوي هذا مرة وحدة فقط لكل عنصر. */
+      if (!el.hasAttribute('data-vela-height-capped')) {
+        el.setAttribute('data-vela-height-capped', '1');
+        var contentBottom = 0;
+        for (var k = 0; k < el.children.length; k++) {
+          var kr = el.children[k].getBoundingClientRect();
+          var relBottom = kr.bottom - r.top;
+          if (relBottom > contentBottom) contentBottom = relBottom;
+        }
+        if (contentBottom > 0 && contentBottom < r.height * 0.85) {
+          el.style.maxHeight = Math.ceil(contentBottom) + 'px';
+          el.style.overflow = 'hidden';
+        }
+      }
     }
   }
   var _velaLiftTimers = [];
@@ -14627,6 +14654,8 @@ window.addEventListener('pageshow', function (e) {
   function applyThemePref(v) {
     if (v === 'auto') { try { localStorage.removeItem(TKEY); } catch (e) {} root.setAttribute('data-theme', window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
     else { root.setAttribute('data-theme', v); try { localStorage.setItem(TKEY, v); } catch (e) {} }
+    /* شارت عالمك (Vela) يتبع نفس ثيم موقعنا فوراً، سواء كان المستخدم مثبّت داكن/فاتح أو على تلقائي */
+    if (typeof window.__velaReinitTheme === 'function') window.__velaReinitTheme();
   }
   var stEl = $('st'), stBody = $('st-body'), stOpen = false;
   var plN = 0;
@@ -17640,24 +17669,43 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
 
   /* ---------- 1) شارت Vela الحقيقي بمزوّد Binance الحقيقي — حي فعلياً، بدون أي مفتاح ---------- */
   var host = document.getElementById('vela-host');
+  var VelaWorkspaceCtor = null, BinanceProviderCtor = null;
+  /* نبني الشارت بالثيم الحالي لموقعنا (داكن/فاتح)، ونحاول نحفظ حالته (الرمز، الإطار الزمني،
+     الرسومات...) ونرجعها بعد كل إعادة بناء - حتى تبديل الثيم ما يفقد شغل المستخدم. */
+  function velaBuild(savedState) {
+    if (!host || !VelaWorkspaceCtor || !BinanceProviderCtor) return;
+    host.innerHTML = '';
+    window.__velaWorkspace = new VelaWorkspaceCtor(host, {
+      layout: false,
+      drawingToolbar: true,
+      drawings: true,
+      symbol: 'BTCUSDT',
+      timeframe: '5',
+      theme: velaIsDark() ? 'dark' : 'light',
+      locale: 'ar',
+      live: true,
+      providers: { binance: function () { return new BinanceProviderCtor(); } },
+      persist: true
+    });
+    if (savedState && window.__velaWorkspace && typeof window.__velaWorkspace.applyState === 'function') {
+      try { window.__velaWorkspace.applyState(savedState); } catch (e) {}
+    }
+    if (typeof scheduleStrayOverlayLifts === 'function') scheduleStrayOverlayLifts();
+  }
+  /* تُستدعى من زر تبديل الثيم (وعند تغيّر ثيم النظام في الوضع التلقائي) حتى يتبع شارت Vela
+     نفس ثيم موقعنا فوراً، بدل ما يضل على الثيم اللي فُتح فيه أول مرة بس. */
+  window.__velaReinitTheme = function () {
+    if (!window.__velaWorkspace) return; // الشارت ما فُتح بعد، ما في داعي
+    var savedState = null;
+    try { if (typeof window.__velaWorkspace.getState === 'function') savedState = window.__velaWorkspace.getState(); } catch (e) {}
+    velaBuild(savedState);
+  };
   try {
     var wsMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/workspace/+esm');
     var provMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/providers/binance/+esm');
-    var VelaWorkspace = wsMod.VelaWorkspace, BinanceProvider = provMod.BinanceProvider;
-    if (host && VelaWorkspace && BinanceProvider) {
-      window.__velaWorkspace = new VelaWorkspace(host, {
-        layout: false,
-        drawingToolbar: true,
-        drawings: true,
-        symbol: 'BTCUSDT',
-        timeframe: '5',
-        theme: velaIsDark() ? 'dark' : 'light',
-        locale: 'ar',
-        live: true,
-        providers: { binance: function () { return new BinanceProvider(); } },
-        persist: true
-      });
-    }
+    VelaWorkspaceCtor = wsMod.VelaWorkspace;
+    BinanceProviderCtor = provMod.BinanceProvider;
+    if (host && VelaWorkspaceCtor && BinanceProviderCtor) velaBuild(null);
   } catch (e) {
     if (host) host.innerHTML = '<p style="padding:20px;color:var(--muted);font-size:13px;text-align:center;">' +
       'تعذّر تحميل مكتبة Vela من الإنترنت الآن (شبكة أو حجب مؤقت) — جرّب تحديث الصفحة' + '</p>';
