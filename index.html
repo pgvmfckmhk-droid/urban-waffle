@@ -6031,10 +6031,16 @@ window.addEventListener('pageshow', function (e) {
   }
   /* ---------- تغذية الرئيسية الحقيقية: منشورات جميع المستخدمين الحقيقيين ---------- */
   var REAL_FEED = [];
-  function loadGlobalFeedPosts(cb) {
-    if (!sb) { if (cb) cb([]); return; }
-    sb.from('posts').select('id,kind,media_url,caption,created_at,user_id,view_count').order('created_at', { ascending: false }).limit(60).then(function (r) {
-      if (r.error || !r.data || !r.data.length) { REAL_FEED = []; if (cb) cb(REAL_FEED); return; }
+  var FEED_PAGE = 20;
+  var feedCursor = null;   // created_at لأقدم منشور تحمّل لحد الآن (للتصفح اللانهائي الحقيقي)
+  var feedHasMore = true;
+  var feedLoadingMore = false;
+  function fetchFeedPage(beforeTs, limit, cb) {
+    if (!sb) { cb([]); return; }
+    var q = sb.from('posts').select('id,kind,media_url,caption,created_at,user_id,view_count').order('created_at', { ascending: false }).limit(limit);
+    if (beforeTs) q = q.lt('created_at', beforeTs);
+    q.then(function (r) {
+      if (r.error || !r.data || !r.data.length) { cb([]); return; }
       var rows = r.data;
       var uids = rows.map(function (p) { return p.user_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', uids).then(function (rp) {
@@ -6055,7 +6061,7 @@ window.addEventListener('pageshow', function (e) {
         loadRealThreadParts(ids, function (partsMap) {
           bulkCount('post_likes', function (likeMap) {
             bulkCount('post_comments', function (cmMap) {
-              REAL_FEED = keep.map(function (p, idx) {
+              var items = keep.map(function (p, idx) {
                 var pr = prof[p.user_id] || {};
                 var by = [pr.name || pr.username || 'مستخدم', pr.username || '', 0];
                 var parts = partsMap[p.id];
@@ -6072,12 +6078,38 @@ window.addEventListener('pageshow', function (e) {
                   counts: { c: cms, s: 0, l: likes, v: p.view_count || 0 }
                 };
               });
-              if (cb) cb(REAL_FEED);
+              cb(items, rows);
             });
           });
         });
-      }).catch(function () { REAL_FEED = []; if (cb) cb(REAL_FEED); });
-    }).catch(function () { REAL_FEED = []; if (cb) cb(REAL_FEED); });
+      }).catch(function () { cb([]); });
+    }).catch(function () { cb([]); });
+  }
+  /* تحميل أول صفحة (يستبدل REAL_FEED بالكامل) - يُستخدم عند فتح الرئيسية أو تسجيل الدخول */
+  function loadGlobalFeedPosts(cb) {
+    fetchFeedPage(null, FEED_PAGE, function (items, rows) {
+      REAL_FEED = items;
+      feedCursor = rows && rows.length ? rows[rows.length - 1].created_at : null;
+      feedHasMore = !!(rows && rows.length === FEED_PAGE);
+      if (cb) cb(REAL_FEED);
+    });
+  }
+  /* تحميل صفحة إضافية حقيقية (cursor-based) وإضافتها على REAL_FEED - التصفح اللانهائي الحقيقي
+     بدل appendFeed/fillFeed الوهمية القديمة اللي كانت فاضية بدون أي تأثير. */
+  function loadMoreFeedPosts(cb) {
+    if (feedLoadingMore || !feedHasMore || !feedCursor) { if (cb) cb(false); return; }
+    feedLoadingMore = true;
+    fetchFeedPage(feedCursor, FEED_PAGE, function (items, rows) {
+      feedLoadingMore = false;
+      if (rows && rows.length) {
+        REAL_FEED = REAL_FEED.concat(items);
+        feedCursor = rows[rows.length - 1].created_at;
+        feedHasMore = rows.length === FEED_PAGE;
+      } else {
+        feedHasMore = false;
+      }
+      if (cb) cb(true);
+    });
   }
   /* زائر بدون تسجيل دخول: نجيب له منشورات الرئيسية الحقيقية من الكل (نفس خوارزمية الترتيب)
      عشان يتصفح محتوى حقيقي فوراً، بدون ما نطلب منه تسجيل دخول. يحتاج قاعدة بيانات تسمح
@@ -6422,7 +6454,7 @@ window.addEventListener('pageshow', function (e) {
       $('s-name').textContent = q.name;
       if (q.real ? q.verified : (q.handle && isVer(q.handle))) $('s-name').appendChild(vbEl());
       if (q.key) markViewed(q.key);
-      if (q.me) setAvatar($('s-av'), state.avatar); else if (q.real) $('s-av').innerHTML = q.avatarUrl ? '<img alt="" src="' + q.avatarUrl.replace(/"/g, '') + '">' : SILHOUETTE; else $('s-av').innerHTML = personAvatar(q.ai);
+      if (q.me) setAvatar($('s-av'), state.avatar); else if (q.real) $('s-av').innerHTML = q.avatarUrl ? '<img alt="" loading="lazy" src="' + q.avatarUrl.replace(/"/g, '') + '">' : SILHOUETTE; else $('s-av').innerHTML = personAvatar(q.ai);
     }
     $('s-del').hidden = q.q ? !myQ.length : !(!q.me || qs < myStories.length);
     $('s-del').setAttribute('aria-label', q.me || q.q ? 'إعدادات الحكاية' : 'المزيد: إبلاغ أو حظر');
@@ -6591,7 +6623,7 @@ window.addEventListener('pageshow', function (e) {
     WORLD_STORIES.forEach(function (g, i) {
       var key = g.key;
       var open = function () { var q = queueFromWorld(), pos = 0; q.forEach(function (x, j) { if (x.otherId === g.otherId) pos = j; }); openStory(q, pos); };
-      var av0 = g.avatarUrl ? '<img alt="" src="' + g.avatarUrl.replace(/"/g, '') + '">' : SILHOUETTE;
+      var av0 = g.avatarUrl ? '<img alt="" loading="lazy" src="' + g.avatarUrl.replace(/"/g, '') + '">' : SILHOUETTE;
 
       var b = document.createElement('button');
       b.className = 'wstory';
@@ -6609,7 +6641,7 @@ window.addEventListener('pageshow', function (e) {
       for (var k = 0; k < n; k++) segs += '<i></i>';
       var wide = i >= 24;
       if (wide) c.classList.add('wide'); else c.style.aspectRatio = '3 / 4';
-      var artHtml = last.type === 'video' ? '<video src="' + (last.url || '').replace(/"/g, '&quot;') + '" muted playsinline preload="metadata"></video>' : '<img alt="" src="' + (last.url || '').replace(/"/g, '&quot;') + '">';
+      var artHtml = last.type === 'video' ? '<video src="' + (last.url || '').replace(/"/g, '&quot;') + '" muted playsinline preload="metadata"></video>' : '<img alt="" loading="lazy" src="' + (last.url || '').replace(/"/g, '&quot;') + '">';
       c.innerHTML = '<span class="art">' + artHtml + '</span><span class="bsegs">' + segs + '</span>' +
         '<span class="meta"><span class="mav">' + av0 + '</span><span class="mn"><span class="mname"></span><span class="mtime"></span></span>' +
         '<span class="bchip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span class="t-new">مشاهدة</span><span class="t-seen">شوهدت</span></span></span>';
@@ -6623,7 +6655,7 @@ window.addEventListener('pageshow', function (e) {
       var mb = document.createElement('button');
       mb.className = 'wstory wmine has'; mb.id = 'w-mine'; mb.type = 'button';
       mb.innerHTML = '<span class="wring"><span class="wav"></span></span><span class="wname">قصتك</span>';
-      mb.querySelector('.wav').innerHTML = state.avatar ? '<img alt="" src="' + state.avatar + '">' : SILHOUETTE;
+      mb.querySelector('.wav').innerHTML = state.avatar ? '<img alt="" loading="lazy" src="' + state.avatar + '">' : SILHOUETTE;
       mb.addEventListener('click', function () { openStory(queueFromMine(), 0); });
       row.insertBefore(mb, row.firstChild);
     }
@@ -6852,7 +6884,7 @@ window.addEventListener('pageshow', function (e) {
       for (var q0 = 0; q0 < NS; q0++) arr.push(q0);
       card.classList.add('xf-multi');
       bg = '<div class="xf-sl">' + arr.map(function (q) { return '<div class="xf-s">' + storyArt(p.seed + q * 41, 3, 5) + '</div>'; }).join('') + '</div><span class="xf-n">1/' + NS + '</span>';
-    } else if (p.url) bg = '<span class="art">' + (p.vtype === 'video' ? '<video src="' + p.url + '" autoplay muted loop playsinline></video>' : '<img alt="" src="' + p.url + '">') + '</span>';
+    } else if (p.url) bg = '<span class="art">' + (p.vtype === 'video' ? '<video src="' + p.url + '" autoplay muted loop playsinline></video>' : '<img alt="" loading="lazy" src="' + p.url + '">') + '</span>';
     else bg = '<span class="art">' + storyArt(p.seed, 3, 5) + '</span>';
     var extra = '';
     if (k === 'video') extra = '<button class="xf-p" type="button" aria-label="تشغيل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button><span class="xdur">' + p.dur + '</span>';
@@ -6930,7 +6962,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function postTile(it) {
     var k = it.kind || 'post';
-    var art = it.url ? (it.vtype === 'video' ? '<video src="' + it.url + '#t=0.1" muted preload="metadata" playsinline></video>' : '<img alt="" src="' + it.url + '">') : storyArt(it.seed, it.big ? 4 : (it.tall ? 2 : 2), it.big ? 4 : (it.tall ? 4 : 2));
+    var art = it.url ? (it.vtype === 'video' ? '<video src="' + it.url + '#t=0.1" muted preload="metadata" playsinline></video>' : '<img alt="" loading="lazy" src="' + it.url + '">') : storyArt(it.seed, it.big ? 4 : (it.tall ? 2 : 2), it.big ? 4 : (it.tall ? 4 : 2));
     var ov = '';
     if (k === 'reel') ov = '<span class="xb xb-r"><i class="yw-mk"></i></span><span class="xcnt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>' + String(it.meta || '').replace(/ مشاهدة$/, '') + '</span>';
     else if (k === 'video') ov = '<span class="xb xb-v"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="M10.5 9.5v5l4-2.5z"/></svg></span><span class="xdur">' + it.dur + '</span>';
@@ -7258,11 +7290,12 @@ window.addEventListener('pageshow', function (e) {
     }
     if (it.kind === 'thread') card.querySelector('.ftext').textContent = it.text; else setRich(card.querySelector('.ftext'), it.text);
     if (it.img) {
-      var fi = el('span', 'fart'); var im = document.createElement('img'); im.src = it.img; im.alt = ''; fi.appendChild(im); card.insertBefore(fi, card.querySelector('.ftext').nextSibling);
+      var fi = el('span', 'fart'); var im = document.createElement('img'); im.src = it.img; im.loading = 'lazy'; im.alt = it.text ? it.text.slice(0, 140) : 'صورة منشور'; fi.appendChild(im); card.insertBefore(fi, card.querySelector('.ftext').nextSibling);
       fi.style.cursor = 'zoom-in';
       fi.addEventListener('click', function (e) {
         e.stopPropagation();
-        openPhotos(['<img src="' + it.img + '" alt="">'], 0, { watermark: false, who: { name: it.by[0], username: it.by[1], avatar: avHtml, onClick: (it.realPostId && it.authorId) ? function () { openRealProfileById(it.authorId); } : null } });
+        var zoomAlt = (it.text ? it.text.slice(0, 140) : 'صورة منشور').replace(/"/g, '&quot;');
+        openPhotos(['<img src="' + it.img + '" alt="' + zoomAlt + '">'], 0, { watermark: false, who: { name: it.by[0], username: it.by[1], avatar: avHtml, onClick: (it.realPostId && it.authorId) ? function () { openRealProfileById(it.authorId); } : null } });
       });
     }
     else if (it.art) card.insertBefore(el('span', 'fart', storyArt(15000 + homeGen * 131 + it.n * 19, 6, 3)), card.querySelector('.ftext').nextSibling);
@@ -7438,12 +7471,14 @@ window.addEventListener('pageshow', function (e) {
     if (it.mine) { card.classList.add('mine'); setAvatar(card.querySelector('.fav'), state.avatar); }
     return card;
   }
-  /* شلنا تعبئة الرئيسية بمنشورات وهمية (mkFeed) بالكامل - الفيد الحين يعرض بس منشورات حقيقية
-     (REAL_FEED من قاعدة البيانات) ومنشوراتك انت، عن طريق liveFeed() فوق. ما فيه تمرير لا نهائي
-     لمحتوى وهمي بعد كذا، فخلينا appendFeed/fillFeed بدون أي تأثير (مبقّينها عشان الكود اللي ينادي
-     عليها بأماكن ثانية ما ينكسر) وأخفينا مؤشر "تحميل المزيد" نهائياً لأنه ما فيه شي وهمي يتحمّل. */
-  function appendFeed() {}
-  function fillFeed() {}
+  /* تصفح لانهائي حقيقي: أول ما يوصل مؤشر النهاية (fsent) لمجال الرؤية، أو أول ما المستخدم
+     يسكرول، نجيب صفحة حقيقية جديدة من قاعدة البيانات (loadMoreFeedPosts، cursor-based) ونضيفها
+     - بدل appendFeed/fillFeed القديمة اللي كانت فاضية بدون أي تأثير فعلي. */
+  function appendFeed() { fillFeed(); }
+  function fillFeed() {
+    if (feedQuery) return; // التصفح الإضافي يشتغل بس على الفيد الرئيسي، مو على نتائج بحث
+    loadMoreFeedPosts(function (changed) { if (changed) renderFeed(true); });
+  }
   function renderFeed(keepScroll) {
     var raw = $('hq').value;
     feedQuery = norm(raw);
@@ -7453,7 +7488,7 @@ window.addEventListener('pageshow', function (e) {
     liveFeed().forEach(function (m) { if (feedMatches(m)) $('feed').appendChild(feedCard(m)); });
     $('hq-empty').textContent = feedQuery ? 'ما لقينا نتائج' : 'ما فيه منشورات للحين. تابع حسابات عشان تشوف منشوراتها هنا.';
     $('hq-empty').hidden = $('feed').children.length > 0;
-    $('fsent').hidden = true;
+    $('fsent').hidden = !feedHasMore || !!feedQuery;
     if (!keepScroll) homeView.scrollTop = 0;
   }
   var myFeed = [], cmpCtx = null, txtN = 0, REPOSTED = {};
@@ -7710,7 +7745,7 @@ window.addEventListener('pageshow', function (e) {
   function groupArt(seed) { return storyArt(seed, 2, 2); }
   var MJ_EM = ['<circle cx="24" cy="24" r="11" fill="none" stroke="#fff" stroke-width="4"/>','<path d="M24 11L38 36H10z" fill="#fff"/>','<path d="M10 30a14 14 0 0 1 28 0z" fill="#fff"/><rect x="10" y="33" width="28" height="4" rx="2" fill="#fff" opacity=".6"/>','<path d="M24 8l14 16-14 16L10 24z" fill="#fff"/>','<path d="M10 38V10a28 28 0 0 1 28 28z" fill="#fff"/>','<rect x="11" y="11" width="11" height="11" rx="3" fill="#fff"/><rect x="26" y="26" width="11" height="11" rx="3" fill="#fff"/><circle cx="31.500" cy="16.500" r="5.500" fill="#fff" opacity=".6"/>'], MJ_CO = ['#C8651F', '#1B1B1D', '#1F8A8A', '#7A5AC8', '#C84B6E', '#2F6FC4'];
   function mjArt(c) { return '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="' + MJ_CO[c.col % 6] + '"/>' + MJ_EM[c.emb % 6] + '</svg>'; }
-  function avatarHtml(c) { if ((c.majlis || c.own) && !c.img) return mjArt(c); if (c.img) return '<img alt="" src="' + c.img + '">'; if (c.me) return state.avatar ? '<img alt="" src="' + state.avatar + '">' : SILHOUETTE; if (c.real) return c.avatarUrl ? '<img alt="" src="' + c.avatarUrl + '">' : SILHOUETTE; return c.g ? groupArt(77) : c.seed ? storyArt(c.seed, 2, 2) : personAvatar(c.ai); }
+  function avatarHtml(c) { if ((c.majlis || c.own) && !c.img) return mjArt(c); if (c.img) return '<img alt="" loading="lazy" src="' + c.img + '">'; if (c.me) return state.avatar ? '<img alt="" loading="lazy" src="' + state.avatar + '">' : SILHOUETTE; if (c.real) return c.avatarUrl ? '<img alt="" loading="lazy" src="' + c.avatarUrl + '">' : SILHOUETTE; return c.g ? groupArt(77) : c.seed ? storyArt(c.seed, 2, 2) : personAvatar(c.ai); }
   function totalUnread() {
     var s = 0;
     CHATS.concat(CHANNELS).forEach(function (c) { s += c.u + (!c.me && c.k ? (c.zn || 1) : 0); });
@@ -8338,8 +8373,10 @@ window.addEventListener('pageshow', function (e) {
     }).catch(function () { toast('تعذر رفع الزاجلة'); });
   }
   function deleteRealDove(id) {
-    if (!sb || !id) return;
-    sb.from('doves').delete().eq('id', id).then(function () {});
+    if (!sb || !id || !window.authUser) return;
+    /* تحقق صريح من الملكية (sender_id) بالكود - طبقة حماية إضافية فوق RLS، تمنع أي محاولة
+       حذف زاجلة مرسل ثاني حتى لو انفتح ثغرة بالخادم. */
+    sb.from('doves').delete().eq('id', id).eq('sender_id', window.authUser.id).then(function () {});
   }
   function addIncomingDove(c, row) {
     var t = fmtMsgTime(row.created_at), media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
@@ -8991,7 +9028,7 @@ window.addEventListener('pageshow', function (e) {
       var nm = el('input', 'nc-q'); nm.type = 'text'; nm.maxLength = 30; nm.placeholder = 'اسم المجموعة'; nm.setAttribute('aria-label', 'اسم المجموعة'); nm.autocomplete = 'off';
       var prev = el('div', 'mj-pv'); var pvA = el('span', 'mj-pa'); prev.appendChild(pvA); prev.appendChild(nm);
       sheet.appendChild(prev);
-      function paintPv() { pvA.innerHTML = photo ? '<img alt="" src="' + photo + '">' : mjArt({ emb: emb, col: col }); pvA.classList.toggle('ph', !!photo); rm.hidden = !photo; er.classList.toggle('off', !!photo); cr.classList.toggle('off', !!photo); }
+      function paintPv() { pvA.innerHTML = photo ? '<img alt="" loading="lazy" src="' + photo + '">' : mjArt({ emb: emb, col: col }); pvA.classList.toggle('ph', !!photo); rm.hidden = !photo; er.classList.toggle('off', !!photo); cr.classList.toggle('off', !!photo); }
       var pr = el('div', 'mj-pr'); var pb = el('button', 'mj-pb', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3.500"/><circle cx="9" cy="10.500" r="1.600"/><path d="M4.500 17l4.600-4.400 3.400 3.200 2.600-2.400 4.400 3.800"/></svg><span>اختر صورة للمجموعة</span>'); pb.type = 'button';
       var rm = el('button', 'mj-rm', 'إزالة الصورة'); rm.type = 'button'; rm.hidden = true;
       var pf = document.createElement('input'); pf.type = 'file'; pf.accept = 'image/*'; pf.hidden = true;
@@ -9340,7 +9377,7 @@ window.addEventListener('pageshow', function (e) {
       var bt = el('div', 'mng-btns', '<button class="dng">احذف القناة</button><button>إلغاء</button>');
       bt.firstChild.addEventListener('click', function () {
         close(); var i = CHANNELS.indexOf(c); if (i > -1) CHANNELS.splice(i, 1); if (openItem === c) backToList(); updateBadges(); renderItems(); toast('انحذفت القناة');
-        if (c.real && sb && c.channelId) sb.from('channels').delete().eq('id', c.channelId).then(function (r) { if (r.error) toast('تعذر حذف القناة من السيرفر: ' + r.error.message); });
+        if (c.real && sb && c.channelId && window.authUser) sb.from('channels').delete().eq('id', c.channelId).eq('owner_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حذف القناة من السيرفر: ' + r.error.message); });
       });
       bt.lastChild.addEventListener('click', close); sheet.appendChild(bt);
     });
@@ -9378,11 +9415,11 @@ window.addEventListener('pageshow', function (e) {
       }
       sheet.appendChild(rhythmPicker(c, function () {
         (c.queue || []).forEach(function (q) { q.due = nextSlot(c); }); chLast(c); chRepaint(c); hs();
-        if (c.real && sb && c.channelId) sb.from('channels').update({ rhythm: c.rh, batch_hour: c.hr, batch_weekday: c.wd }).eq('id', c.channelId).then(function (r) { if (r.error) toast('تعذر حفظ إيقاع النشر: ' + r.error.message); });
+        if (c.real && sb && c.channelId && window.authUser) sb.from('channels').update({ rhythm: c.rh, batch_hour: c.hr, batch_weekday: c.wd }).eq('id', c.channelId).eq('owner_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حفظ إيقاع النشر: ' + r.error.message); });
       }));
       sheet.appendChild(writerPicker(c, function () {
         chRepaint(c);
-        if (c.real && sb && c.channelId) sb.from('channels').update({ writer_mode: c.wr, review_required: !!c.rv }).eq('id', c.channelId).then(function (r) { if (r.error) toast('تعذر حفظ الإعداد: ' + r.error.message); });
+        if (c.real && sb && c.channelId && window.authUser) sb.from('channels').update({ writer_mode: c.wr, review_required: !!c.rv }).eq('id', c.channelId).eq('owner_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حفظ الإعداد: ' + r.error.message); });
       }));
       var mh = el('div', 'mj-l', 'المشتركين'), mc = el('span', 'mj-n'); mh.appendChild(mc); sheet.appendChild(mh);
       var ml = el('div', 'gi-ls'); sheet.appendChild(ml);
@@ -9392,7 +9429,7 @@ window.addEventListener('pageshow', function (e) {
         c.mem.forEach(function (n) {
           var pp = (c.real && c.memReal ? c.memReal.filter(function (x) { return x.n === n; })[0] : null) || ncPeople().filter(function (x) { return x.n === n; })[0] || { ai: 0 };
           var r = el('div', 'gi-r', '<span class="gi-pa"></span><span class="nc-t"><b></b><small></small></span><button type="button" class="ch-rm">إزالة</button>');
-          r.querySelector('.gi-pa').innerHTML = pp.avatarUrl ? '<img alt="" src="' + pp.avatarUrl + '">' : personAvatar(pp.ai); r.querySelector('b').textContent = n; r.querySelector('small').textContent = pp.h ? '@' + pp.h : '';
+          r.querySelector('.gi-pa').innerHTML = pp.avatarUrl ? '<img alt="" loading="lazy" src="' + pp.avatarUrl + '">' : personAvatar(pp.ai); r.querySelector('b').textContent = n; r.querySelector('small').textContent = pp.h ? '@' + pp.h : '';
           r.querySelector('.ch-rm').addEventListener('click', function () {
             c.mem.splice(c.mem.indexOf(n), 1); chSubs(c); paintM(); hs(); chRepaint(c);
             if (c.real && sb && c.channelId && pp.id) { c.memReal = (c.memReal || []).filter(function (x) { return x.id !== pp.id; }); sb.from('channel_subscribers').delete().eq('channel_id', c.channelId).eq('user_id', pp.id).then(function (r2) { if (r2.error) toast('تعذر إزالة المشترك: ' + r2.error.message); }); }
@@ -9448,7 +9485,7 @@ window.addEventListener('pageshow', function (e) {
       var rm = el('button', 'mj-rm', 'إزالة الصورة'); rm.type = 'button'; rm.hidden = true;
       var pf = document.createElement('input'); pf.type = 'file'; pf.accept = 'image/*'; pf.hidden = true;
       var er = el('div', 'mj-er'), cr = el('div', 'mj-cr');
-      function paintPv() { pvA.innerHTML = photo ? '<img alt="" src="' + photo + '">' : mjArt({ emb: emb, col: col }); pvA.classList.toggle('ph', !!photo); rm.hidden = !photo; er.classList.toggle('off', !!photo); cr.classList.toggle('off', !!photo); }
+      function paintPv() { pvA.innerHTML = photo ? '<img alt="" loading="lazy" src="' + photo + '">' : mjArt({ emb: emb, col: col }); pvA.classList.toggle('ph', !!photo); rm.hidden = !photo; er.classList.toggle('off', !!photo); cr.classList.toggle('off', !!photo); }
       pb.addEventListener('click', function () { pf.click(); });
       pf.addEventListener('change', function () { var f = pf.files && pf.files[0]; if (f && /^image\//.test(f.type)) { photo = URL.createObjectURL(f); paintPv(); } pf.value = ''; });
       rm.addEventListener('click', function () { photo = null; paintPv(); });
@@ -12132,11 +12169,11 @@ window.addEventListener('pageshow', function (e) {
   }
   function syncRenamePlaylist(pl) {
     if (!sb || !window.authUser || !pl.realId) return;
-    sb.from('playlists').update({ name: pl.name, description: pl.desc || '' }).eq('id', pl.realId).then(function (r) { if (r.error) toast('تعذر حفظ التعديل بالسيرفر: ' + r.error.message); });
+    sb.from('playlists').update({ name: pl.name, description: pl.desc || '' }).eq('id', pl.realId).eq('user_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حفظ التعديل بالسيرفر: ' + r.error.message); });
   }
   function syncDeletePlaylist(pl) {
     if (!sb || !window.authUser || !pl.realId) return;
-    sb.from('playlists').delete().eq('id', pl.realId).then(function (r) { if (r.error) toast('تعذر حذف القائمة من السيرفر: ' + r.error.message); });
+    sb.from('playlists').delete().eq('id', pl.realId).eq('user_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حذف القائمة من السيرفر: ' + r.error.message); });
   }
   function syncPlVideoToggle(pl, videoId, added) {
     if (!sb || !window.authUser) return;
@@ -12432,9 +12469,12 @@ window.addEventListener('pageshow', function (e) {
     if (!(sb && window.authUser)) return;
     ensureStoreRow(function (sid) {
       if (!sid) return;
-      if (del) { if (p.rowId) sb.from('marketplace_products').delete().eq('id', p.rowId).then(function (r) { if (r.error) toast('تعذر حذف المنتج: ' + r.error.message); }); return; }
+      /* store_id = sid مضمون إنه متجر المستخدم الحالي نفسه (جا من ensureStoreRow اللي يسوي upsert
+         بـ owner_id = window.authUser.id) - إضافة .eq('store_id', sid) هنا تمنع أي محاولة تعديل/حذف
+         منتج تبع متجر ثاني حتى لو تلاعب أحد بـ rowId من الكونسول. */
+      if (del) { if (p.rowId) sb.from('marketplace_products').delete().eq('id', p.rowId).eq('store_id', sid).then(function (r) { if (r.error) toast('تعذر حذف المنتج: ' + r.error.message); }); return; }
       var payload = { store_id: sid, title: p.title, price: p.price, category: p.cat, description: p.desc, image_url: p.img || null, stock: p.stock || 0 };
-      if (p.rowId) sb.from('marketplace_products').update(payload).eq('id', p.rowId).then(function (r) { if (r.error) toast('تعذر حفظ المنتج: ' + r.error.message); });
+      if (p.rowId) sb.from('marketplace_products').update(payload).eq('id', p.rowId).eq('store_id', sid).then(function (r) { if (r.error) toast('تعذر حفظ المنتج: ' + r.error.message); });
       else sb.from('marketplace_products').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر حفظ المنتج: ' + r.error.message); return; } p.rowId = r.data.id; p.id = r.data.id; SP_ALL[p.id] = p; });
     });
   }
@@ -12463,9 +12503,9 @@ window.addEventListener('pageshow', function (e) {
   var SP_CART = [], spTab = 'explore', spCat = 'الكل', spPages = [], spQ = '';
   function fmtP(v) { return Number(v).toLocaleString('en-US'); }
   function priceHtml(v) { return '<b>' + fmtP(v) + '</b><small>ر.س</small>'; }
-  function pArt(p, c, r) { return p.img ? '<img alt="" src="' + p.img + '">' : storyArt(p.seed, c || 3, r || 3); }
+  function pArt(p, c, r) { return p.img ? '<img alt="' + String(p.title || 'منتج').replace(/"/g, '&quot;') + '" loading="lazy" src="' + p.img + '">' : storyArt(p.seed, c || 3, r || 3); }
   function sArt(s, c, r) { return storyArt(s.seed, c || 4, r || 3); }
-  function spAv(s, c, r) { return (s && s.mine && state.avatar) ? '<img alt="" class="sp-ai" src="' + state.avatar + '">' : sArt(s, c, r); }
+  function spAv(s, c, r) { return (s && s.mine && state.avatar) ? '<img alt="" class="sp-ai" loading="lazy" src="' + state.avatar + '">' : sArt(s, c, r); }
   function spUser() { return String(state.user || 'username').toLowerCase().replace(/[^a-z0-9._]/g, '') || 'username'; }
   function spSync() { if (MYSTORE && MYSTORE.linked) { MYSTORE.n = state.name || MYSTORE.n; MYSTORE.h = spUser(); } }
   function spQuick() { MYSTORE = { mine: true, linked: true, id: 'ms', n: state.name || 'متجري', h: spUser(), cat: 'أزياء', acc: SP_ACC[0], lay: 'grid', d: 'متجر جديد على الشغل والإعلانات', seed: 120 + (Date.now() % 70), f: 0, p: [] }; spSave(); spTab = 'mine'; spRender(); toast('انفتح متجرك بحسابك'); }
@@ -12590,7 +12630,7 @@ window.addEventListener('pageshow', function (e) {
       var own = p.store.mine;
       if (!own) pg.querySelector('.sp-pr').appendChild(moBtn({ kind: 'منتج', who: p.title, bk: p.store.h, bl: '@' + p.store.h, onHide: function () { p.hid = true; close(); try { spRender(); } catch (e) {} }, afterBlock: close }));
       var gal = el('div', 'sp-gal'), n = p.img ? 1 : 3;
-      for (var k = 0; k < n; k++) gal.appendChild(el('div', 'sp-gs', p.img ? '<img alt="" src="' + p.img + '">' : storyArt(p.seed + k * 5, 4, 5)));
+      for (var k = 0; k < n; k++) gal.appendChild(el('div', 'sp-gs', p.img ? '<img alt="" loading="lazy" src="' + p.img + '">' : storyArt(p.seed + k * 5, 4, 5)));
       var dots = el('div', 'sp-dots'); for (var d = 0; d < n; d++) dots.appendChild(el('i', d ? '' : 'on'));
       gal.addEventListener('scroll', function () { var w = gal.clientWidth || 1, ix = Math.round(Math.abs(gal.scrollLeft) / w); [].forEach.call(dots.children, function (x, j) { x.classList.toggle('on', j === ix); }); }, { passive: true });
       body.appendChild(gal); if (n > 1) body.appendChild(dots);
@@ -12677,7 +12717,7 @@ window.addEventListener('pageshow', function (e) {
     spOpenPage('form', p ? 'تعديل المنتج' : 'منتج جديد', function (body, close) {
       var pick = el('button', 'sp-up', '<span class="sp-pv"></span><span class="sp-ut">' + SPI.img + '<b>أرفق صورة المنتج</b><small>JPG · PNG</small></span>'); pick.type = 'button';
       var fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.hidden = true;
-      function pv() { var v = pick.querySelector('.sp-pv'); v.innerHTML = st.img ? '<img alt="" src="' + st.img + '">' : ''; pick.classList.toggle('has', !!st.img); }
+      function pv() { var v = pick.querySelector('.sp-pv'); v.innerHTML = st.img ? '<img alt="" loading="lazy" src="' + st.img + '">' : ''; pick.classList.toggle('has', !!st.img); }
       pv();
       pick.addEventListener('click', function () { fi.click(); });
       fi.addEventListener('change', function () { var f = fi.files && fi.files[0]; if (!f) return; readImg(f, function (u) { if (u) { st.img = u; pv(); } }); });
@@ -12782,23 +12822,42 @@ window.addEventListener('pageshow', function (e) {
     if (!(sb && window.authUser)) return;
     ensureJobRow(function (jid) {
       if (!jid) return;
-      if (del) { if (it.rowId) sb.from('marketplace_job_items').delete().eq('id', it.rowId).then(function (r) { if (r.error) toast('تعذر حذف الشغل: ' + r.error.message); }); return; }
+      /* job_id = jid مضمون إنه سجل المستخدم الحالي نفسه (ensureJobRow يسوي upsert بـ owner_id) -
+         .eq('job_id', jid) يمنع تعديل/حذف شغل تبع مستخدم ثاني حتى لو تلاعب أحد بـ rowId. */
+      if (del) { if (it.rowId) sb.from('marketplace_job_items').delete().eq('id', it.rowId).eq('job_id', jid).then(function (r) { if (r.error) toast('تعذر حذف الشغل: ' + r.error.message); }); return; }
       var payload = { job_id: jid, title: it.title, category: it.cat, price: it.price, unit: it.unit, description: it.desc, image_url: it.img || null };
-      if (it.rowId) sb.from('marketplace_job_items').update(payload).eq('id', it.rowId).then(function (r) { if (r.error) toast('تعذر حفظ الشغل: ' + r.error.message); });
+      if (it.rowId) sb.from('marketplace_job_items').update(payload).eq('id', it.rowId).eq('job_id', jid).then(function (r) { if (r.error) toast('تعذر حفظ الشغل: ' + r.error.message); });
       else sb.from('marketplace_job_items').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر حفظ الشغل: ' + r.error.message); return; } it.rowId = r.data.id; it.id = r.data.id; });
     });
   }
   function loadJobs() {
     if (!(sb && window.authUser)) return;
-    sb.from('marketplace_jobs').select('id,owner_id,area,avail,created_at').eq('avail', true).neq('owner_id', window.authUser.id).then(function (r) {
+    /* نجيب كل السجلات (مو بس أشغال الناس الثانية) عشان نقدر نسترجع "أشغالي" إنت لو ضاعت محلياً
+       (نفس مشكلة الإعلانات: قبل كذا كان .neq(owner_id) يستبعد شغلك من الاستعلام بالكامل، فلو
+       انمسح localStorage ما فيه أي طريقة ترجّع بيها شغلك المحفوظ أصلاً بقاعدة البيانات). */
+    sb.from('marketplace_jobs').select('id,owner_id,area,avail,created_at').then(function (r) {
       var rows = r.data || [];
-      var jobIds = rows.map(function (x) { return x.id; });
-      var ownerIds = rows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      var mineRow = null, otherAvailRows = [];
+      rows.forEach(function (row) { if (row.owner_id === window.authUser.id) mineRow = row; else if (row.avail) otherAvailRows.push(row); });
+      var jobIds = otherAvailRows.map(function (x) { return x.id; }); if (mineRow) jobIds.push(mineRow.id);
+      var ownerIds = otherAvailRows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       function withItems(cb) { if (!jobIds.length) { cb({}); return; } sb.from('marketplace_job_items').select('id,job_id,title,category,price,unit,description,image_url').in('job_id', jobIds).then(function (ri) { var byJob = {}; (ri.data || []).forEach(function (x) { (byJob[x.job_id] = byJob[x.job_id] || []).push(x); }); cb(byJob); }); }
       function withProfiles(cb) { if (!ownerIds.length) { cb({}); return; } sb.from('profiles').select('id,name,username,verified').in('id', ownerIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p; }); cb(map); }); }
       withItems(function (byJob) {
+        if (mineRow) {
+          if (!MYWORK) MYWORK = { on: true, avail: !!mineRow.avail, area: mineRow.area || '', req: 0, items: [] };
+          MYWORK.rowId = mineRow.id; if (!MYWORK.area && mineRow.area) MYWORK.area = mineRow.area;
+          var haveRowIds = {}; MYWORK.items.forEach(function (x) { if (x.rowId) haveRowIds[x.rowId] = true; });
+          var recovered = false;
+          (byJob[mineRow.id] || []).forEach(function (x) {
+            if (haveRowIds[x.id]) return;
+            MYWORK.items.unshift({ id: 'w' + x.id, rowId: x.id, title: x.title, price: Number(x.price) || 0, cat: x.category, unit: x.unit, desc: x.description || '', img: x.image_url || null });
+            recovered = true;
+          });
+          if (recovered) { try { localStorage.setItem('zawiya-work', JSON.stringify(MYWORK)); } catch (e) {} toast('استرجعنا أشغال كانت عندك بالسيرفر'); }
+        }
         withProfiles(function (profMap) {
-          JB_REAL = rows.filter(function (row) { return (byJob[row.id] || []).length; }).map(function (row) {
+          JB_REAL = otherAvailRows.filter(function (row) { return (byJob[row.id] || []).length; }).map(function (row) {
             var prof = profMap[row.owner_id] || {};
             return {
               id: row.id, ownerId: row.owner_id, u: prof.username || '', profile: prof, area: row.area || '', avail: !!row.avail, rate: 0, rv: 0,
@@ -12815,7 +12874,7 @@ window.addEventListener('pageshow', function (e) {
   function swSeed(it) { var n = 0, t = String(it.id); for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 997; return 200 + n % 90; }
   function swCard(it) {
     var c = el('article', 'sw-c');
-    var th = el('span', 'sw-th'); th.innerHTML = it.img ? '<img alt="" src="' + it.img + '">' : storyArt(swSeed(it), 3, 3);
+    var th = el('span', 'sw-th'); th.innerHTML = it.img ? '<img alt="' + String(it.title || 'خدمة').replace(/"/g, '&quot;') + '" loading="lazy" src="' + it.img + '">' : storyArt(swSeed(it), 3, 3);
     var bd = el('div', 'sw-bd');
     var h = el('h3', 'sw-t'); h.textContent = it.title;
     var m = el('div', 'sw-m'); var k = el('span', 'sw-k'); k.textContent = it.cat; m.appendChild(k);
@@ -12837,7 +12896,7 @@ window.addEventListener('pageshow', function (e) {
     spOpenPage('form', it ? 'تعديل الشغل' : 'شغل جديد', function (body, close) {
       var pick = el('button', 'sp-up', '<span class="sp-pv"></span><span class="sp-ut">' + SPI.img + '<b>أرفق صورة من شغلك</b><small>JPG · PNG</small></span>'); pick.type = 'button';
       var fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.hidden = true;
-      function pv() { var v = pick.querySelector('.sp-pv'); v.innerHTML = st.img ? '<img alt="" src="' + st.img + '">' : ''; pick.classList.toggle('has', !!st.img); }
+      function pv() { var v = pick.querySelector('.sp-pv'); v.innerHTML = st.img ? '<img alt="" loading="lazy" src="' + st.img + '">' : ''; pick.classList.toggle('has', !!st.img); }
       pv(); pick.addEventListener('click', function () { fi.click(); });
       fi.addEventListener('change', function () { var f = fi.files && fi.files[0]; if (!f) return; readImg(f, function (u) { if (u) { st.img = u; pv(); } }); });
       body.appendChild(pick); body.appendChild(fi);
@@ -12925,7 +12984,7 @@ window.addEventListener('pageshow', function (e) {
   function openWork(p, it) {
     var w = jbWho(p); if (!p.mine) fyRec('job', it.cat, p.area || '', 1, it.id);
     spOpenPage('prod jobw', '', function (body, close, pg) {
-      var gal = el('div', 'sp-gal'); gal.appendChild(el('div', 'sp-gs', (it.img ? '<img alt="" src="' + it.img + '">' : storyArt(500 + jbHash(it.id) % 90, 4, 5)) + '<span class="ph-mk" aria-hidden="true"><i class="yw-mk"></i><b>Your World</b></span>'));
+      var gal = el('div', 'sp-gal'); gal.appendChild(el('div', 'sp-gs', (it.img ? '<img alt="' + String(it.title || 'خدمة').replace(/"/g, '&quot;') + '" loading="lazy" src="' + it.img + '">' : storyArt(500 + jbHash(it.id) % 90, 4, 5)) + '<span class="ph-mk" aria-hidden="true"><i class="yw-mk"></i><b>Your World</b></span>'));
       body.appendChild(gal);
       var inf = el('div', 'sp-inf');
       var t = el('h1', 'sp-title'); t.textContent = it.title; inf.appendChild(t);
@@ -13072,7 +13131,7 @@ window.addEventListener('pageshow', function (e) {
       body.appendChild(el('h2', 'sp-sec', 'أشغاله'));
       var ls = el('div', 'sw-ls jp-ls');
       p.works.forEach(function (it) {
-        var c = el('article', 'sw-c'), th = el('span', 'sw-th'); th.innerHTML = it.img ? '<img alt="" src="' + it.img + '">' : storyArt(500 + jbHash(it.id) % 90, 3, 3);
+        var c = el('article', 'sw-c'), th = el('span', 'sw-th'); th.innerHTML = it.img ? '<img alt="' + String(it.title || 'خدمة').replace(/"/g, '&quot;') + '" loading="lazy" src="' + it.img + '">' : storyArt(500 + jbHash(it.id) % 90, 3, 3);
         var bd = el('div', 'sw-bd'); var t = el('h3', 'sw-t'); t.textContent = it.title;
         var m = el('div', 'sw-m'); var k = el('span', 'sw-k'); k.textContent = it.cat; m.appendChild(k);
         var pr = el('div', 'sw-p'); pr.innerHTML = '<small>من</small><b>' + fmtCount(it.price) + '</b><small>ر.س ' + it.unit + '</small>';
@@ -13177,7 +13236,7 @@ window.addEventListener('pageshow', function (e) {
     var asp = [1.12, 0.9, 1.28, 1][i % 4];
     c.innerHTML = '<span class="fy-im" style="aspect-ratio:1/' + asp + '"></span><span class="fy-tg"></span><span class="fy-wy"></span><span class="fy-bd"><b class="fy-t"></b><small class="fy-m"></small><span class="fy-p"></span></span>';
     var im = c.querySelector('.fy-im'), t, m, pr;
-    if (x.k === 'job') { var w = jbWho(x.p); t = x.it.title; m = w.n + ' · ' + x.it.cat; pr = '<small>من</small>' + priceHtml(x.it.price); im.innerHTML = (x.it.img ? '<img alt="" src="' + x.it.img + '">' : storyArt(500 + jbHash(x.it.id) % 90, 3, 3)) + '<span class="fy-av">' + whoAv(w) + '</span>'; }
+    if (x.k === 'job') { var w = jbWho(x.p); t = x.it.title; m = w.n + ' · ' + x.it.cat; pr = '<small>من</small>' + priceHtml(x.it.price); im.innerHTML = (x.it.img ? '<img alt="' + String(x.it.title || 'خدمة').replace(/"/g, '&quot;') + '" loading="lazy" src="' + x.it.img + '">' : storyArt(500 + jbHash(x.it.id) % 90, 3, 3)) + '<span class="fy-av">' + whoAv(w) + '</span>'; }
     else if (x.k === 'ad') { t = x.a.title; m = x.a.city + ' · ' + x.a.cat; pr = x.a.price > 0 ? priceHtml(x.a.price) : '<b class="sm">على السوم</b>'; im.innerHTML = adThumb(x.a); }
     else { t = x.pr.title; m = '@' + x.pr.store.h; pr = priceHtml(x.pr.price); im.innerHTML = pArt(x.pr, 3, 3); }
     c.querySelector('.fy-tg').textContent = x.k === 'job' ? 'شغل' : (x.k === 'ad' ? 'إعلان' : 'سلعة');
@@ -13313,7 +13372,7 @@ window.addEventListener('pageshow', function (e) {
     var isJ = x.k === 'job', c = el('button', 'ft-c ' + (isJ ? 'job' : 'ad')); c.type = 'button';
     var title = isJ ? x.it.title : x.a.title, w = isJ ? jbWho(x.p) : null;
     c.innerHTML = '<span class="ft-im"></span><span class="ft-tg"></span><span class="ft-wy"></span><span class="ft-bd"><b class="ft-t"></b><small class="ft-m"></small><span class="ft-p"></span></span>';
-    c.querySelector('.ft-im').innerHTML = isJ ? (x.it.img ? '<img alt="" src="' + x.it.img + '">' : storyArt(500 + jbHash(x.it.id) % 90, 3, 3)) + '<span class="ft-av">' + whoAv(w) + '</span>' : adThumb(x.a);
+    c.querySelector('.ft-im').innerHTML = isJ ? (x.it.img ? '<img alt="' + String(x.it.title || 'خدمة').replace(/"/g, '&quot;') + '" loading="lazy" src="' + x.it.img + '">' : storyArt(500 + jbHash(x.it.id) % 90, 3, 3)) + '<span class="ft-av">' + whoAv(w) + '</span>' : adThumb(x.a);
     c.querySelector('.ft-tg').textContent = isJ ? 'شغل' : 'سلعة'; c.querySelector('.ft-wy').textContent = x.why || '';
     c.querySelector('.ft-t').textContent = title;
     c.querySelector('.ft-m').textContent = isJ ? w.n + ' · ' + x.it.cat : x.a.city + ' · ' + x.a.cat;
@@ -13348,19 +13407,34 @@ window.addEventListener('pageshow', function (e) {
   function adSave() { try { localStorage.setItem('zawiya-ads', JSON.stringify(MYADS)); } catch (e) {} }
   function syncAd(a, del) {
     if (!(sb && window.authUser)) return;
-    if (del) { if (a.rowId) sb.from('marketplace_ads').delete().eq('id', a.rowId).then(function (r) { if (r.error) toast('تعذر حذف الإعلان: ' + r.error.message); }); return; }
+    /* .eq('owner_id', ...) إضافية فوق RLS على التعديل/الحذف - تمنع التلاعب بـ rowId من الكونسول. */
+    if (del) { if (a.rowId) sb.from('marketplace_ads').delete().eq('id', a.rowId).eq('owner_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حذف الإعلان: ' + r.error.message); }); return; }
     var payload = { owner_id: window.authUser.id, title: a.title, price: a.price || null, category: a.cat, city: a.city, description: a.desc, image_url: a.img || null };
-    if (a.rowId) sb.from('marketplace_ads').update(payload).eq('id', a.rowId).then(function (r) { if (r.error) toast('تعذر حفظ الإعلان: ' + r.error.message); });
+    if (a.rowId) sb.from('marketplace_ads').update(payload).eq('id', a.rowId).eq('owner_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حفظ الإعلان: ' + r.error.message); });
     else sb.from('marketplace_ads').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر نشر الإعلان: ' + r.error.message); return; } a.rowId = r.data.id; a.id = r.data.id; adReg(a); });
   }
   function loadAds() {
     if (!(sb && window.authUser)) return;
-    sb.from('marketplace_ads').select('id,owner_id,title,price,category,city,description,image_url,created_at').neq('owner_id', window.authUser.id).order('created_at', { ascending: false }).limit(200).then(function (r) {
+    /* نجيب كل الإعلانات (مو بس إعلانات الناس الثانية) عشان نقدر نسترجع إعلاناتك إنت لو ضاعت
+       محلياً (localStorage انمسح، جهاز/متصفح جديد، وضع تصفح خاص...) - قبل كذا كان الكود يعتمد
+       بالكامل على التخزين المحلي لعرض "إعلاناتي" وما يرجع يجيبها من قاعدة البيانات أبداً، فلو
+       انمسح الكاش يختفي الإعلان من واجهتك مع إنه باقٍ فعلياً بقاعدة البيانات. */
+    sb.from('marketplace_ads').select('id,owner_id,title,price,category,city,description,image_url,created_at').order('created_at', { ascending: false }).limit(300).then(function (r) {
       var rows = r.data || [];
-      var ownerIds = rows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      var mineRows = [], otherRows = [];
+      rows.forEach(function (row) { (row.owner_id === window.authUser.id ? mineRows : otherRows).push(row); });
+      var haveRowIds = {}; MYADS.items.forEach(function (a) { if (a.rowId) haveRowIds[a.rowId] = true; });
+      var recovered = false;
+      mineRows.forEach(function (row) {
+        if (haveRowIds[row.id]) return;
+        MYADS.items.unshift({ id: 'a' + row.id, rowId: row.id, t: Date.parse(row.created_at) || Date.now(), seed: spProdSeed(row.id), cm: [], title: row.title, price: Number(row.price) || 0, cat: row.category, city: row.city, desc: row.description || '', img: row.image_url || null, imgs: row.image_url ? [row.image_url] : [], zj: true });
+        recovered = true;
+      });
+      if (recovered) { adSave(); MYADS.items.forEach(adReg); toast('استرجعنا إعلانات كانت عندك بالسيرفر'); }
+      var ownerIds = otherRows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       function withProfiles(cb) { if (!ownerIds.length) { cb({}); return; } sb.from('profiles').select('id,name,username,verified').in('id', ownerIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p; }); cb(map); }); }
       withProfiles(function (profMap) {
-        AD_REAL = rows.map(function (row) {
+        AD_REAL = otherRows.map(function (row) {
           var prof = profMap[row.owner_id] || {};
           return { id: row.id, rowId: row.id, title: row.title, price: Number(row.price) || 0, cat: row.category, city: row.city, desc: row.description || '', img: row.image_url || null, seed: spProdSeed(row.id), t: Date.parse(row.created_at) || Date.now(), zj: true, cm: [], ownerId: row.owner_id, ownerProfile: prof };
         });
@@ -13388,7 +13462,7 @@ window.addEventListener('pageshow', function (e) {
     var prof = a.ownerProfile || {};
     return { n: prof.name || 'مستخدم', h: prof.username || '', idx: -1, ver: !!prof.verified, mine: false, zj: !!a.zj, ownerId: a.ownerId };
   }
-  function whoAv(w) { return w.mine ? (state.avatar ? '<img alt="" src="' + state.avatar + '">' : SILHOUETTE) : personAvatar(w.idx); }
+  function whoAv(w) { return w.mine ? (state.avatar ? '<img alt="" loading="lazy" src="' + state.avatar + '">' : SILHOUETTE) : personAvatar(w.idx); }
   function cmWho(c) {
     if (c[0] === '@me') return { n: state.name || 'أنت', h: spUser(), idx: -1, ver: false, mine: true };
     var q = personByHandle(c[0]); if (q) return { n: q[0], h: q[1], idx: q[2], ver: isVer(q[1]), mine: false };
@@ -13461,7 +13535,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function adPrice(a) { return a.price > 0 ? '<span class="ad-pr">' + priceHtml(a.price) + '</span>' : '<span class="ad-pr sm">على السوم</span>'; }
   function adNo(a) { var n = 0, t = String(a.id); for (var i = 0; i < t.length; i++) n = (n * 131 + t.charCodeAt(i)) % 9000000; return 1000000 + n; }
-  function adThumb(a) { return (a.img ? '<img alt="" src="' + a.img + '">' : storyArt(a.seed, 3, 3)) + '<i class="yw-mk ph-wm sm" aria-hidden="true"></i>'; }
+  function adThumb(a) { return (a.img ? '<img alt="' + String(a.title || 'إعلان').replace(/"/g, '&quot;') + '" loading="lazy" src="' + a.img + '">' : storyArt(a.seed, 3, 3)) + '<i class="yw-mk ph-wm sm" aria-hidden="true"></i>'; }
   function adRow(a) {
     var w = el('article', 'ad-w');
     var r = el('button', 'ad-r'); r.type = 'button';
@@ -13488,7 +13562,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function adPics(a) {
     var L = a.imgs && a.imgs.length ? a.imgs : (a.img ? [a.img] : null);
-    if (L) return L.map(function (u) { return '<img alt="" src="' + u + '">'; });
+    if (L) return L.map(function (u) { return '<img alt="" loading="lazy" src="' + u + '">'; });
     return [0, 1, 2].map(function (k) { return storyArt(a.seed + k * 5, 4, 5); });
   }
   function openPhotos(pics, i0, opts) {
@@ -13662,7 +13736,7 @@ window.addEventListener('pageshow', function (e) {
       var grid = el('div', 'ph-grid'); phw.appendChild(grid);
       function pp() {
         grid.innerHTML = '';
-        st.imgs.forEach(function (u, ix) { var t = el('div', 'ph-t', '<img alt="" src="' + u + '"><button type="button" aria-label="حذف الصورة"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'); if (!ix) t.classList.add('cv'); t.querySelector('button').addEventListener('click', function () { st.imgs.splice(ix, 1); pp(); }); grid.appendChild(t); });
+        st.imgs.forEach(function (u, ix) { var t = el('div', 'ph-t', '<img alt="" loading="lazy" src="' + u + '"><button type="button" aria-label="حذف الصورة"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'); if (!ix) t.classList.add('cv'); t.querySelector('button').addEventListener('click', function () { st.imgs.splice(ix, 1); pp(); }); grid.appendChild(t); });
         if (st.imgs.length < 6) { var ad = el('button', 'ph-add', SPI.img + '<span>' + (st.imgs.length ? 'إضافة' : 'أرفق صور') + '</span>'); ad.type = 'button'; ad.addEventListener('click', function () { fi.click(); }); grid.appendChild(ad); }
       }
       fi.addEventListener('change', function () {
@@ -15243,7 +15317,7 @@ window.addEventListener('pageshow', function (e) {
     $('au-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') verifyCode(); });
     $('au-file').addEventListener('change', function () {
       var f = this.files && this.files[0]; if (!f) return;
-      scaleKeep(f, 512, function (u) { pic = u; $('au-pv').innerHTML = '<img alt="" src="' + u + '">'; });
+      scaleKeep(f, 512, function (u) { pic = u; $('au-pv').innerHTML = '<img alt="" loading="lazy" src="' + u + '">'; });
     });
     function userOk() {
       var u = $('au-us').value.trim().replace(/^@+/, ''), h = $('au-uh');
@@ -16334,7 +16408,7 @@ window.addEventListener('pageshow', function (e) {
   function lvAv(name) {
     for (var i = 0; i < CHATS.length; i++) if (CHATS[i].n === name && !CHATS[i].me) return avatarHtml(CHATS[i]);
     for (var k = 0; k < POOL.length; k++) if (POOL[k][0] === name) return personAvatar(POOL[k][2]);
-    for (var uidk in LV_REAL_PROFCACHE) { var pr = LV_REAL_PROFCACHE[uidk]; if (pr && (pr.name === name || pr.username === name)) return pr.avatar_url ? '<img alt="" src="' + pr.avatar_url + '">' : SILHOUETTE; }
+    for (var uidk in LV_REAL_PROFCACHE) { var pr = LV_REAL_PROFCACHE[uidk]; if (pr && (pr.name === name || pr.username === name)) return pr.avatar_url ? '<img alt="" loading="lazy" src="' + pr.avatar_url + '">' : SILHOUETTE; }
     return SILHOUETTE;
   }
   $('lv-eye').innerHTML = DOVE_HEAD;
@@ -16612,7 +16686,7 @@ window.addEventListener('pageshow', function (e) {
     q('.crt-fr').textContent = g.from; q('.crt-dt').textContent = fmtDate(g.date);
     var av = q('.crt-av');
     var fp = POOL.filter(function (x) { return x[0] === g.from; })[0];
-    av.innerHTML = g.img ? '<img alt="" src="' + g.img + '">' : fp ? personAvatar(fp[2]) : g.from === (state.name || 'أنت') ? avatarHtml({ me: true }) : SILHOUETTE;
+    av.innerHTML = g.img ? '<img alt="" loading="lazy" src="' + g.img + '">' : fp ? personAvatar(fp[2]) : g.from === (state.name || 'أنت') ? avatarHtml({ me: true }) : SILHOUETTE;
     var fb = q('.crt-ft > div'); fb.classList.remove('lnk');
     if (fp || g.co) {
       fb.classList.add('lnk'); fb.setAttribute('role', 'button'); fb.tabIndex = 0;
@@ -16651,7 +16725,7 @@ window.addEventListener('pageshow', function (e) {
     body.appendChild(el('p', 'bgq-kick')).textContent = 'حصلت على وسام';
     body.appendChild(el('h2', 'bgq-name')).textContent = g.b.n;
     var fr = el('div', 'bgq-from', '<span class="bgq-av"></span><b></b>' + (g.from.co ? '<span class="bgq-co">حساب شركة</span>' : ''));
-    fr.querySelector('.bgq-av').innerHTML = g.from.img ? '<img alt="" src="' + g.from.img + '">' : personAvatar(g.from.ai);
+    fr.querySelector('.bgq-av').innerHTML = g.from.img ? '<img alt="" loading="lazy" src="' + g.from.img + '">' : personAvatar(g.from.ai);
     fr.querySelector('b').textContent = 'من ' + g.from.n;
     if (g.from.ver) fr.querySelector('b').appendChild(vbEl());
     body.appendChild(fr);
@@ -17029,7 +17103,7 @@ window.addEventListener('pageshow', function (e) {
          صاحب الحساب الحالي لو تغيّر الحساب بعد ما انجلب التعليق (نفس إصلاح rpgList/syncPostCommentsLoad). */
       name: function (m) { return m.real ? (m.n || 'مستخدم') : (m.mine ? (state.name || 'أنت') : AUTHORS[m.ai][0]); },
       h: function (m) { return m.real ? m.h : (m.mine ? null : AUTHORS[m.ai][1]); },
-      av: function (av, m) { if (m.real) av.innerHTML = m.avatarUrl ? '<img alt="" src="' + m.avatarUrl + '">' : SILHOUETTE; else if (m.mine) setAvatar(av, state.avatar); else av.innerHTML = personAvatar(m.ai); } });
+      av: function (av, m) { if (m.real) av.innerHTML = m.avatarUrl ? '<img alt="" loading="lazy" src="' + m.avatarUrl + '">' : SILHOUETTE; else if (m.mine) setAvatar(av, state.avatar); else av.innerHTML = personAvatar(m.ai); } });
   }
   function openShc(it, done, kind) {
     shcIt = it; shcDone = done || null; cmClear();
