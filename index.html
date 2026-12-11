@@ -1961,8 +1961,15 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
    هذا تصريح يفهمه المتصفح مباشرة، أضمن بكثير من أي كود جافاسكربت يحاول يوقف اللمس بعد ما يبدأ. */
 #v-follow.follow-open { display: flex; touch-action: pan-y; }
 body.trading-mode .scroll { touch-action: pan-y; }
-.vela-host { flex: 1; min-height: 0; background: var(--surface); }
+.vela-host { flex: 1; min-height: 0; background: var(--surface); position: relative; overflow: visible; }
 .vela-host.vela-hidden { visibility: hidden; }
+/* احتياط: أي عنصر شريط أدوات/رسم تحطه مكتبة Vela نفسها جوا هذا الصندوق بالذات نجبره يبين،
+   حتى لو كان فيه تعارض ألوان أو شفافية يخليه مختفي بدون ما نلاحظ. هذا ما يأثر على أي شي
+   ثاني بالموقع لأنه محصور فقط جوا #vela-host اللي ما نحط فيه إحنا أي عنصر من تصميمنا. */
+#vela-host [class*="toolbar" i], #vela-host [class*="drawing" i], #vela-host [class*="tool" i] {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
 /* شريط المنصة السفلي — يحل محل شريط تنقل التطبيق وانت بصفحة عالمك */
 .vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: relative; z-index: 11; touch-action: pan-y; }
 body.trading-mode .tabbar { display: none; }
@@ -17578,6 +17585,8 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     if (host && VelaWorkspace && BinanceProvider) {
       window.__velaWorkspace = new VelaWorkspace(host, {
         layout: false,
+        drawingToolbar: true,
+        drawings: true,
         symbol: 'BTCUSDT',
         timeframe: '5',
         theme: velaIsDark() ? 'dark' : 'light',
