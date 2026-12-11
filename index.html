@@ -10125,7 +10125,7 @@ window.addEventListener('pageshow', function (e) {
     /* زيادة بسيطة (18px) فوق ارتفاع شريطنا نفسه: بعض عناصر Vela (مثل مقبض/مؤشر صغير لفتح أدوات
        الرسم) تكون مصممة تطلع شوي برا حدود صندوقها من فوق عشان تكون قابلة للسحب، فنعطيها مسافة
        زيادة حتى توقف هي نفسها فوق شريطنا بالكامل، مو بس توقف عند حافته بالظبط. */
-    if (h > 0) document.documentElement.style.setProperty('--vtb-h', (h + 18) + 'px');
+    if (h > 0) document.documentElement.style.setProperty('--vtb-h', h + 'px');
   }
   /* حل جذري: بدل ما نخمّن أي عنصر بالضبط يطلع عند حافة شريطنا، نفحص الصفحة كلها ونلقط أي عنصر
      "ثابت" (position: fixed) ملتصق فعلياً بآخر نقطة من الشاشة - أياً كان اسمه أو شكله أو مصدره
@@ -10136,7 +10136,7 @@ window.addEventListener('pageshow', function (e) {
     if (!tb || !document.body.classList.contains('trading-mode')) return;
     var tbH = tb.getBoundingClientRect().height;
     if (tbH <= 0) return;
-    var lift = tbH + 18;
+    var lift = tbH;
     var vh = window.innerHeight;
     var all = document.body.querySelectorAll('*');
     for (var i = 0; i < all.length; i++) {
