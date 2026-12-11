@@ -1961,6 +1961,16 @@ body.trading-mode .tabbar { display: none; }
 body.trading-mode .vela-toolbar-fixed { display: flex; }
 /* وإحنا داخل عالمك، الصفحة تثبت مكانها تماماً: ولا سحب يحركها، وما تطلع منها إلا بضغط زر "أنا" */
 body.trading-mode .scroll { overflow-x: hidden; touch-action: pan-y; }
+/* الحل الجذري: وقت الدخول في عالمك نفصلها فعلياً عن شريط الصفحات اللي يتحرك بالسحب
+   (نقلها برمجياً برا .scroll) فيصير مستحيل تقنياً إن أي سحب يوصل لشريط الصفحات
+   أصلاً - مو بس نمنعه بشرط ممكن يفوت وقت سحبة سريعة */
+#v-follow.follow-detached {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  width: 100%;
+  height: 100%;
+}
 .vela-tb-sep { flex: 1; }
 .vela-tb-btn { position: relative; appearance: none; border: 0; background: none; color: var(--muted); font-size: 17px; padding: 6px 8px; cursor: pointer; border-radius: var(--r-s); }
 .vela-tb-btn.active { color: var(--orange); background: var(--tint); }
@@ -17681,13 +17691,26 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   /* ---------- 4) تفعيل "وضع المنصة": شريط التطبيق يختفي وشريط المنصة يظهر وانت داخل عالمك ---------- */
   var tabbar = document.querySelector('.tabbar');
   var followTab = document.querySelector('.tab[data-view="follow"]');
+  var followView = document.getElementById('v-follow');
+  var shellEl = document.querySelector('.shell');
   function syncTradingMode() {
     var on = followTab && followTab.getAttribute('aria-current') === 'page';
     document.body.classList.toggle('trading-mode', !!on);
-    /* لو طلعنا من عالمك (بالسحب أو بزر أنا) نقفل الدرج وصفحة البحث، حتى ما تظل عالقة فوق صفحة ثانية */
-    if (!on) {
+    if (on) {
+      /* ننقل صفحة عالمك برا شريط التنقل فعلياً، حتى ما يقدر أي سحب يوصلها أصلاً */
+      if (followView && shellEl && followView.parentNode !== shellEl) {
+        shellEl.appendChild(followView);
+        followView.classList.add('follow-detached');
+      }
+    } else {
+      /* لو طلعنا من عالمك (بالسحب أو بزر أنا) نقفل الدرج وصفحة البحث، حتى ما تظل عالقة فوق صفحة ثانية */
       if (typeof setDrawer === 'function') setDrawer(false);
       if (typeof closeSearch === 'function') closeSearch();
+      /* نرجع عالمك مكانها الطبيعي جوا شريط التنقل حتى يشتغل السحب للدخول فيها مرة ثانية */
+      if (followView && followView.classList.contains('follow-detached')) {
+        followView.classList.remove('follow-detached');
+        if (typeof pager !== 'undefined' && pager) pager.appendChild(followView);
+      }
     }
   }
   if (tabbar) {
