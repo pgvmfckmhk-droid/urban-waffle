@@ -9047,6 +9047,49 @@ window.addEventListener('pageshow', function (e) {
     th.addEventListener('pointerup', end);
     th.addEventListener('pointercancel', end);
   })();
+  /* نفس سحبة الرجوع، بس على قائمة الرسائل نفسها: سحب من اليمين لليسار على صندوق البريد الزاجل
+     كله = إقفاله (يرجعك لنفس الشي اللي كان تحته، زي الشارت لو كنت بعالمك) */
+  (function () {
+    var ls = $('m-list'), sx = 0, sy = 0, dx = 0, on = false, lock = '', t0 = 0;
+    if (!ls) return;
+    ls.style.touchAction = 'pan-y';
+    function reset(anim) {
+      ls.style.transition = anim ? 'transform .22s cubic-bezier(.2,.9,.25,1), opacity .22s' : '';
+      ls.style.transform = ''; ls.style.opacity = '';
+      if (anim) setTimeout(function () { ls.style.transition = ''; }, 260);
+    }
+    ls.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest && e.target.closest('input, textarea, button, a, [contenteditable]')) return;
+      on = true; lock = ''; dx = 0; sx = e.clientX; sy = e.clientY; t0 = Date.now();
+    });
+    ls.addEventListener('pointermove', function (e) {
+      if (!on) return;
+      var mx = e.clientX - sx, my = e.clientY - sy;
+      if (!lock) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        lock = (Math.abs(mx) > Math.abs(my) * 1.2 && mx < 0) ? 'x' : 'n';
+        if (lock === 'x') { try { ls.setPointerCapture(e.pointerId); } catch (er) {} }
+      }
+      if (lock !== 'x') return;
+      dx = Math.min(0, mx);
+      ls.style.transition = 'none';
+      ls.style.transform = 'translateX(' + dx + 'px)';
+      ls.style.opacity = String(Math.max(.4, 1 + dx / (ls.offsetWidth * 1.4)));
+    });
+    function end() {
+      if (!on) return; on = false;
+      if (lock !== 'x') return;
+      var w = ls.offsetWidth || 360, v = Math.abs(dx) / Math.max(1, Date.now() - t0);
+      if (-dx > w * 0.3 || (-dx > 50 && v > 0.5)) {
+        ls.style.transition = 'transform .18s ease-out, opacity .18s';
+        ls.style.transform = 'translateX(' + (-w) + 'px)'; ls.style.opacity = '0';
+        setTimeout(function () { reset(false); closeMsgs(); }, 170);
+      } else reset(true);
+    }
+    ls.addEventListener('pointerup', end);
+    ls.addEventListener('pointercancel', end);
+  })();
   function ncPeople() {
     var seen = {}, out = [];
     CHATS.forEach(function (c) { if (c.me || c.g || c.seed) return; out.push({ n: c.n, h: c.h || '', ai: c.ai || 0, chat: c, real: c.real, id: c.otherId }); seen[c.n] = 1; });
