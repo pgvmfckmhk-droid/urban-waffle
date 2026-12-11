@@ -36,6 +36,8 @@
   --r-m: 20px;
   --r-l: 28px;
   --font-body: "Readex Pro", system-ui, "Segoe UI", Tahoma, sans-serif;
+  --vela-up: #1E8E64;
+  --vela-down: #C8402F;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -56,6 +58,8 @@
     --sh3: #4A4A50;
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
     --scrim: rgba(0, 0, 0, 0.6);
+    --vela-up: #3FBE8E;
+    --vela-down: #E8685A;
     color-scheme: dark;
   }
 }
@@ -77,6 +81,8 @@
   --sh3: #4A4A50;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   --scrim: rgba(0, 0, 0, 0.6);
+  --vela-up: #3FBE8E;
+  --vela-down: #E8685A;
   color-scheme: dark;
 }
 
@@ -1945,15 +1951,41 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 .wsrch svg { width: 24px; height: 24px; stroke-width: 1.7; }
 .wsrch:active { transform: scale(.94); }
 .wsrch svg { width: 22px; height: 22px; stroke-width: 1.8; }
-/* شارت الأسواق (Vela) في صفحة عالمك */
-.vela-wrap { padding-top: 16px; }
-.vela-switch { display: flex; gap: 8px; margin-bottom: 12px; }
-.vela-switch button { appearance: none; border: 0; border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 600; background: var(--surface-2); color: var(--muted); cursor: pointer; }
-.vela-switch button[aria-pressed="true"] { background: var(--orange); color: #fff; }
-.vela-card { border-radius: var(--r-m); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
-.vela-chart { width: 100%; height: 420px; }
+/* شارت الأسواق (Vela) في صفحة عالمك — مهندسة بصرياً بنفس ألوان وتنسيق التطبيق */
+.vela-wrap { padding: 14px 0 0; }
+.vela-dark { background: var(--surface); border-radius: var(--r-l); margin: 0 0 10px; padding: 16px 14px 10px; color: var(--fg); box-shadow: var(--shadow); }
+.vela-dark * { box-sizing: border-box; }
+.vela-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 10px; font-family: var(--font-body); }
+.vela-coin { width: 20px; height: 20px; border-radius: 50%; flex: none; display: inline-block; background: radial-gradient(circle at 32% 30%, var(--orange-t), var(--orange) 70%); }
+.vela-sym-label { font-weight: 700; color: var(--fg); letter-spacing: .2px; direction: ltr; unicode-bidi: isolate; }
+.vela-theme-btn { margin-inline-start: auto; appearance: none; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; padding: 4px; line-height: 1; }
+.vela-price-row { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; margin-bottom: 8px; direction: ltr; unicode-bidi: isolate; }
+.vela-price-c { color: var(--muted); font-size: 13px; }
+.vela-price { font-size: 22px; font-weight: 700; color: var(--fg); }
+.vela-change { font-size: 13px; font-weight: 700; }
+.vela-change.up { color: var(--vela-up); }
+.vela-change.down { color: var(--vela-down); }
+.vela-ind-btn { appearance: none; border: 1px solid var(--hair); background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; border-radius: var(--r-s); padding: 4px 12px; margin: 0 0 12px; cursor: pointer; }
+.vela-card { border-radius: var(--r-m); background: var(--surface-2); overflow: hidden; border: 1px solid var(--hair); }
+.vela-chart { width: 100%; height: 420px; background: var(--surface-2); }
+.vela-ask { display: flex; align-items: center; gap: 8px; width: 100%; appearance: none; border: 1px solid var(--hair); background: var(--surface-2); color: var(--muted); font-size: 13px; font-family: var(--font-body); border-radius: 999px; padding: 11px 16px; margin: 12px 0 10px; cursor: pointer; }
+.vela-ask-spark { color: var(--orange); flex: none; }
+.vela-ask-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.vela-ask-bell { font-size: 15px; flex: none; }
+.vela-symbar { display: flex; align-items: center; gap: 12px; padding: 10px 2px 2px; border-top: 1px solid var(--divider); overflow-x: auto; }
+.vela-symchip { display: flex; align-items: center; gap: 6px; appearance: none; border: 0; background: none; color: var(--fg); font-weight: 700; font-size: 14px; cursor: pointer; padding: 0; flex: none; }
+.vela-symchip-ico { width: 16px; height: 16px; border-radius: 50%; display: inline-block; background: radial-gradient(circle at 32% 30%, var(--orange-t), var(--orange) 70%); }
+.vela-symchip-care { color: var(--muted); font-size: 11px; }
+.vela-tfchip { flex: none; font-size: 13px; color: var(--orange); font-weight: 700; border-bottom: 2px solid var(--orange); padding-bottom: 2px; }
+.vela-symbar-sep { flex: 1; }
+.vela-ico-btn { flex: none; appearance: none; border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer; padding: 4px 5px; }
 .vela-note { margin: 10px 2px 0; font-size: 12px; color: var(--muted); text-align: center; }
-.vela-mail-row { display: flex; justify-content: center; padding: 28px 0 20px; }
+.vela-navbar { display: flex; justify-content: space-between; gap: 2px; margin: 14px 0 6px; padding: 8px 4px; background: var(--surface-2); border-radius: var(--r-m); }
+.vela-nav-btn { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; appearance: none; border: 0; background: none; color: var(--muted); font-size: 11px; font-family: var(--font-body); padding: 6px 2px; border-radius: var(--r-s); cursor: pointer; }
+.vela-nav-btn.active { color: var(--orange); background: var(--tint); }
+.vela-nav-ico { font-size: 18px; line-height: 1; }
+.vela-nav-mail .msgico { width: 18px; height: 18px; display: block; margin: 0 auto; }
+.vela-nav-mail .mbadge { position: absolute; top: 0; right: 16px; transform: scale(.72); box-shadow: 0 0 0 2px var(--surface-2); }
 .upf-st { margin-top: 14px; }
 #panel.sheet-wrap { z-index: 30; }
 .upf-h { margin: 14px 20px 0; }
@@ -4067,15 +4099,46 @@ body.sp-off #v-spot { display: none !important; }
         <div class="wgrid" id="w-grid"></div>
       </div>
       <div class="inner vela-wrap">
-        <div class="vela-switch" id="vela-switch" role="group" aria-label="السوق">
-          <button type="button" data-sym="xauusd" aria-pressed="true">الذهب</button>
-          <button type="button" data-sym="tasi" aria-pressed="false">الأسهم السعودية</button>
+        <div class="vela-dark">
+          <div class="vela-head">
+            <span class="vela-coin" aria-hidden="true"></span>
+            <span class="vela-sym-label" id="vela-sym-label">XAUUSD · COMMODITIES · 5m</span>
+            <button class="vela-theme-btn" id="vela-theme-btn" type="button" aria-label="تبديل إضاءة الشارت">☀️</button>
+          </div>
+          <div class="vela-price-row">
+            <span class="vela-price-c">C</span>
+            <span class="vela-price" id="vela-price">0.000</span>
+            <span class="vela-change up" id="vela-change">+0.000 (+0.00%)</span>
+          </div>
+          <button class="vela-ind-btn" id="vela-ind-btn" type="button">⌄ 2</button>
+          <div class="vela-card"><div class="vela-chart" id="vela-chart"></div></div>
+          <button class="vela-ask" id="vela-ask" type="button">
+            <span class="vela-ask-spark" aria-hidden="true">✦</span>
+            <span class="vela-ask-txt">اسأل Quant عن هذا الرسم البياني...</span>
+            <span class="vela-ask-bell" aria-hidden="true">🔔</span>
+          </button>
+          <div class="vela-symbar">
+            <button class="vela-symchip" id="vela-symchip" type="button">
+              <span class="vela-symchip-ico" aria-hidden="true"></span>
+              <span id="vela-symchip-label">XAUUSD</span>
+              <span class="vela-symchip-care" aria-hidden="true">⌄</span>
+            </button>
+            <span class="vela-tfchip">5m</span>
+            <span class="vela-symbar-sep"></span>
+            <button class="vela-ico-btn" type="button" aria-label="نوع الرسم">📈</button>
+            <button class="vela-ico-btn" type="button" aria-label="مقارنة">⇄</button>
+            <button class="vela-ico-btn" type="button" aria-label="المزيد">⋯</button>
+            <button class="vela-ico-btn" type="button" aria-label="إعدادات">⚙️</button>
+          </div>
         </div>
-        <div class="vela-card"><div class="vela-chart" id="vela-chart"></div></div>
         <p class="vela-note" id="vela-note">بيانات تجريبية الآن — تنربط بسعر حي أول ما تضاف مفاتيح البيانات</p>
-      </div>
-      <div class="inner vela-mail-row">
-        <button class="msgbtn" id="msg-open" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span><span class="mbadge" id="msg-badge">7</span></button>
+        <div class="vela-navbar" id="vela-navbar">
+          <button class="vela-nav-btn" type="button" data-tab="watch"><span class="vela-nav-ico" aria-hidden="true">👁</span><span>المراقبة</span></button>
+          <button class="vela-nav-btn active" type="button" data-tab="chart" aria-pressed="true"><span class="vela-nav-ico" aria-hidden="true">📊</span><span>الرسم البياني</span></button>
+          <button class="vela-nav-btn vela-nav-mail" id="msg-open" type="button" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span><span class="mbadge" id="msg-badge">7</span><span>البريد الزاجل</span></button>
+          <button class="vela-nav-btn" type="button" data-tab="alerts"><span class="vela-nav-ico" aria-hidden="true">🔔</span><span>التنبيهات</span></button>
+          <button class="vela-nav-btn" type="button" data-tab="menu"><span class="vela-nav-ico" aria-hidden="true">☰</span><span>القائمة</span></button>
+        </div>
       </div>
     </section>
     <section class="view sw-shorts" id="v-info" aria-label="SYW">
@@ -17340,49 +17403,101 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     return bars;
   }
   var SYMS = {
-    xauusd: { bars: genBars(7, 2650, 180, 3600000), timeframe: '1h' },
-    tasi: { bars: genBars(19, 62, 180, 3600000), timeframe: '1h' }
+    xauusd: { bars: genBars(7, 2650, 220, 300000), timeframe: '5m', label: 'XAUUSD', full: 'XAUUSD · COMMODITIES · 5m', dp: 3 },
+    tasi: { bars: genBars(19, 11800, 220, 300000), timeframe: '5m', label: 'TASI', full: 'TASI · الأسهم السعودية · 5m', dp: 2 }
   };
-  var velaChart = null, velaCur = 'xauusd';
   function velaIsDark() {
     var t = document.documentElement.getAttribute('data-theme');
     if (t === 'dark') return true;
     if (t === 'light') return false;
     return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   }
+  var velaChart = null, velaCur = 'xauusd', velaDark = velaIsDark();
+
+  function velaToast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(t._velaTimer);
+    t._velaTimer = setTimeout(function () { t.classList.remove('on'); }, 2000);
+  }
+
+  function velaFmt(n, dp) {
+    return n.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  }
+
+  function velaUpdateHeader(sym) {
+    var s = SYMS[sym], bars = s.bars, last = bars[bars.length - 1], prev = bars[bars.length - 2] || last;
+    var chg = last.close - prev.close, pct = prev.close ? (chg / prev.close * 100) : 0, up = chg >= 0;
+    var elLabel = document.getElementById('vela-sym-label'), elPrice = document.getElementById('vela-price'),
+        elChange = document.getElementById('vela-change'), elChip = document.getElementById('vela-symchip-label');
+    if (elLabel) elLabel.textContent = s.full;
+    if (elChip) elChip.textContent = s.label;
+    if (elPrice) elPrice.textContent = velaFmt(last.close, s.dp);
+    if (elChange) {
+      elChange.textContent = (up ? '+' : '') + velaFmt(chg, s.dp) + ' (' + (up ? '+' : '') + pct.toFixed(2) + '%)';
+      elChange.classList.toggle('up', up);
+      elChange.classList.toggle('down', !up);
+    }
+  }
+
   function velaBuild(sym) {
     var el = document.getElementById('vela-chart');
+    velaUpdateHeader(sym);
     if (!el || !window.Vela) return;
     el.innerHTML = '';
     try {
       velaChart = new window.Vela(el, {
         data: SYMS[sym].bars,
         timeframe: SYMS[sym].timeframe,
-        theme: velaIsDark() ? 'dark' : 'light',
+        theme: velaDark ? 'dark' : 'light',
         locale: 'ar',
         direction: 'auto'
       });
     } catch (e) { velaChart = null; }
   }
-  function velaSyncTheme() {
-    if (!velaChart) return;
-    try {
-      if (typeof velaChart.setTheme === 'function') velaChart.setTheme(velaIsDark() ? 'dark' : 'light');
-      else velaBuild(velaCur);
-    } catch (e) {}
-  }
+
   document.addEventListener('DOMContentLoaded', function () {
     velaBuild(velaCur);
-    var sw = document.getElementById('vela-switch');
-    if (sw) sw.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      velaCur = b.getAttribute('data-sym');
-      [].forEach.call(sw.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+
+    var symchip = document.getElementById('vela-symchip');
+    if (symchip) symchip.addEventListener('click', function () {
+      velaCur = velaCur === 'xauusd' ? 'tasi' : 'xauusd';
       velaBuild(velaCur);
     });
-    if (window.MutationObserver) {
-      new MutationObserver(velaSyncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    var themeBtn = document.getElementById('vela-theme-btn');
+    if (themeBtn) {
+      themeBtn.textContent = velaDark ? '🌙' : '☀️';
+      themeBtn.addEventListener('click', function () {
+        velaDark = !velaDark;
+        themeBtn.textContent = velaDark ? '🌙' : '☀️';
+        try {
+          if (velaChart && typeof velaChart.setTheme === 'function') velaChart.setTheme(velaDark ? 'dark' : 'light');
+          else velaBuild(velaCur);
+        } catch (e) { velaBuild(velaCur); }
+      });
     }
+
+    var indBtn = document.getElementById('vela-ind-btn');
+    if (indBtn) indBtn.addEventListener('click', function () { velaToast('قائمة المؤشرات — قريباً'); });
+
+    var askBtn = document.getElementById('vela-ask');
+    if (askBtn) askBtn.addEventListener('click', function () { velaToast('مساعد Quant — قريباً'); });
+
+    var symbar = document.getElementById('vela-symbar') || (symchip && symchip.closest('.vela-symbar'));
+    if (symbar) [].forEach.call(symbar.querySelectorAll('.vela-ico-btn'), function (b) {
+      b.addEventListener('click', function () { velaToast('قريباً'); });
+    });
+
+    var navbar = document.getElementById('vela-navbar');
+    if (navbar) [].forEach.call(navbar.querySelectorAll('.vela-nav-btn[data-tab]'), function (b) {
+      b.addEventListener('click', function () {
+        if (b.getAttribute('data-tab') === 'chart') return;
+        velaToast('قريباً');
+      });
+    });
   });
 })();
 </script>
