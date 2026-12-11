@@ -1973,6 +1973,12 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-drawer-title svg { color: var(--muted); }
 .vela-drawer-head-actions { display: flex; align-items: center; gap: 2px; }
 .vela-drawer-head-btn { appearance: none; border: 0; background: none; color: var(--fg); font-size: 22px; font-weight: 600; line-height: 1; width: 34px; height: 34px; border-radius: var(--r-s); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.vela-more-wrap { position: relative; }
+.vela-more-menu { display: none; position: absolute; top: 40px; right: 0; min-width: 170px; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-m); box-shadow: var(--shadow); z-index: 6; overflow: hidden; }
+.vela-more-menu.open { display: block; }
+.vela-more-menu button { display: block; width: 100%; text-align: right; appearance: none; border: 0; background: none; color: var(--fg); font-size: 13px; font-family: var(--font-body); padding: 11px 14px; cursor: pointer; }
+.vela-more-menu button:not(:last-child) { border-bottom: 1px solid var(--hair); }
+.vela-more-menu button:active { background: var(--surface-2); }
 .vela-drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .vela-panel { margin-bottom: 14px; }
 .vela-panel-title { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
@@ -4122,9 +4128,16 @@ body.sp-off #v-spot { display: none !important; }
           </button>
           <div class="vela-drawer-head-actions">
             <button class="vela-drawer-head-btn" id="vela-drawer-add" type="button" aria-label="إضافة رمز">+</button>
-            <button class="vela-drawer-head-btn" id="vela-drawer-more" type="button" aria-label="خيارات">
-              <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-            </button>
+            <span class="vela-more-wrap">
+              <button class="vela-drawer-head-btn" id="vela-drawer-more" type="button" aria-label="خيارات">
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+              </button>
+              <div class="vela-more-menu" id="vela-more-menu">
+                <button type="button" data-sort="name">ترتيب حسب الاسم</button>
+                <button type="button" data-sort="pct">ترتيب حسب % التغير</button>
+                <button type="button" data-sort="default">الترتيب الافتراضي</button>
+              </div>
+            </span>
           </div>
         </div>
         <div class="vela-drawer-body">
@@ -17593,24 +17606,45 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     if (t) t.click();
   });
   var drawerTitle = document.getElementById('vela-drawer-title');
-  var drawerMore = document.getElementById('vela-drawer-more');
   if (drawerTitle) drawerTitle.addEventListener('click', function () { velaToast('قريباً'); });
-  if (drawerMore) drawerMore.addEventListener('click', function () { velaToast('قريباً'); });
 
-  /* ---------- 6) بحث عن رمز — نفتح بحث Vela الأصلي نفسه (الحقيقي اللي بالشارت)، ما نسوي واحد وهمي من عندنا ---------- */
+  /* ---------- 6) بحث عن رمز — محاولة محاكاة ضغطة حرف لفتح بحث Vela الحقيقي ما نفعت (المكتبة تستخدم Shadow DOM
+     ولا توجد دالة برمجية عامة لفتحه)، فالصادق إننا نرجّعك للشارت وتضغط اسم الرمز الحقيقي فوق بنفسك ---------- */
   var drawerAdd = document.getElementById('vela-drawer-add');
   if (drawerAdd) drawerAdd.addEventListener('click', function () {
-    /* توثيق Vela: "typing a letter anywhere on a chart opens the symbol search" —
-       هذا هو نفس البحث الحقيقي اللي يفتح لين تضغط على اسم الرمز بالشارت، ماكو API عام يفتحه بدون محاكاة ضغطة حرف */
     setDrawer(false);
-    try {
-      if (host) {
-        host.focus && host.focus();
-        ['keydown', 'keypress', 'keyup'].forEach(function (type) {
-          host.dispatchEvent(new KeyboardEvent(type, { key: 'b', code: 'KeyB', keyCode: 66, which: 66, bubbles: true, cancelable: true }));
+    velaToast('دوس على اسم الرمز فوق الشارت عشان يفتح لك بحث Vela الحقيقي');
+  });
+
+  /* ---------- 7) ترتيب قائمة المراقبة — حقيقي فعلياً، يرتب بياناتها الحالية (حية + تجريبي) ---------- */
+  var moreMenu = document.getElementById('vela-more-menu');
+  var drawerMore = document.getElementById('vela-drawer-more');
+  var WL_DEFAULT_ORDER = WL.map(function (r) { return r.sym; });
+  if (drawerMore) drawerMore.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (moreMenu) moreMenu.classList.toggle('open');
+  });
+  document.addEventListener('click', function () {
+    if (moreMenu) moreMenu.classList.remove('open');
+  });
+  [].forEach.call(document.querySelectorAll('#vela-more-menu [data-sort]'), function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var mode = btn.getAttribute('data-sort');
+      if (mode === 'name') {
+        WL.sort(function (a, b) { return a.label.localeCompare(b.label); });
+      } else if (mode === 'pct') {
+        WL.sort(function (a, b) {
+          var pa = (wlState[a.sym] && wlState[a.sym].pct) || 0;
+          var pb = (wlState[b.sym] && wlState[b.sym].pct) || 0;
+          return pb - pa;
         });
+      } else {
+        WL.sort(function (a, b) { return WL_DEFAULT_ORDER.indexOf(a.sym) - WL_DEFAULT_ORDER.indexOf(b.sym); });
       }
-    } catch (e) {}
+      renderWatchlist();
+      if (moreMenu) moreMenu.classList.remove('open');
+    });
   });
   [].forEach.call(document.querySelectorAll('.vela-tb-btn'), function (b) {
     if (b === tbMenu || b === tbMe || b === tbChart) return;
