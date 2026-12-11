@@ -1955,7 +1955,11 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 /* عالمك مو جزء من شريط الصفحات اللي يتحرك بالسحب خالص: هي طبقة ثابتة فوق الشاشة كلها،
    تنفتح بس لما تضغط تبويبها وتنقفل بس لما تضغط "أنا" (أو أي تبويب ثاني) - فمستحيل
    تقنياً إن أي سحب يحرّكها، لأنها أصلاً مو داخل الشريط اللي يتحرك. */
-#v-follow { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; overflow: hidden; }
+/* bottom: var(--vtb-h) بدل inset:0 بالكامل، حتى محتوى عالمك (شارت Vela وأي قائمة يسويها هو نفسه
+   داخلياً) يوقف قبل شريطنا السفلي بالضبط، وما يروح تحته خالص - بدل ما نعتمد بس على ترتيب الطبقات
+   (z-index) اللي كانت تخلي شريطنا يغطي أي شي يحاول Vela يحطه بنفس المكان. الرقم نفسه يتحسب
+   تلقائياً بالجافاسكربت من ارتفاع الشريط الحقيقي (انظر setVelaToolbarHeightVar) فما نحتاج نخمنه. */
+#v-follow { position: fixed; top: 0; left: 0; right: 0; bottom: var(--vtb-h, 0px); z-index: 10; display: none; flex-direction: column; overflow: hidden; }
 /* touch-action هنا يمنع المتصفح نفسه (قبل أي جافاسكربت) من يسمح بسحب أفقي يبدأ من فوق عالمك
    ويوصل لأي شي تحتها (زي شريط الصفحات القديم اللي كانت فيه صفحة "الشغل والإعلانات") -
    هذا تصريح يفهمه المتصفح مباشرة، أضمن بكثير من أي كود جافاسكربت يحاول يوقف اللمس بعد ما يبدأ. */
@@ -10112,10 +10116,21 @@ window.addEventListener('pageshow', function (e) {
       else t.removeAttribute('aria-current');
     });
   }
+  /* نقيس ارتفاع شريطنا السفلي الحقيقي (اللي يتغير حسب الجهاز وsafe-area) ونحطه متغير CSS،
+     حتى صندوق عالمك (و شارت Vela جواه) يوقف قبله بالضبط وما يروح تحته - بدل ما نخمن رقم ثابت. */
+  function setVelaToolbarHeightVar() {
+    var tb = document.getElementById('vela-toolbar-fixed');
+    if (!tb) return;
+    var h = tb.getBoundingClientRect().height;
+    if (h > 0) document.documentElement.style.setProperty('--vtb-h', h + 'px');
+  }
   /* نفتح عالمك: نوريها (display) ونفعّل وضع المنصة (الشريط السفلي يتبدّل). ما نلمس pager خالص. */
   function openFollow() {
     followEl.classList.add('follow-open');
     document.body.classList.add('trading-mode');
+    setVelaToolbarHeightVar();
+    requestAnimationFrame(setVelaToolbarHeightVar);
+    window.addEventListener('resize', setVelaToolbarHeightVar);
     if (typeof ntDot === 'function') ntDot('follow', false);
     if (typeof setMeMode === 'function') { setMeMode(false); if (stOpen) closeSettings(); }
     tabs.forEach(function (t) {
@@ -10128,6 +10143,7 @@ window.addEventListener('pageshow', function (e) {
   function closeFollow() {
     followEl.classList.remove('follow-open');
     document.body.classList.remove('trading-mode');
+    window.removeEventListener('resize', setVelaToolbarHeightVar);
     if (typeof setDrawer === 'function') setDrawer(false);
     if (typeof closeSearch === 'function') closeSearch();
   }
