@@ -1959,8 +1959,8 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 .vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: relative; z-index: 3; }
 body.trading-mode .tabbar { display: none; }
 body.trading-mode .vela-toolbar-fixed { display: flex; }
-/* وإحنا داخل عالمك، الصفحة تثبت مكانها: ما تتحرك بالسحب، وما تطلع منها إلا بضغط زر "أنا" */
-body.trading-mode .scroll { touch-action: pan-y; }
+/* وإحنا داخل عالمك، الصفحة تثبت مكانها تماماً: ولا سحب يحركها، وما تطلع منها إلا بضغط زر "أنا" */
+body.trading-mode .scroll { overflow-x: hidden; touch-action: pan-y; }
 .vela-tb-sym { display: flex; align-items: center; gap: 6px; appearance: none; border: 0; background: none; color: var(--fg); font-weight: 700; font-size: 14px; font-family: var(--font-body); cursor: pointer; padding: 6px 4px; direction: ltr; unicode-bidi: isolate; }
 .vela-tb-sym small { color: var(--muted); font-weight: 600; }
 .vela-tb-sep { flex: 1; }
