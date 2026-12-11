@@ -2007,6 +2007,25 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-drawer-mail { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; appearance: none; border: 1px solid var(--hair); background: var(--surface-2); color: var(--fg); font-size: 13px; font-weight: 700; font-family: var(--font-body); border-radius: 999px; padding: 11px; margin-top: 4px; cursor: pointer; }
 .vela-drawer-mail .msgico { width: 18px; height: 18px; display: block; }
 .vela-drawer-mail .mbadge { position: static; box-shadow: none; }
+/* صفحة بحث عن رمز — تفتحها + بأعلى قائمة المراقبة، فوق الدرج نفسه، بنتائج حقيقية من Binance */
+.vela-search { position: absolute; inset: 0; background: var(--surface); transform: translateY(100%); transition: transform .25s ease; z-index: 6; display: flex; flex-direction: column; }
+.vela-search.open { transform: translateY(0); }
+.vela-search-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; padding: max(14px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--hair); }
+.vela-search-close { appearance: none; border: 0; background: none; color: var(--fg); padding: 4px; cursor: pointer; display: flex; }
+.vela-search-inputwrap { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: var(--r-m); padding: 9px 12px; color: var(--muted); }
+.vela-search-inputwrap input { flex: 1; border: 0; background: none; outline: none; color: var(--fg); font-size: 14px; font-family: var(--font-body); min-width: 0; }
+.vela-search-tabs { display: flex; gap: 6px; overflow-x: auto; flex: 0 0 auto; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--hair); }
+.vela-search-tab { appearance: none; border: 1px solid var(--hair); background: var(--surface-2); color: var(--muted); font-size: 12.5px; font-weight: 700; font-family: var(--font-body); padding: 7px 14px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
+.vela-search-tab.active { color: #fff; background: var(--orange); border-color: var(--orange); }
+.vela-search-results { flex: 1; min-height: 0; overflow-y: auto; padding: 4px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.vela-search-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--hair); cursor: pointer; }
+.vela-search-row:last-child { border-bottom: 0; }
+.vela-search-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vela-search-badge { font-size: 10px; font-weight: 700; color: var(--muted); background: var(--surface-2); border: 1px solid var(--hair); border-radius: 5px; padding: 2px 6px; flex: 0 0 auto; }
+.vela-search-names { min-width: 0; }
+.vela-search-sym { font-weight: 700; font-size: 13.5px; display: block; }
+.vela-search-pair { font-size: 11.5px; color: var(--muted); direction: ltr; unicode-bidi: isolate; display: block; text-align: right; }
+.vela-search-empty { padding: 30px 4px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.8; }
 .upf-st { margin-top: 14px; }
 #panel.sheet-wrap { z-index: 30; }
 .upf-h { margin: 14px 20px 0; }
@@ -4154,6 +4173,24 @@ body.sp-off #v-spot { display: none !important; }
           <p class="vela-note" id="vela-note">BTCUSDT وETHUSDT حية فعلياً من Binance بدون أي مفتاح. باقي الرموز (فوركس/معادن/مؤشرات) لسا تجريبية لين يتوفر مزوّد بيانات حقيقي لها</p>
           <button class="vela-drawer-mail" id="msg-open" type="button" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span>البريد الزاجل<span class="mbadge" id="msg-badge">7</span></button>
         </div>
+      </div>
+      <div class="vela-search" id="vela-search">
+        <div class="vela-search-head">
+          <button class="vela-search-close" id="vela-search-close" type="button" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <div class="vela-search-inputwrap">
+            <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="vela-search-input" type="text" placeholder="ابحث عن رمز... BTCUSDT" autocomplete="off" />
+          </div>
+        </div>
+        <div class="vela-search-tabs" id="vela-search-tabs">
+          <button class="vela-search-tab active" data-cat="all" type="button">الكل</button>
+          <button class="vela-search-tab" data-cat="crypto" type="button">عملات رقمية</button>
+          <button class="vela-search-tab" data-cat="forex" type="button">فوركس</button>
+          <button class="vela-search-tab" data-cat="stocks" type="button">أسهم</button>
+        </div>
+        <div class="vela-search-results" id="vela-search-results"></div>
       </div>
     </section>
     <section class="view sw-shorts" id="v-info" aria-label="SYW">
@@ -17472,6 +17509,14 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   ];
   var wlState = {}, obSym = 'BTCUSDT';
 
+  /* رموز كريبتو أضافها المستخدم بنفسه عبر البحث (+) — تُحفظ بالمتصفح وترجع تلقائياً */
+  var WL_EXTRA_KEY = 'yw_watchlist_extra';
+  try {
+    JSON.parse(localStorage.getItem(WL_EXTRA_KEY) || '[]').forEach(function (sym) {
+      if (!WL.some(function (r) { return r.sym === sym; })) WL.push({ sym: sym, label: sym, real: true, dp: null });
+    });
+  } catch (e) {}
+
   function autoDp(price) {
     if (!price || price >= 100) return 2;
     if (price >= 1) return 4;
@@ -17525,6 +17570,20 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     } catch (e) {}
   }
   connectWatchlistSocket();
+
+  /* إضافة رمز كريبتو حقيقي من Binance لقائمة المراقبة — يُحفظ بالمتصفح ويرجع لك كل زيارة */
+  function addToWatchlist(sym) {
+    if (WL.some(function (r) { return r.sym === sym; })) { velaToast(sym + ' موجود بقائمتك أصلاً'); return; }
+    WL.push({ sym: sym, label: sym, real: true, dp: null });
+    try {
+      var cur = JSON.parse(localStorage.getItem(WL_EXTRA_KEY) || '[]');
+      cur.push(sym);
+      localStorage.setItem(WL_EXTRA_KEY, JSON.stringify(cur));
+    } catch (e) {}
+    renderWatchlist();
+    connectWatchlistSocket();
+    velaToast('تمت إضافة ' + sym + ' لقائمتك');
+  }
 
   /* محاكاة واضحة ومعلّمة "(تجريبي)" لكل رمز ما عندنا له مزوّد بيانات حقيقي بعد (فوركس/معادن/مؤشرات) */
   var simBase = {
@@ -17608,13 +17667,95 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   var drawerTitle = document.getElementById('vela-drawer-title');
   if (drawerTitle) drawerTitle.addEventListener('click', function () { velaToast('قريباً'); });
 
-  /* ---------- 6) بحث عن رمز — محاولة محاكاة ضغطة حرف لفتح بحث Vela الحقيقي ما نفعت (المكتبة تستخدم Shadow DOM
-     ولا توجد دالة برمجية عامة لفتحه)، فالصادق إننا نرجّعك للشارت وتضغط اسم الرمز الحقيقي فوق بنفسك ---------- */
+  /* ---------- 6) بحث عن رمز — نتائج كريبتو حقيقية فعلياً من Binance (أكثر من ٢٠٠٠ رمز حقيقي، بدون أي مفتاح)؛
+     بحث Vela المدمج نفسه معزول بـ Shadow DOM وما فيه طريقة برمجية لفتحه، فهذي صفحتنا الخاصة بنتائج حقيقية فعلاً ---------- */
   var drawerAdd = document.getElementById('vela-drawer-add');
-  if (drawerAdd) drawerAdd.addEventListener('click', function () {
-    setDrawer(false);
-    velaToast('دوس على اسم الرمز فوق الشارت عشان يفتح لك بحث Vela الحقيقي');
+  var searchPanel = document.getElementById('vela-search');
+  var searchInput = document.getElementById('vela-search-input');
+  var searchResults = document.getElementById('vela-search-results');
+  var searchClose = document.getElementById('vela-search-close');
+  var searchCat = 'all';
+  var binanceSymbols = null, binanceLoading = false;
+
+  function openSearch() {
+    if (searchPanel) searchPanel.classList.add('open');
+    renderSearch();
+    if (searchInput) setTimeout(function () { searchInput.focus(); }, 300);
+    loadBinanceSymbols();
+  }
+  function closeSearch() {
+    if (searchPanel) searchPanel.classList.remove('open');
+  }
+  if (drawerAdd) drawerAdd.addEventListener('click', openSearch);
+  if (searchClose) searchClose.addEventListener('click', closeSearch);
+
+  function loadBinanceSymbols() {
+    if (binanceSymbols || binanceLoading) return;
+    binanceLoading = true;
+    fetch('https://api.binance.com/api/v3/exchangeInfo')
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        binanceSymbols = (data.symbols || []).filter(function (s) {
+          return s.status === 'TRADING' && s.isSpotTradingAllowed;
+        }).map(function (s) {
+          return { symbol: s.symbol, base: s.baseAsset, quote: s.quoteAsset };
+        });
+        binanceLoading = false;
+        renderSearch();
+      })
+      .catch(function () { binanceLoading = false; renderSearch(); });
+  }
+
+  [].forEach.call(document.querySelectorAll('.vela-search-tab'), function (tab) {
+    tab.addEventListener('click', function () {
+      [].forEach.call(document.querySelectorAll('.vela-search-tab'), function (t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      searchCat = tab.getAttribute('data-cat');
+      renderSearch();
+    });
   });
+  if (searchInput) searchInput.addEventListener('input', renderSearch);
+
+  function renderSearch() {
+    if (!searchResults) return;
+    if (searchCat === 'forex' || searchCat === 'stocks') {
+      searchResults.innerHTML = '<p class="vela-search-empty">ما عندنا مزوّد بيانات حقيقي لهذا التصنيف بعد — نضيفه أول ما يتوفر مفتاح API حقيقي له</p>';
+      return;
+    }
+    var q = (searchInput && searchInput.value || '').trim().toUpperCase();
+    if (!binanceSymbols) {
+      searchResults.innerHTML = '<p class="vela-search-empty">' + (binanceLoading ? 'يجيب الرموز من Binance…' : 'تعذّر تحميل الرموز الآن') + '</p>';
+      return;
+    }
+    var list = binanceSymbols;
+    if (q) {
+      list = list.filter(function (s) { return s.symbol.indexOf(q) !== -1; });
+    } else {
+      var popular = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT', 'MATICUSDT', 'LTCUSDT', 'TRXUSDT', 'ATOMUSDT', 'NEARUSDT'];
+      var bySym = {};
+      list.forEach(function (s) { bySym[s.symbol] = s; });
+      list = popular.map(function (p) { return bySym[p]; }).filter(Boolean);
+    }
+    list = list.slice(0, 40);
+    if (!list.length) {
+      searchResults.innerHTML = '<p class="vela-search-empty">ماكو رمز مطابق</p>';
+      return;
+    }
+    searchResults.innerHTML = '';
+    list.forEach(function (s) {
+      var row = document.createElement('div');
+      row.className = 'vela-search-row';
+      row.innerHTML =
+        '<span class="vela-search-row-main"><span class="vela-search-badge">BINANCE</span>' +
+        '<span class="vela-search-names"><span class="vela-search-sym">' + s.symbol + '</span>' +
+        '<span class="vela-search-pair">' + s.base + ' / ' + s.quote + '</span></span></span>';
+      row.addEventListener('click', function () {
+        addToWatchlist(s.symbol);
+        closeSearch();
+      });
+      searchResults.appendChild(row);
+    });
+  }
 
   /* ---------- 7) ترتيب قائمة المراقبة — حقيقي فعلياً، يرتب بياناتها الحالية (حية + تجريبي) ---------- */
   var moreMenu = document.getElementById('vela-more-menu');
