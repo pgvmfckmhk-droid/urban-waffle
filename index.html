@@ -1959,12 +1959,15 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 .vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: relative; z-index: 3; }
 body.trading-mode .tabbar { display: none; }
 body.trading-mode .vela-toolbar-fixed { display: flex; }
+/* وإحنا داخل عالمك، الصفحة تثبت مكانها: ما تتحرك بالسحب، وما تطلع منها إلا بضغط زر "أنا" */
+body.trading-mode .scroll { touch-action: pan-y; }
 .vela-tb-sym { display: flex; align-items: center; gap: 6px; appearance: none; border: 0; background: none; color: var(--fg); font-weight: 700; font-size: 14px; font-family: var(--font-body); cursor: pointer; padding: 6px 4px; direction: ltr; unicode-bidi: isolate; }
 .vela-tb-sym small { color: var(--muted); font-weight: 600; }
 .vela-tb-sep { flex: 1; }
 .vela-tb-btn { position: relative; appearance: none; border: 0; background: none; color: var(--muted); font-size: 17px; padding: 6px 8px; cursor: pointer; border-radius: var(--r-s); }
 .vela-tb-btn.active { color: var(--orange); background: var(--tint); }
 .vela-tb-btn .mbadge { position: absolute; top: 0; right: 0; transform: scale(.62); box-shadow: 0 0 0 2px var(--bg); }
+.vela-tb-btn .msgico { width: 19px; height: 19px; }
 /* صفحة كاملة يفتحها زر القائمة — المراقبة ودفتر الأوامر والبريد الزاجل، بدل الشارت كامل الشاشة */
 .vela-drawer { position: absolute; inset: 0; background: var(--surface); transform: translateY(100%); transition: transform .25s ease; z-index: 4; display: flex; flex-direction: column; }
 .vela-drawer.open { transform: translateY(0); }
@@ -4266,6 +4269,7 @@ body.sp-off #v-spot { display: none !important; }
     <button class="vela-tb-btn" id="vela-tb-chart" type="button" aria-label="الرسم">
       <svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
     </button>
+    <button class="vela-tb-btn" id="msg-open" type="button" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span><span class="mbadge" id="msg-badge" hidden>0</span></button>
     <button class="vela-tb-btn" id="vela-tb-menu" type="button" aria-label="القائمة">☰</button>
   </nav>
 
@@ -7220,7 +7224,7 @@ window.addEventListener('pageshow', function (e) {
     if (sywView.scrollTop > 10) sywView.scrollTo({ top: 0, behavior: 'smooth' });
     else doRefresh('info');
   }
-  ['me', 'info', 'follow', 'home', 'usr', 'spot'].forEach(function (id) {
+  ['me', 'info', 'home', 'usr', 'spot'].forEach(function (id) {
     var v = id === 'usr' ? $('usr-body') : $('v-' + id);
     v.addEventListener('touchstart', function (e) {
       if (refreshing || v.scrollTop > 0 || e.touches.length !== 1 || !pb || (id === 'info' && sywTab === 'shorts')) return;
@@ -7243,6 +7247,30 @@ window.addEventListener('pageshow', function (e) {
     }
     v.addEventListener('touchend', endPull); v.addEventListener('touchcancel', endPull);
   });
+
+  /* عالمك: سحب للتحديث بدون طير — تحديث مباشر فوري بدون أي رسمة */
+  (function () {
+    var v = $('v-follow'), fp = { on: false, x: 0, y: 0, h: 0 }, busy = false;
+    v.addEventListener('touchstart', function (e) {
+      if (busy || v.scrollTop > 0 || e.touches.length !== 1) return;
+      fp.on = true; fp.h = 0; fp.x = e.touches[0].clientX; fp.y = e.touches[0].clientY;
+    }, { passive: true });
+    v.addEventListener('touchmove', function (e) {
+      if (!fp.on) return;
+      var dx = e.touches[0].clientX - fp.x, dy = e.touches[0].clientY - fp.y;
+      if (fp.h === 0 && Math.abs(dx) > Math.abs(dy)) { fp.on = false; return; }
+      if (dy <= 0 || v.scrollTop > 0) { fp.h = 0; return; }
+      fp.h = Math.min(dy * 0.5, 90);
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    function endFp() {
+      if (!fp.on) return;
+      fp.on = false;
+      if (fp.h >= 62 && !busy) { busy = true; REFRESH.follow(); setTimeout(function () { busy = false; }, 300); }
+      fp.h = 0;
+    }
+    v.addEventListener('touchend', endFp); v.addEventListener('touchcancel', endFp);
+  })();
 
   /* ---------- الرئيسية: خيوط وومضات ---------- */
   var homeView = $('v-home');
@@ -17793,7 +17821,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     });
   });
   [].forEach.call(document.querySelectorAll('.vela-tb-btn'), function (b) {
-    if (b === tbMenu || b === tbMe || b === tbChart) return;
+    if (b === tbMenu || b === tbMe || b === tbChart || b.id === 'msg-open') return;
     b.addEventListener('click', function () { velaToast('قريباً'); });
   });
 })();
