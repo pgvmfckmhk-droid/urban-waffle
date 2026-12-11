@@ -1974,7 +1974,7 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-drawer-head-actions { display: flex; align-items: center; gap: 2px; }
 .vela-drawer-head-btn { appearance: none; border: 0; background: none; color: var(--fg); font-size: 22px; font-weight: 600; line-height: 1; width: 34px; height: 34px; border-radius: var(--r-s); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .vela-more-wrap { position: relative; }
-.vela-more-menu { display: none; position: absolute; top: 40px; right: 0; min-width: 170px; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-m); box-shadow: var(--shadow); z-index: 6; overflow: hidden; }
+.vela-more-menu { display: none; position: absolute; top: 40px; left: 0; min-width: 170px; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-m); box-shadow: var(--shadow); z-index: 6; overflow: hidden; }
 .vela-more-menu.open { display: block; }
 .vela-more-menu button { display: block; width: 100%; text-align: right; appearance: none; border: 0; background: none; color: var(--fg); font-size: 13px; font-family: var(--font-body); padding: 11px 14px; cursor: pointer; }
 .vela-more-menu button:not(:last-child) { border-bottom: 1px solid var(--hair); }
@@ -4171,7 +4171,6 @@ body.sp-off #v-spot { display: none !important; }
             <div id="vela-ob-bids"></div>
           </div>
           <p class="vela-note" id="vela-note">BTCUSDT وETHUSDT حية فعلياً من Binance بدون أي مفتاح. باقي الرموز (فوركس/معادن/مؤشرات) لسا تجريبية لين يتوفر مزوّد بيانات حقيقي لها</p>
-          <button class="vela-drawer-mail" id="msg-open" type="button" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span>البريد الزاجل<span class="mbadge" id="msg-badge">7</span></button>
         </div>
       </div>
       <div class="vela-search" id="vela-search">
@@ -8973,7 +8972,7 @@ window.addEventListener('pageshow', function (e) {
     openItem = null;
     if (msgFocus && msgFocus.focus) msgFocus.focus({ preventScroll: true });
   }
-  $('msg-open').addEventListener('click', openMsgs);
+  if ($('msg-open')) $('msg-open').addEventListener('click', openMsgs);
   $('m-close').addEventListener('click', closeMsgs);
   $('t-back').addEventListener('click', backToList);
   /* سحب من اليمين لليسار على المحادثة = رجوع (مثل واتساب وسناب) */
@@ -17637,6 +17636,11 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   function syncTradingMode() {
     var on = followTab && followTab.getAttribute('aria-current') === 'page';
     document.body.classList.toggle('trading-mode', !!on);
+    /* لو طلعنا من عالمك (بالسحب أو بزر أنا) نقفل الدرج وصفحة البحث، حتى ما تظل عالقة فوق صفحة ثانية */
+    if (!on) {
+      if (typeof setDrawer === 'function') setDrawer(false);
+      if (typeof closeSearch === 'function') closeSearch();
+    }
   }
   if (tabbar) {
     new MutationObserver(syncTradingMode).observe(tabbar, { attributes: true, attributeFilter: ['aria-current'], subtree: true });
