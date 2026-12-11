@@ -10060,6 +10060,25 @@ window.addEventListener('pageshow', function (e) {
     $('v-' + id).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest', inline: 'start' });
     setActive(id);
   }
+  /* قفل عالمك عن السحب فعلياً: overflow:hidden لوحدها ما توقف سحب اللمس في iOS Safari (علة
+     معروفة في WebKit)، فنمنع الحركة الأفقية بالقوة من طبقة اللمس نفسها، قبل ما توصل للمتصفح
+     أصلاً. نسمح بالسحب العمودي العادي داخل الصفحة ونوقف بس الأفقي وإحنا مقفولين على عالمك. */
+  (function () {
+    var lockX = 0, lockY = 0, lockBlock = false;
+    pager.addEventListener('touchstart', function (e) {
+      if (!document.body.classList.contains('trading-mode') || e.touches.length !== 1) { lockBlock = false; return; }
+      lockX = e.touches[0].clientX; lockY = e.touches[0].clientY; lockBlock = false;
+    }, { capture: true, passive: true });
+    pager.addEventListener('touchmove', function (e) {
+      if (!document.body.classList.contains('trading-mode')) return;
+      if (!lockBlock) {
+        var dx = e.touches[0].clientX - lockX, dy = e.touches[0].clientY - lockY;
+        if (Math.abs(dx) <= Math.abs(dy)) return;
+        lockBlock = true;
+      }
+      if (e.cancelable) e.preventDefault();
+    }, { capture: true, passive: false });
+  })();
   /* نفتح الموقع على شورت SYW مباشرة (زي تيك توك)، مو على "أنا"، عشان الزائر يشوف محتوى فوراً. */
   function homePage() { var m = $('v-' + currentPage); if (m) pager.scrollLeft = pager.scrollLeft + (m.getBoundingClientRect().left - pager.getBoundingClientRect().left); }
   homePage(); setTimeout(homePage, 60); window.addEventListener('load', homePage); window.addEventListener('resize', homePage);
