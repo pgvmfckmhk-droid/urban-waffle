@@ -1954,6 +1954,7 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 /* منصة تداول حقيقية في صفحة عالمك — شارت Vela + مزوّد Binance الحقيقي، وقائمة مراقبة ودفتر أوامر حقيقيين */
 #v-follow { display: flex; flex-direction: column; overflow: hidden; position: relative; }
 .vela-host { flex: 1; min-height: 0; background: var(--surface); }
+.vela-host.vela-hidden { visibility: hidden; }
 /* شريط المنصة السفلي — يحل محل شريط تنقل التطبيق وانت بصفحة عالمك */
 .vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: relative; z-index: 3; }
 body.trading-mode .tabbar { display: none; }
@@ -17564,6 +17565,9 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     if (drawer) drawer.classList.toggle('open', open);
     if (tbMenu) tbMenu.classList.toggle('active', open);
     if (tbChart) tbChart.classList.toggle('active', !open);
+    /* رأس الشارت الخاص بمكتبة Vela (اسم المنصة/الرمز/الإطار الزمني) له طبقة عالية تظهر فوق أي شي —
+       نخفي الشارت نفسه وهو مغطّى بالصفحة الكاملة عشان ما يطلع متداخل مع عنوان القائمة */
+    if (host) host.classList.toggle('vela-hidden', open);
   }
   function toggleDrawer() { setDrawer(!(drawer && drawer.classList.contains('open'))); }
   setDrawer(false);
