@@ -10127,6 +10127,44 @@ window.addEventListener('pageshow', function (e) {
        زيادة حتى توقف هي نفسها فوق شريطنا بالكامل، مو بس توقف عند حافته بالظبط. */
     if (h > 0) document.documentElement.style.setProperty('--vtb-h', (h + 18) + 'px');
   }
+  /* حل جذري: بدل ما نخمّن أي عنصر بالضبط يطلع عند حافة شريطنا، نفحص الصفحة كلها ونلقط أي عنصر
+     "ثابت" (position: fixed) ملتصق فعلياً بآخر نقطة من الشاشة - أياً كان اسمه أو شكله أو مصدره
+     (مكتبة Vela أو غيرها) - ونرفعه بصرياً فوق شريطنا بالضبط. هذا يحل المشكلة حتى لو ما عرفنا
+     اسم العنصر بالظبط، وما يلمس شريطنا أو عناصرنا أبداً (مستثناة صراحة). */
+  function liftStrayFixedOverlays() {
+    var tb = document.getElementById('vela-toolbar-fixed');
+    if (!tb || !document.body.classList.contains('trading-mode')) return;
+    var tbH = tb.getBoundingClientRect().height;
+    if (tbH <= 0) return;
+    var lift = tbH + 18;
+    var vh = window.innerHeight;
+    var all = document.body.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      /* نستثني فقط عناصرنا نحن (شريطنا السفلي، شريط التبويبات، الدرج، والبحث) - أما أي شي
+         جوا #vela-host (مثل عنصر Vela المفقود) فما نستثنيه، لأنه بالضبط اللي نبحث عنه. */
+      if (el.closest && el.closest('#vela-toolbar-fixed, .tabbar, #vela-drawer, #vela-search')) continue;
+      var cs = window.getComputedStyle(el);
+      if (cs.position !== 'fixed') continue;
+      var r = el.getBoundingClientRect();
+      if (r.height <= 0 || r.width <= 0) continue;
+      if (Math.abs(r.bottom - vh) > 24) continue; // بعيد عن حافة الشاشة الفعلية = مو هو
+      var baseT = el.getAttribute('data-vela-base-transform');
+      if (baseT === null) {
+        baseT = el.style.transform || '';
+        el.setAttribute('data-vela-base-transform', baseT);
+      }
+      el.style.transform = (baseT ? baseT + ' ' : '') + 'translateY(-' + lift + 'px)';
+    }
+  }
+  var _velaLiftTimers = [];
+  function scheduleStrayOverlayLifts() {
+    _velaLiftTimers.forEach(function (t) { clearTimeout(t); });
+    _velaLiftTimers = [];
+    [0, 300, 800, 1500, 3000].forEach(function (ms) {
+      _velaLiftTimers.push(setTimeout(liftStrayFixedOverlays, ms));
+    });
+  }
   /* نفتح عالمك: نوريها (display) ونفعّل وضع المنصة (الشريط السفلي يتبدّل). ما نلمس pager خالص. */
   function openFollow() {
     followEl.classList.add('follow-open');
@@ -10134,6 +10172,8 @@ window.addEventListener('pageshow', function (e) {
     setVelaToolbarHeightVar();
     requestAnimationFrame(setVelaToolbarHeightVar);
     window.addEventListener('resize', setVelaToolbarHeightVar);
+    scheduleStrayOverlayLifts();
+    window.addEventListener('resize', scheduleStrayOverlayLifts);
     if (typeof ntDot === 'function') ntDot('follow', false);
     if (typeof setMeMode === 'function') { setMeMode(false); if (stOpen) closeSettings(); }
     tabs.forEach(function (t) {
@@ -10147,6 +10187,9 @@ window.addEventListener('pageshow', function (e) {
     followEl.classList.remove('follow-open');
     document.body.classList.remove('trading-mode');
     window.removeEventListener('resize', setVelaToolbarHeightVar);
+    window.removeEventListener('resize', scheduleStrayOverlayLifts);
+    _velaLiftTimers.forEach(function (t) { clearTimeout(t); });
+    _velaLiftTimers = [];
     if (typeof setDrawer === 'function') setDrawer(false);
     if (typeof closeSearch === 'function') closeSearch();
   }
