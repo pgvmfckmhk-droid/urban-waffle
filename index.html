@@ -17696,9 +17696,11 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
      نفس ثيم موقعنا فوراً، بدل ما يضل على الثيم اللي فُتح فيه أول مرة بس. */
   window.__velaReinitTheme = function () {
     if (!window.__velaWorkspace) return; // الشارت ما فُتح بعد، ما في داعي
-    var savedState = null;
-    try { if (typeof window.__velaWorkspace.getState === 'function') savedState = window.__velaWorkspace.getState(); } catch (e) {}
-    velaBuild(savedState);
+    /* تنبيه مهم: لا نرجّع حالة محفوظة (getState/applyState) هنا، لأنها تحمل ألوان الشارت
+       القديمة وترجعها فوق الثيم الجديد (هذا بالضبط سبب ظهور الشارت بلون غير متطابق مع باقي
+       الصفحة بعد تبديل الثيم). نبني شارت جديد نظيف بالثيم الصحيح؛ الرمز والإطار الزمني
+       الافتراضيين (BTCUSDT) يرجعون كما هم، وهذا تنازل بسيط مقابل الألوان الصحيحة. */
+    velaBuild(null);
   };
   try {
     var wsMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/workspace/+esm');
