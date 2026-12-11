@@ -1951,35 +1951,32 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 .wsrch svg { width: 24px; height: 24px; stroke-width: 1.7; }
 .wsrch:active { transform: scale(.94); }
 .wsrch svg { width: 22px; height: 22px; stroke-width: 1.8; }
-/* شارت الأسواق (Vela) في صفحة عالمك — مهندسة بصرياً بنفس ألوان وتنسيق التطبيق */
+/* منصة تداول حقيقية في صفحة عالمك — شارت Vela + مزوّد Binance الحقيقي، وقائمة مراقبة ودفتر أوامر حقيقيين */
 .vela-wrap { padding: 14px 0 0; }
-.vela-dark { background: var(--surface); border-radius: var(--r-l); margin: 0 0 10px; padding: 16px 14px 10px; color: var(--fg); box-shadow: var(--shadow); }
-.vela-dark * { box-sizing: border-box; }
-.vela-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 10px; font-family: var(--font-body); }
-.vela-coin { width: 20px; height: 20px; border-radius: 50%; flex: none; display: inline-block; background: radial-gradient(circle at 32% 30%, var(--orange-t), var(--orange) 70%); }
-.vela-sym-label { font-weight: 700; color: var(--fg); letter-spacing: .2px; direction: ltr; unicode-bidi: isolate; }
-.vela-theme-btn { margin-inline-start: auto; appearance: none; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; padding: 4px; line-height: 1; }
-.vela-price-row { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; margin-bottom: 8px; direction: ltr; unicode-bidi: isolate; }
-.vela-price-c { color: var(--muted); font-size: 13px; }
-.vela-price { font-size: 22px; font-weight: 700; color: var(--fg); }
-.vela-change { font-size: 13px; font-weight: 700; }
-.vela-change.up { color: var(--vela-up); }
-.vela-change.down { color: var(--vela-down); }
-.vela-ind-btn { appearance: none; border: 1px solid var(--hair); background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; border-radius: var(--r-s); padding: 4px 12px; margin: 0 0 12px; cursor: pointer; }
-.vela-card { border-radius: var(--r-m); background: var(--surface-2); overflow: hidden; border: 1px solid var(--hair); }
-.vela-chart { width: 100%; height: 420px; background: var(--surface-2); }
-.vela-ask { display: flex; align-items: center; gap: 8px; width: 100%; appearance: none; border: 1px solid var(--hair); background: var(--surface-2); color: var(--muted); font-size: 13px; font-family: var(--font-body); border-radius: 999px; padding: 11px 16px; margin: 12px 0 10px; cursor: pointer; }
-.vela-ask-spark { color: var(--orange); flex: none; }
-.vela-ask-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
-.vela-ask-bell { font-size: 15px; flex: none; }
-.vela-symbar { display: flex; align-items: center; gap: 12px; padding: 10px 2px 2px; border-top: 1px solid var(--divider); overflow-x: auto; }
-.vela-symchip { display: flex; align-items: center; gap: 6px; appearance: none; border: 0; background: none; color: var(--fg); font-weight: 700; font-size: 14px; cursor: pointer; padding: 0; flex: none; }
-.vela-symchip-ico { width: 16px; height: 16px; border-radius: 50%; display: inline-block; background: radial-gradient(circle at 32% 30%, var(--orange-t), var(--orange) 70%); }
-.vela-symchip-care { color: var(--muted); font-size: 11px; }
-.vela-tfchip { flex: none; font-size: 13px; color: var(--orange); font-weight: 700; border-bottom: 2px solid var(--orange); padding-bottom: 2px; }
-.vela-symbar-sep { flex: 1; }
-.vela-ico-btn { flex: none; appearance: none; border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer; padding: 4px 5px; }
-.vela-note { margin: 10px 2px 0; font-size: 12px; color: var(--muted); text-align: center; }
+.vela-host { border-radius: var(--r-l); overflow: hidden; background: var(--surface); box-shadow: var(--shadow); min-height: 480px; margin-bottom: 10px; }
+.vela-panels { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.vela-panel { flex: 1 1 220px; background: var(--surface); border-radius: var(--r-m); box-shadow: var(--shadow); padding: 10px 12px 12px; min-width: 0; }
+.vela-panel-title { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.vela-panel-title b { color: var(--fg); font-weight: 700; }
+.vela-wl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--hair); cursor: pointer; }
+.vela-wl-row:last-child { border-bottom: 0; }
+.vela-wl-row.active .vela-wl-sym { color: var(--orange); }
+.vela-wl-sym { font-weight: 700; font-size: 13px; }
+.vela-wl-sim { font-size: 10px; color: var(--muted); font-weight: 500; }
+.vela-wl-px { font-variant-numeric: tabular-nums; font-size: 13px; direction: ltr; unicode-bidi: isolate; }
+.vela-wl-chg { font-size: 11px; font-weight: 700; direction: ltr; unicode-bidi: isolate; }
+.vela-wl-chg.up { color: var(--vela-up); }
+.vela-wl-chg.down { color: var(--vela-down); }
+.vela-ob-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; direction: ltr; }
+.vela-ob-row { display: flex; position: relative; font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 4px; direction: ltr; unicode-bidi: isolate; }
+.vela-ob-row .px { flex: 1; text-align: left; position: relative; z-index: 1; }
+.vela-ob-row .sz { flex: 1; text-align: right; color: var(--muted); position: relative; z-index: 1; }
+.vela-ob-row.ask .px { color: var(--vela-down); }
+.vela-ob-row.bid .px { color: var(--vela-up); }
+.vela-ob-depth { position: absolute; inset: 0; z-index: 0; opacity: .12; right: 0; }
+.vela-ob-row.ask .vela-ob-depth { background: var(--vela-down); }
+.vela-ob-row.bid .vela-ob-depth { background: var(--vela-up); }
+.vela-note { margin: 2px 2px 0; font-size: 12px; color: var(--muted); text-align: center; }
 .vela-navbar { display: flex; justify-content: space-between; gap: 2px; margin: 14px 0 6px; padding: 8px 4px; background: var(--surface-2); border-radius: var(--r-m); }
 .vela-nav-btn { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; appearance: none; border: 0; background: none; color: var(--muted); font-size: 11px; font-family: var(--font-body); padding: 6px 2px; border-radius: var(--r-s); cursor: pointer; }
 .vela-nav-btn.active { color: var(--orange); background: var(--tint); }
@@ -4099,39 +4096,20 @@ body.sp-off #v-spot { display: none !important; }
         <div class="wgrid" id="w-grid"></div>
       </div>
       <div class="inner vela-wrap">
-        <div class="vela-dark">
-          <div class="vela-head">
-            <span class="vela-coin" aria-hidden="true"></span>
-            <span class="vela-sym-label" id="vela-sym-label">XAUUSD · COMMODITIES · 5m</span>
-            <button class="vela-theme-btn" id="vela-theme-btn" type="button" aria-label="تبديل إضاءة الشارت">☀️</button>
+        <div class="vela-host" id="vela-host"></div>
+        <div class="vela-panels">
+          <div class="vela-panel">
+            <h3 class="vela-panel-title">قائمة المراقبة</h3>
+            <div id="vela-wl-rows"></div>
           </div>
-          <div class="vela-price-row">
-            <span class="vela-price-c">C</span>
-            <span class="vela-price" id="vela-price">0.000</span>
-            <span class="vela-change up" id="vela-change">+0.000 (+0.00%)</span>
-          </div>
-          <button class="vela-ind-btn" id="vela-ind-btn" type="button">⌄ 2</button>
-          <div class="vela-card"><div class="vela-chart" id="vela-chart"></div></div>
-          <button class="vela-ask" id="vela-ask" type="button">
-            <span class="vela-ask-spark" aria-hidden="true">✦</span>
-            <span class="vela-ask-txt">اسأل Quant عن هذا الرسم البياني...</span>
-            <span class="vela-ask-bell" aria-hidden="true">🔔</span>
-          </button>
-          <div class="vela-symbar">
-            <button class="vela-symchip" id="vela-symchip" type="button">
-              <span class="vela-symchip-ico" aria-hidden="true"></span>
-              <span id="vela-symchip-label">XAUUSD</span>
-              <span class="vela-symchip-care" aria-hidden="true">⌄</span>
-            </button>
-            <span class="vela-tfchip">5m</span>
-            <span class="vela-symbar-sep"></span>
-            <button class="vela-ico-btn" type="button" aria-label="نوع الرسم">📈</button>
-            <button class="vela-ico-btn" type="button" aria-label="مقارنة">⇄</button>
-            <button class="vela-ico-btn" type="button" aria-label="المزيد">⋯</button>
-            <button class="vela-ico-btn" type="button" aria-label="إعدادات">⚙️</button>
+          <div class="vela-panel">
+            <h3 class="vela-panel-title">دفتر الأوامر · <b id="vela-ob-sym">BTCUSDT</b></h3>
+            <div class="vela-ob-head"><span>السعر</span><span>الكمية</span></div>
+            <div id="vela-ob-asks"></div>
+            <div id="vela-ob-bids"></div>
           </div>
         </div>
-        <p class="vela-note" id="vela-note">بيانات تجريبية الآن — تنربط بسعر حي أول ما تضاف مفاتيح البيانات</p>
+        <p class="vela-note" id="vela-note">BTCUSDT وETHUSDT وSOLUSDT وBNBUSDT حية فعلياً من Binance بدون أي مفتاح. الذهب والأسهم السعودية لسا تجريبية لين توفر مزوّد بيانات حقيقي لها</p>
         <div class="vela-navbar" id="vela-navbar">
           <button class="vela-nav-btn" type="button" data-tab="watch"><span class="vela-nav-ico" aria-hidden="true">👁</span><span>المراقبة</span></button>
           <button class="vela-nav-btn active" type="button" data-tab="chart" aria-pressed="true"><span class="vela-nav-ico" aria-hidden="true">📊</span><span>الرسم البياني</span></button>
@@ -17384,119 +17362,147 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   run();
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@luxalgo/vela@0.7.0/dist/vela.global.js"></script>
-<script>
-(function () {
+<script type="module">
+(async function () {
   "use strict";
-  function genBars(seed, base, points, stepMs) {
-    var bars = [], t = Date.now() - points * stepMs, price = base, r = seed;
-    function rnd() { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff; }
-    for (var i = 0; i < points; i++) {
-      var open = price;
-      var vol = base * 0.006;
-      var close = open + (rnd() - 0.5) * vol;
-      var high = Math.max(open, close) + rnd() * vol * 0.5;
-      var low = Math.min(open, close) - rnd() * vol * 0.5;
-      bars.push({ time: t, open: open, high: high, low: low, close: close, volume: Math.round(500 + rnd() * 2000) });
-      price = close; t += stepMs;
-    }
-    return bars;
-  }
-  var SYMS = {
-    xauusd: { bars: genBars(7, 2650, 220, 300000), timeframe: '5m', label: 'XAUUSD', full: 'XAUUSD · COMMODITIES · 5m', dp: 3 },
-    tasi: { bars: genBars(19, 11800, 220, 300000), timeframe: '5m', label: 'TASI', full: 'TASI · الأسهم السعودية · 5m', dp: 2 }
-  };
+  var VELA_VERSION = '0.7.0';
+
   function velaIsDark() {
     var t = document.documentElement.getAttribute('data-theme');
     if (t === 'dark') return true;
     if (t === 'light') return false;
     return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   }
-  var velaChart = null, velaCur = 'xauusd', velaDark = velaIsDark();
-
   function velaToast(msg) {
     var t = document.getElementById('toast');
     if (!t) return;
     t.textContent = msg;
     t.classList.add('on');
     clearTimeout(t._velaTimer);
-    t._velaTimer = setTimeout(function () { t.classList.remove('on'); }, 2000);
+    t._velaTimer = setTimeout(function () { t.classList.remove('on'); }, 2200);
   }
-
   function velaFmt(n, dp) {
     return n.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   }
 
-  function velaUpdateHeader(sym) {
-    var s = SYMS[sym], bars = s.bars, last = bars[bars.length - 1], prev = bars[bars.length - 2] || last;
-    var chg = last.close - prev.close, pct = prev.close ? (chg / prev.close * 100) : 0, up = chg >= 0;
-    var elLabel = document.getElementById('vela-sym-label'), elPrice = document.getElementById('vela-price'),
-        elChange = document.getElementById('vela-change'), elChip = document.getElementById('vela-symchip-label');
-    if (elLabel) elLabel.textContent = s.full;
-    if (elChip) elChip.textContent = s.label;
-    if (elPrice) elPrice.textContent = velaFmt(last.close, s.dp);
-    if (elChange) {
-      elChange.textContent = (up ? '+' : '') + velaFmt(chg, s.dp) + ' (' + (up ? '+' : '') + pct.toFixed(2) + '%)';
-      elChange.classList.toggle('up', up);
-      elChange.classList.toggle('down', !up);
-    }
-  }
-
-  function velaBuild(sym) {
-    var el = document.getElementById('vela-chart');
-    velaUpdateHeader(sym);
-    if (!el || !window.Vela) return;
-    el.innerHTML = '';
-    try {
-      velaChart = new window.Vela(el, {
-        data: SYMS[sym].bars,
-        timeframe: SYMS[sym].timeframe,
-        theme: velaDark ? 'dark' : 'light',
+  /* ---------- 1) شارت Vela الحقيقي بمزوّد Binance الحقيقي — حي فعلياً، بدون أي مفتاح ---------- */
+  var host = document.getElementById('vela-host');
+  try {
+    var wsMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/workspace/+esm');
+    var provMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/providers/binance/+esm');
+    var VelaWorkspace = wsMod.VelaWorkspace, BinanceProvider = provMod.BinanceProvider;
+    if (host && VelaWorkspace && BinanceProvider) {
+      window.__velaWorkspace = new VelaWorkspace(host, {
+        layout: false,
+        symbol: 'BTCUSDT',
+        timeframe: '5',
+        theme: velaIsDark() ? 'dark' : 'light',
         locale: 'ar',
-        direction: 'auto'
-      });
-    } catch (e) { velaChart = null; }
-  }
-
-  document.addEventListener('DOMContentLoaded', function () {
-    velaBuild(velaCur);
-
-    var symchip = document.getElementById('vela-symchip');
-    if (symchip) symchip.addEventListener('click', function () {
-      velaCur = velaCur === 'xauusd' ? 'tasi' : 'xauusd';
-      velaBuild(velaCur);
-    });
-
-    var themeBtn = document.getElementById('vela-theme-btn');
-    if (themeBtn) {
-      themeBtn.textContent = velaDark ? '🌙' : '☀️';
-      themeBtn.addEventListener('click', function () {
-        velaDark = !velaDark;
-        themeBtn.textContent = velaDark ? '🌙' : '☀️';
-        try {
-          if (velaChart && typeof velaChart.setTheme === 'function') velaChart.setTheme(velaDark ? 'dark' : 'light');
-          else velaBuild(velaCur);
-        } catch (e) { velaBuild(velaCur); }
+        live: true,
+        providers: { binance: function () { return new BinanceProvider(); } },
+        persist: true
       });
     }
+  } catch (e) {
+    if (host) host.innerHTML = '<p style="padding:20px;color:var(--muted);font-size:13px;text-align:center;">' +
+      'تعذّر تحميل مكتبة Vela من الإنترنت الآن (شبكة أو حجب مؤقت) — جرّب تحديث الصفحة' + '</p>';
+  }
 
-    var indBtn = document.getElementById('vela-ind-btn');
-    if (indBtn) indBtn.addEventListener('click', function () { velaToast('قائمة المؤشرات — قريباً'); });
+  /* ---------- 2) قائمة المراقبة — أسعار حية فعلياً من Binance لرموز الكريبتو، والذهب/الأسهم السعودية تجريبي لين يتوفر مزوّد حقيقي لها ---------- */
+  var WL = [
+    { sym: 'BTCUSDT', label: 'BTC/USDT', real: true, dp: 2 },
+    { sym: 'ETHUSDT', label: 'ETH/USDT', real: true, dp: 2 },
+    { sym: 'SOLUSDT', label: 'SOL/USDT', real: true, dp: 2 },
+    { sym: 'BNBUSDT', label: 'BNB/USDT', real: true, dp: 2 },
+    { sym: 'XAUUSD', label: 'XAUUSD (الذهب)', real: false, dp: 3 },
+    { sym: 'TASI', label: 'الأسهم السعودية', real: false, dp: 2 }
+  ];
+  var wlState = {}, obSym = 'BTCUSDT';
 
-    var askBtn = document.getElementById('vela-ask');
-    if (askBtn) askBtn.addEventListener('click', function () { velaToast('مساعد Quant — قريباً'); });
-
-    var symbar = document.getElementById('vela-symbar') || (symchip && symchip.closest('.vela-symbar'));
-    if (symbar) [].forEach.call(symbar.querySelectorAll('.vela-ico-btn'), function (b) {
-      b.addEventListener('click', function () { velaToast('قريباً'); });
-    });
-
-    var navbar = document.getElementById('vela-navbar');
-    if (navbar) [].forEach.call(navbar.querySelectorAll('.vela-nav-btn[data-tab]'), function (b) {
-      b.addEventListener('click', function () {
-        if (b.getAttribute('data-tab') === 'chart') return;
-        velaToast('قريباً');
+  function renderWatchlist() {
+    var box = document.getElementById('vela-wl-rows');
+    if (!box) return;
+    box.innerHTML = '';
+    WL.forEach(function (row) {
+      var st = wlState[row.sym] || {};
+      var up = (st.pct || 0) >= 0;
+      var div = document.createElement('div');
+      div.className = 'vela-wl-row' + (row.sym === obSym ? ' active' : '');
+      div.innerHTML =
+        '<span><span class="vela-wl-sym">' + row.label + '</span>' + (row.real ? '' : ' <span class="vela-wl-sim">(تجريبي)</span>') + '</span>' +
+        '<span><span class="vela-wl-px">' + (st.price != null ? velaFmt(st.price, row.dp) : '…') + '</span> ' +
+        '<span class="vela-wl-chg ' + (up ? 'up' : 'down') + '">' + (st.pct != null ? ((up ? '+' : '') + st.pct.toFixed(2) + '%') : '') + '</span></span>';
+      div.addEventListener('click', function () {
+        if (!row.real) { velaToast('دفتر الأوامر غير متاح لهذا الرمز بعد — يحتاج مزوّد بيانات حقيقي'); return; }
+        obSym = row.sym;
+        var lbl = document.getElementById('vela-ob-sym');
+        if (lbl) lbl.textContent = obSym;
+        connectOrderBook(obSym);
+        renderWatchlist();
       });
+      box.appendChild(div);
+    });
+  }
+  renderWatchlist();
+
+  try {
+    var realSyms = WL.filter(function (r) { return r.real; }).map(function (r) { return r.sym.toLowerCase() + '@ticker'; });
+    var wlSocket = new WebSocket('wss://stream.binance.com:9443/stream?streams=' + realSyms.join('/'));
+    wlSocket.onmessage = function (ev) {
+      try {
+        var msg = JSON.parse(ev.data), d = msg && msg.data;
+        if (!d || !d.s) return;
+        wlState[d.s] = { price: parseFloat(d.c), pct: parseFloat(d.P) };
+        renderWatchlist();
+      } catch (e) {}
+    };
+  } catch (e) {}
+
+  /* محاكاة واضحة ومعلّمة "(تجريبي)" للذهب والأسهم السعودية فقط، لين يتوفر مزوّد بيانات حقيقي لهذي الأسواق */
+  var simBase = { XAUUSD: 2650, TASI: 11800 }, simSeed = { XAUUSD: 7, TASI: 19 };
+  function simTick(sym) {
+    simSeed[sym] = (simSeed[sym] * 1103515245 + 12345) & 0x7fffffff;
+    var r = simSeed[sym] / 0x7fffffff;
+    var prev = (wlState[sym] && wlState[sym].price) || simBase[sym];
+    var price = prev + (r - 0.5) * simBase[sym] * 0.001;
+    wlState[sym] = { price: price, pct: (price - simBase[sym]) / simBase[sym] * 100 };
+  }
+  setInterval(function () { simTick('XAUUSD'); simTick('TASI'); renderWatchlist(); }, 4000);
+
+  /* ---------- 3) دفتر الأوامر — عمق سوق حي فعلياً من Binance ---------- */
+  var obWS = null;
+  function connectOrderBook(sym) {
+    try { if (obWS) obWS.close(); } catch (e) {}
+    try {
+      obWS = new WebSocket('wss://stream.binance.com:9443/ws/' + sym.toLowerCase() + '@depth20@100ms');
+      obWS.onmessage = function (ev) {
+        try { renderOrderBook(JSON.parse(ev.data)); } catch (e) {}
+      };
+    } catch (e) { obWS = null; }
+  }
+  function renderOrderBook(depth) {
+    var asksBox = document.getElementById('vela-ob-asks'), bidsBox = document.getElementById('vela-ob-bids');
+    if (!asksBox || !bidsBox || !depth) return;
+    var asks = (depth.asks || []).slice(0, 8).reverse(), bids = (depth.bids || []).slice(0, 8);
+    var maxQty = 0;
+    asks.concat(bids).forEach(function (l) { maxQty = Math.max(maxQty, parseFloat(l[1])); });
+    function rowHTML(level, cls) {
+      var px = parseFloat(level[0]), qty = parseFloat(level[1]);
+      var pct = maxQty ? Math.min(100, (qty / maxQty) * 100) : 0;
+      return '<div class="vela-ob-row ' + cls + '"><span class="vela-ob-depth" style="width:' + pct.toFixed(0) + '%"></span>' +
+        '<span class="px">' + velaFmt(px, px < 10 ? 4 : 2) + '</span><span class="sz">' + qty.toFixed(4) + '</span></div>';
+    }
+    asksBox.innerHTML = asks.map(function (l) { return rowHTML(l, 'ask'); }).join('');
+    bidsBox.innerHTML = bids.map(function (l) { return rowHTML(l, 'bid'); }).join('');
+  }
+  connectOrderBook(obSym);
+
+  /* ---------- 4) شريط التنقل السفلي ---------- */
+  var navbar = document.getElementById('vela-navbar');
+  if (navbar) [].forEach.call(navbar.querySelectorAll('.vela-nav-btn[data-tab]'), function (b) {
+    b.addEventListener('click', function () {
+      if (b.getAttribute('data-tab') === 'chart') return;
+      velaToast('قريباً');
     });
   });
 })();
