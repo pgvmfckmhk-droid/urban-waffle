@@ -17577,7 +17577,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     var VelaWorkspace = wsMod.VelaWorkspace, BinanceProvider = provMod.BinanceProvider;
     if (host && VelaWorkspace && BinanceProvider) {
       window.__velaWorkspace = new VelaWorkspace(host, {
-        layout: true,
+        layout: false,
         symbol: 'BTCUSDT',
         timeframe: '5',
         theme: velaIsDark() ? 'dark' : 'light',
