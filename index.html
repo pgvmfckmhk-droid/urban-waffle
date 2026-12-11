@@ -1964,7 +1964,7 @@ body.trading-mode .scroll { touch-action: pan-y; }
 .vela-host { flex: 1; min-height: 0; background: var(--surface); }
 .vela-host.vela-hidden { visibility: hidden; }
 /* شريط المنصة السفلي — يحل محل شريط تنقل التطبيق وانت بصفحة عالمك */
-.vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: relative; z-index: 11; }
+.vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: relative; z-index: 11; touch-action: pan-y; }
 body.trading-mode .tabbar { display: none; }
 body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-tb-sep { flex: 1; }
@@ -1973,7 +1973,7 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-tb-btn .mbadge { position: absolute; top: 0; right: 0; transform: scale(.62); box-shadow: 0 0 0 2px var(--bg); }
 .vela-tb-btn .msgico { width: 19px; height: 19px; }
 /* صفحة كاملة يفتحها زر القائمة — المراقبة ودفتر الأوامر والبريد الزاجل، بدل الشارت كامل الشاشة */
-.vela-drawer { position: absolute; inset: 0; background: var(--surface); transform: translateY(100%); transition: transform .25s ease; z-index: 4; display: flex; flex-direction: column; }
+.vela-drawer { position: absolute; inset: 0; background: var(--surface); transform: translateY(100%); transition: transform .25s ease; z-index: 4; display: flex; flex-direction: column; touch-action: pan-y; }
 .vela-drawer.open { transform: translateY(0); }
 .vela-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; padding: max(14px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--hair); }
 .vela-drawer-title { display: flex; align-items: center; gap: 6px; appearance: none; border: 0; background: none; color: var(--fg); font-size: 17px; font-weight: 800; font-family: var(--font-body); cursor: pointer; padding: 0; }
