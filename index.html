@@ -17574,23 +17574,48 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
      مع الإبقاء على نفس الحاوية (#vela-host) ونفس تنسيق الموقع كما هو. */
   var host = document.getElementById('vela-host');
   if (host) host.innerHTML = '';
+
+  function velaMakeWorkspace(VelaWorkspace, BinanceProvider) {
+    window.__velaWorkspace = new VelaWorkspace(host, {
+      layout: false,            // شارت واحد فقط (مو شبكة شارتات)
+      drawingToolbar: true,     // شريط أدوات الرسم المشترك
+      drawings: true,           // طبقة أدوات الرسم التفاعلية كاملة
+      symbol: 'BTCUSDT',
+      timeframe: '5',
+      theme: velaIsDark() ? 'dark' : 'light',
+      locale: 'ar',
+      live: true,
+      providers: { binance: function () { return new BinanceProvider(); } },
+      persist: true
+    });
+  }
+
+  // محاولة 1: الملف الجاهز الكامل (global bundle) اللي المفروض يجيب شريط أدوات الرسم معه كامل
+  function velaTryGlobalBundle() {
+    return new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/dist/vela.global.min.js';
+      s.onload = function () {
+        var V = window.Vela;
+        if (V && V.VelaWorkspace && V.BinanceProvider) resolve(V);
+        else resolve(null);
+      };
+      s.onerror = function () { resolve(null); };
+      document.head.appendChild(s);
+    });
+  }
+
   try {
-    var wsMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/workspace/+esm');
-    var provMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/providers/binance/+esm');
-    var VelaWorkspace = wsMod.VelaWorkspace, BinanceProvider = provMod.BinanceProvider;
-    if (host && VelaWorkspace && BinanceProvider) {
-      window.__velaWorkspace = new VelaWorkspace(host, {
-        layout: false,            // شارت واحد فقط (مو شبكة شارتات)
-        drawingToolbar: true,     // شريط أدوات الرسم المشترك
-        drawings: true,           // طبقة أدوات الرسم التفاعلية كاملة
-        symbol: 'BTCUSDT',
-        timeframe: '5',
-        theme: velaIsDark() ? 'dark' : 'light',
-        locale: 'ar',
-        live: true,
-        providers: { binance: function () { return new BinanceProvider(); } },
-        persist: true
-      });
+    var globalVela = await velaTryGlobalBundle();
+    if (host && globalVela) {
+      velaMakeWorkspace(globalVela.VelaWorkspace, globalVela.BinanceProvider);
+    } else {
+      // محاولة 2 (احتياط مضمون شغال): نفس الطريقة القديمة عبر استيراد ES module
+      var wsMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/workspace/+esm');
+      var provMod = await import('https://cdn.jsdelivr.net/npm/@luxalgo/vela@' + VELA_VERSION + '/providers/binance/+esm');
+      if (host && wsMod.VelaWorkspace && provMod.BinanceProvider) {
+        velaMakeWorkspace(wsMod.VelaWorkspace, provMod.BinanceProvider);
+      }
     }
   } catch (e) {
     if (host) host.innerHTML = '<p style="padding:20px;color:var(--muted);font-size:13px;text-align:center;">' +
