@@ -1961,8 +1961,6 @@ body.trading-mode .tabbar { display: none; }
 body.trading-mode .vela-toolbar-fixed { display: flex; }
 /* وإحنا داخل عالمك، الصفحة تثبت مكانها تماماً: ولا سحب يحركها، وما تطلع منها إلا بضغط زر "أنا" */
 body.trading-mode .scroll { overflow-x: hidden; touch-action: pan-y; }
-.vela-tb-sym { display: flex; align-items: center; gap: 6px; appearance: none; border: 0; background: none; color: var(--fg); font-weight: 700; font-size: 14px; font-family: var(--font-body); cursor: pointer; padding: 6px 4px; direction: ltr; unicode-bidi: isolate; }
-.vela-tb-sym small { color: var(--muted); font-weight: 600; }
 .vela-tb-sep { flex: 1; }
 .vela-tb-btn { position: relative; appearance: none; border: 0; background: none; color: var(--muted); font-size: 17px; padding: 6px 8px; cursor: pointer; border-radius: var(--r-s); }
 .vela-tb-btn.active { color: var(--orange); background: var(--tint); }
@@ -2007,9 +2005,6 @@ body.trading-mode .scroll { overflow-x: hidden; touch-action: pan-y; }
 .vela-ob-row.ask .vela-ob-depth { background: var(--vela-down); }
 .vela-ob-row.bid .vela-ob-depth { background: var(--vela-up); }
 .vela-note { margin: 4px 2px 0; font-size: 12px; color: var(--muted); text-align: center; }
-.vela-drawer-mail { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; appearance: none; border: 1px solid var(--hair); background: var(--surface-2); color: var(--fg); font-size: 13px; font-weight: 700; font-family: var(--font-body); border-radius: 999px; padding: 11px; margin-top: 4px; cursor: pointer; }
-.vela-drawer-mail .msgico { width: 18px; height: 18px; display: block; }
-.vela-drawer-mail .mbadge { position: static; box-shadow: none; }
 /* صفحة بحث عن رمز — تفتحها + بأعلى قائمة المراقبة، فوق الدرج نفسه، بنتائج حقيقية من Binance */
 .vela-search { position: absolute; inset: 0; background: var(--surface); transform: translateY(100%); transition: transform .25s ease; z-index: 6; display: flex; flex-direction: column; }
 .vela-search.open { transform: translateY(0); }
@@ -10074,6 +10069,11 @@ window.addEventListener('pageshow', function (e) {
     if (pagerRaf) return;
     pagerRaf = requestAnimationFrame(function () {
       pagerRaf = 0;
+      /* وإحنا مثبتين داخل عالمك، لا نسمح لأي ارتداد/سحب بسيط (حتى لو صار بالخطأ) يبدّل
+         التبويب الحالي من تحت علمنا - هذا بالضبط اللي كان يسبب "الصفحة تعلق نص نص بين
+         عالمك وصفحة ثانية": ارتداد صغير يفعّل setActive لصفحة ثانية، فينطفي قفل عالمك
+         باقي السحب يكمل حر. فنطفي الكشف التلقائي بالكامل وإحنا مقفولين على عالمك. */
+      if (document.body.classList.contains('trading-mode')) return;
       var pr = pager.getBoundingClientRect(), best = null, bestOverlap = 0;
       PAGES.forEach(function (id) {
         var r = $('v-' + id).getBoundingClientRect();
