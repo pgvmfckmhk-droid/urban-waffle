@@ -7819,14 +7819,15 @@ window.addEventListener('pageshow', function (e) {
   function updateBadges() {
     var tot = totalUnread();
     var b = $('msg-badge');
-    b.textContent = tot > 99 ? '99+' : String(tot);
-    b.hidden = tot === 0;
+    if (b) {
+      b.textContent = tot > 99 ? '99+' : String(tot);
+      b.hidden = tot === 0;
+    }
     try { if (navigator.setAppBadge) { if (tot) navigator.setAppBadge(tot); else navigator.clearAppBadge(); } } catch (e) {}
     [['chats', CHATS], ['channels', CHANNELS]].forEach(function (g) {
       var n = 0; g[1].forEach(function (c) { n += c.u; });
       var e = $('cnt-' + g[0]);
-      e.textContent = String(n);
-      e.hidden = n === 0;
+      if (e) { e.textContent = String(n); e.hidden = n === 0; }
     });
   }
   /* لون الطير مؤقت: يبدأ كامل بعد الزاجلة، ويبهت تدريجياً ويرجع رمادي بعد 24 ساعة */
