@@ -1964,10 +1964,15 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-tb-btn { position: relative; appearance: none; border: 0; background: none; color: var(--muted); font-size: 17px; padding: 6px 8px; cursor: pointer; border-radius: var(--r-s); }
 .vela-tb-btn.active { color: var(--orange); background: var(--tint); }
 .vela-tb-btn .mbadge { position: absolute; top: 0; right: 0; transform: scale(.62); box-shadow: 0 0 0 2px var(--bg); }
-/* درج سفلي يفتحه زر القائمة — المراقبة ودفتر الأوامر والبريد الزاجل، بعيد عن الشارت نفسه */
-.vela-drawer { position: absolute; left: 0; right: 0; bottom: 0; max-height: 72%; background: var(--surface); border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: var(--shadow); transform: translateY(100%); transition: transform .25s ease; z-index: 4; overflow-y: auto; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+/* صفحة كاملة يفتحها زر القائمة — المراقبة ودفتر الأوامر والبريد الزاجل، بدل الشارت كامل الشاشة */
+.vela-drawer { position: absolute; inset: 0; background: var(--surface); transform: translateY(100%); transition: transform .25s ease; z-index: 4; display: flex; flex-direction: column; }
 .vela-drawer.open { transform: translateY(0); }
-.vela-drawer-grip { width: 36px; height: 4px; border-radius: 99px; background: var(--hair); margin: 0 auto 12px; }
+.vela-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; padding: max(14px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--hair); }
+.vela-drawer-title { display: flex; align-items: center; gap: 6px; appearance: none; border: 0; background: none; color: var(--fg); font-size: 17px; font-weight: 800; font-family: var(--font-body); cursor: pointer; padding: 0; }
+.vela-drawer-title svg { color: var(--muted); }
+.vela-drawer-head-actions { display: flex; align-items: center; gap: 2px; }
+.vela-drawer-head-btn { appearance: none; border: 0; background: none; color: var(--fg); font-size: 22px; font-weight: 600; line-height: 1; width: 34px; height: 34px; border-radius: var(--r-s); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.vela-drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .vela-panel { margin-bottom: 14px; }
 .vela-panel-title { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .vela-panel-title b { color: var(--fg); font-weight: 700; }
@@ -4109,20 +4114,32 @@ body.sp-off #v-spot { display: none !important; }
       </div>
       <div class="vela-host" id="vela-host"></div>
       <div class="vela-drawer" id="vela-drawer">
-        <div class="vela-drawer-grip" aria-hidden="true"></div>
-        <div class="vela-panel">
-          <h3 class="vela-panel-title">قائمة المراقبة</h3>
-          <div class="vela-wl-head"><span>الرمز</span><span>الأخير</span><span>التغير</span><span>% التغير</span></div>
-          <div id="vela-wl-rows"></div>
+        <div class="vela-drawer-head">
+          <button class="vela-drawer-title" id="vela-drawer-title" type="button">
+            قائمتي
+            <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="vela-drawer-head-actions">
+            <button class="vela-drawer-head-btn" id="vela-drawer-add" type="button" aria-label="إضافة رمز">+</button>
+            <button class="vela-drawer-head-btn" id="vela-drawer-more" type="button" aria-label="خيارات">
+              <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+            </button>
+          </div>
         </div>
-        <div class="vela-panel">
-          <h3 class="vela-panel-title">دفتر الأوامر · <b id="vela-ob-sym">BTCUSDT</b></h3>
-          <div class="vela-ob-head"><span>السعر</span><span>الكمية</span></div>
-          <div id="vela-ob-asks"></div>
-          <div id="vela-ob-bids"></div>
+        <div class="vela-drawer-body">
+          <div class="vela-panel">
+            <div class="vela-wl-head"><span>الرمز</span><span>الأخير</span><span>التغير</span><span>% التغير</span></div>
+            <div id="vela-wl-rows"></div>
+          </div>
+          <div class="vela-panel">
+            <h3 class="vela-panel-title">دفتر الأوامر · <b id="vela-ob-sym">BTCUSDT</b></h3>
+            <div class="vela-ob-head"><span>السعر</span><span>الكمية</span></div>
+            <div id="vela-ob-asks"></div>
+            <div id="vela-ob-bids"></div>
+          </div>
+          <p class="vela-note" id="vela-note">BTCUSDT وETHUSDT حية فعلياً من Binance بدون أي مفتاح. باقي الرموز (فوركس/معادن/مؤشرات) لسا تجريبية لين يتوفر مزوّد بيانات حقيقي لها</p>
+          <button class="vela-drawer-mail" id="msg-open" type="button" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span>البريد الزاجل<span class="mbadge" id="msg-badge">7</span></button>
         </div>
-        <p class="vela-note" id="vela-note">BTCUSDT وETHUSDT حية فعلياً من Binance بدون أي مفتاح. باقي الرموز (فوركس/معادن/مؤشرات) لسا تجريبية لين يتوفر مزوّد بيانات حقيقي لها</p>
-        <button class="vela-drawer-mail" id="msg-open" type="button" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span>البريد الزاجل<span class="mbadge" id="msg-badge">7</span></button>
       </div>
     </section>
     <section class="view sw-shorts" id="v-info" aria-label="SYW">
@@ -17557,6 +17574,12 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     var t = document.querySelector('.tab[data-view="me"]');
     if (t) t.click();
   });
+  var drawerTitle = document.getElementById('vela-drawer-title');
+  var drawerAdd = document.getElementById('vela-drawer-add');
+  var drawerMore = document.getElementById('vela-drawer-more');
+  if (drawerTitle) drawerTitle.addEventListener('click', function () { velaToast('قريباً'); });
+  if (drawerAdd) drawerAdd.addEventListener('click', function () { velaToast('قريباً'); });
+  if (drawerMore) drawerMore.addEventListener('click', function () { velaToast('قريباً'); });
   [].forEach.call(document.querySelectorAll('.vela-tb-btn'), function (b) {
     if (b === tbMenu || b === tbMe || b === tbChart) return;
     b.addEventListener('click', function () { velaToast('قريباً'); });
