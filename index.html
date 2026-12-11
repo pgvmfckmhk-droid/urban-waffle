@@ -10166,22 +10166,10 @@ window.addEventListener('pageshow', function (e) {
         el.setAttribute('data-vela-base-transform', baseT);
       }
       el.style.transform = (baseT ? baseT + ' ' : '') + 'translateY(-' + lift + 'px)';
-      /* إذا الصندوق أطول من محتواه الفعلي (فراغ أسود فاضي تحت الأزرار، على الأغلب مساحة
-         محجوزة لحافة الشاشة ما نحتاجها لأن شريطنا هو اللي يحجز تلك المساحة الحين) نقصّه لحجم
-         محتواه بالظبط عشان يلتصق الصندوقين ببعض بدون فراغ. نسوي هذا مرة وحدة فقط لكل عنصر. */
-      if (!el.hasAttribute('data-vela-height-capped')) {
-        el.setAttribute('data-vela-height-capped', '1');
-        var contentBottom = 0;
-        for (var k = 0; k < el.children.length; k++) {
-          var kr = el.children[k].getBoundingClientRect();
-          var relBottom = kr.bottom - r.top;
-          if (relBottom > contentBottom) contentBottom = relBottom;
-        }
-        if (contentBottom > 0 && contentBottom < r.height * 0.85) {
-          el.style.maxHeight = Math.ceil(contentBottom) + 'px';
-          el.style.overflow = 'hidden';
-        }
-      }
+      /* تنبيه: جربنا سابقاً نقص ارتفاع هذا العنصر تلقائياً (maxHeight) بقياس محتواه، بهدف
+         إلصاق الصندوقين تماماً. لكن هذا القياس كان يصير أحياناً قبل ما Vela يخلص ترتيب نفسه
+         بالكامل، فيجمّد ارتفاع خاطئ ويكشف خلفية بيضاء فاضية لحظياً (فراغ يروح ويرجع). لذا
+         شلنا هذا الجزء نهائياً - نكتفي برفع العنصر فوق شريطنا بالضبط بدون أي قصّ لارتفاعه. */
     }
   }
   var _velaLiftTimers = [];
