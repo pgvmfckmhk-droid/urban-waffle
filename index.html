@@ -1693,6 +1693,10 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
   scrollbar-width: none;
 }
 .wrow::-webkit-scrollbar { display: none; }
+/* هذا السطر هو تصحيح: شريط "القصص" القديم (.wrow) معلّم عليه hidden بالصفحة، لكن لأنه عندنا
+   display:flex مكتوب فوق، كان يطغى على الإخفاء الطبيعي لسمة hidden ويظهر فوق شارت Vela.
+   هذا السطر يرجّع الإخفاء الصحيح لما تكون hidden موجودة. */
+.wrow[hidden] { display: none; }
 .wstory {
   appearance: none;
   flex: none;
@@ -1970,6 +1974,13 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
    هذا تصريح يفهمه المتصفح مباشرة، أضمن بكثير من أي كود جافاسكربت يحاول يوقف اللمس بعد ما يبدأ. */
 #v-follow.follow-open { display: flex; touch-action: pan-y; }
 body.trading-mode .scroll { touch-action: pan-y; }
+/* تصحيح جديد: اكتشفنا إن صفحة "SYW/short" (اللي فيها شريط "استكشف/فيديوهات/Short SYW")
+   كانت تبين فوق قوائم Vela (زي "قائمتي") لما الشارت يفتح - لأن عناصرها (مثل شريطها العلوي
+   اللي يستخدم position:sticky) تضل في نفس طبقة التكديس رغم إن شارت Vela فوقها بالترتيب
+   العادي. نخفي صفحات الموقع الثانية تمامًا بصريًا طول ما شارت Vela مفتوح (trading-mode)،
+   حتى ما يصير أي تداخل بينها وبين قوائم الشارت. هذا بس إخفاء بصري مؤقت ولا يمسح أو يغير
+   أي محتوى - ترجع تظهر طبيعي أول ما يقفل الشارت. */
+body.trading-mode #v-info, body.trading-mode #v-home { visibility: hidden; }
 /* .vela-host-wrap هو اللي يحمل الآن "نقطة الارتكاز" (transform) بدل #v-follow، لأنه عنصر عادي
    مب position:fixed - فما يصير فيه خلل Safari المذكور فوق. أي قائمة تطلع من Vela بجانب
    #vela-host (وليس بالضرورة جوا بالظبط) تضل تحت نفس المساحة الصحيحة طول ما هي جوا هذا الغلاف. */
