@@ -10217,7 +10217,7 @@ window.addEventListener('pageshow', function (e) {
   function scheduleStrayOverlayLifts() {
     _velaLiftTimers.forEach(function (t) { clearTimeout(t); });
     _velaLiftTimers = [];
-    [0, 300, 800, 1500, 3000].forEach(function (ms) {
+    [0, 300, 800, 1500, 3000, 5000, 8000].forEach(function (ms) {
       _velaLiftTimers.push(setTimeout(liftStrayFixedOverlays, ms));
     });
   }
@@ -10243,6 +10243,20 @@ window.addEventListener('pageshow', function (e) {
   function stopVelaLiftObserver() {
     if (_velaLiftObserver) { _velaLiftObserver.disconnect(); _velaLiftObserver = null; }
   }
+  /* بديل أخف من المراقبة المستمرة: لما المستخدم يضغط جوا صندوق الشارت (#vela-host-wrap) طول ما
+     إحنا بوضع المنصة، نعيد تشغيل الرفع بعد الضغطة بلحظة بسيطة (مرة أو مرتين بس، مو مراقبة
+     دائمة) - هذا يغطي أي قائمة تفتح بسبب الضغط (زي قائمة الرموز أو أدوات الرسم) من غير ما
+     نراقب كل تغيير بالصفحة باستمرار. */
+  (function () {
+    var host = document.getElementById('vela-host-wrap');
+    if (!host) return;
+    var pending = [];
+    host.addEventListener('pointerup', function () {
+      if (!document.body.classList.contains('trading-mode')) return;
+      pending.forEach(function (t) { clearTimeout(t); });
+      pending = [150, 500].map(function (ms) { return setTimeout(liftStrayFixedOverlays, ms); });
+    }, true);
+  })();
   /* نفتح عالمك: نوريها (display) ونفعّل وضع المنصة (الشريط السفلي يتبدّل). ما نلمس pager خالص. */
   function openFollow() {
     followEl.classList.add('follow-open');
@@ -10251,10 +10265,15 @@ window.addEventListener('pageshow', function (e) {
     requestAnimationFrame(setVelaToolbarHeightVar);
     window.addEventListener('resize', setVelaToolbarHeightVar);
     /* جرّبنا نعطّل الرفع بالجافاسكربت ونعتمد بس على حيلة CSS، لكن هذا رجّع مشكلة اختفاء شريطنا
-       (يعني الرفع بالجافاسكربت ضروري فعلاً لإبعاد العناصر عن شريطنا، مو بس تكرار زائد) - فرجّعناه. */
+       (يعني الرفع بالجافاسكربت ضروري فعلاً لإبعاد العناصر عن شريطنا، مو بس تكرار زائد) - فرجّعناه.
+       تجربة جديدة: عطّلنا بس المراقبة المستمرة (MutationObserver) اللي كانت تعيد الرفع مع أي
+       تغيير بالصفحة - لأن أي ضغطة على شريط Vela صارت تسبب خربطة وتجمّد الصفحة، والمراقبة
+       المستمرة تشتغل بكثرة جداً مع كل تغيير (خصوصاً إن الشارت يتحدث بالأسعار الحية باستمرار)،
+       فممكن تكون هي اللي تتعارض مع حركة Vela لما تفتح قائمة. أبقينا الرفع المجدول بأوقات ثابتة
+       فقط (نفس الفكرة بس بدون مراقبة مستمرة) - زدنا أوقات إضافية (5 و8 ثواني) تعويضاً. */
     scheduleStrayOverlayLifts();
     window.addEventListener('resize', scheduleStrayOverlayLifts);
-    startVelaLiftObserver();
+    // startVelaLiftObserver();
     if (typeof ntDot === 'function') ntDot('follow', false);
     if (typeof setMeMode === 'function') { setMeMode(false); if (stOpen) closeSettings(); }
     tabs.forEach(function (t) {
