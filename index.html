@@ -10191,26 +10191,12 @@ window.addEventListener('pageshow', function (e) {
       if (Math.abs(r.bottom - vh) > 24) continue; // بعيد عن حافة الشاشة الفعلية = مو هو
       var wantTranslate = '0 -' + lift + 'px';
       if (el.style.translate !== wantTranslate) el.style.translate = wantTranslate;
-      /* بعض قوائم Vela (مثل "نطاق التاريخ/الأطر الزمنية") طلعت عندها مساحة سودا فاضية كبيرة
-         تحت أزرارها - يبدو إن صندوقها يفترض ارتفاع شاشة أكبر من اللي متوفر فعلياً بعد ما حجزنا
-         مساحة شريطنا. نقصّه لحجم محتواه الفعلي بالظبط. المرة اللي قبل جربنا هذا وسوى علة (نفذناه
-         مرة وحدة بس لكل عنصر، فلو قسناه بدري قبل لا يخلص Vela ترتيب نفسه يتجمد غلط). الحل هذي
-         المرة: نعيد قياسه وضبطه كل مرة تتنفذ فيها هذي الدالة (بدون "مرة وحدة بس")، فلو كان القياس
-         غلط بالبداية يتصحح بالمرة الجاية. */
-      var contentBottom = 0;
-      for (var k = 0; k < el.children.length; k++) {
-        var kr = el.children[k].getBoundingClientRect();
-        var relBottom = kr.bottom - r.top;
-        if (relBottom > contentBottom) contentBottom = relBottom;
-      }
-      if (contentBottom > 0 && contentBottom < r.height * 0.85) {
-        var wantMaxH = Math.ceil(contentBottom) + 'px';
-        if (el.style.maxHeight !== wantMaxH) el.style.maxHeight = wantMaxH;
-        if (el.style.overflow !== 'hidden') el.style.overflow = 'hidden';
-      } else if (el.style.maxHeight) {
-        el.style.maxHeight = '';
-        el.style.overflow = '';
-      }
+      /* شلنا من هنا محاولة سابقة كانت "تقصّ" ارتفاع أي قائمة قريبة من الحافة لحجم محتواها (عشان
+         مشكلة فراغ أسود قديمة). طلع إنها هي سبب مشكلة أخطر: أي قائمة من Vela تفتح بحركة انزلاق
+         كانت تنقاس وهي لسا نص الحركة، فيتجمد ارتفاعها على قياس خاطئ صغير وتضل عالقة بشكل صغير
+         جدًا بشكل دائم (هذا بالضبط اللي صار مع "قائمتي"). رجعنا للرفع البسيط بس (translate فقط)
+         بدون أي قص لارتفاع أي عنصر - أكثر استقرارًا حتى لو رجعت مشكلة الفراغ الأسود القديمة. */
+      if (el.style.maxHeight) { el.style.maxHeight = ''; el.style.overflow = ''; }
     }
   }
   var _velaLiftTimers = [];
