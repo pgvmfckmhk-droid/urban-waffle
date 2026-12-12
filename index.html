@@ -10250,15 +10250,11 @@ window.addEventListener('pageshow', function (e) {
     setVelaToolbarHeightVar();
     requestAnimationFrame(setVelaToolbarHeightVar);
     window.addEventListener('resize', setVelaToolbarHeightVar);
-    /* تجربة: عطّلنا مؤقتًا رفع العناصر بالجافاسكربت (liftStrayFixedOverlays) لأنه صار يسبب
-       تراكب/تداخل بين عناصر Vela الصغيرة (مثل زر "قائمتي" وتنبيه "دفتر الأوامر") - يبدو إنه
-       يرفعها فوق بعض بدل ما يرفع كل وحدة لمكانها الصحيح. عندنا حل بديل بالـ CSS فقط
-       (.vela-host-wrap مع transform) يفترض يحصر كل قوائم Vela جوا مساحتها الصحيحة من غير
-       أي تدخل جافاسكربت. نجرب الاعتماد عليه لحاله الحين؛ إذا رجعت مشكلة "الشريط يختفي تحت
-       شريطنا" نرجع نفعّل هذا الجزء. */
-    // scheduleStrayOverlayLifts();
-    // window.addEventListener('resize', scheduleStrayOverlayLifts);
-    // startVelaLiftObserver();
+    /* جرّبنا نعطّل الرفع بالجافاسكربت ونعتمد بس على حيلة CSS، لكن هذا رجّع مشكلة اختفاء شريطنا
+       (يعني الرفع بالجافاسكربت ضروري فعلاً لإبعاد العناصر عن شريطنا، مو بس تكرار زائد) - فرجّعناه. */
+    scheduleStrayOverlayLifts();
+    window.addEventListener('resize', scheduleStrayOverlayLifts);
+    startVelaLiftObserver();
     if (typeof ntDot === 'function') ntDot('follow', false);
     if (typeof setMeMode === 'function') { setMeMode(false); if (stOpen) closeSettings(); }
     tabs.forEach(function (t) {
@@ -17749,7 +17745,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     if (savedState && window.__velaWorkspace && typeof window.__velaWorkspace.applyState === 'function') {
       try { window.__velaWorkspace.applyState(savedState); } catch (e) {}
     }
-    // if (typeof scheduleStrayOverlayLifts === 'function') scheduleStrayOverlayLifts(); // معطّل مؤقتًا، نفس السبب أعلاه
+    if (typeof scheduleStrayOverlayLifts === 'function') scheduleStrayOverlayLifts();
   }
   /* تُستدعى من زر تبديل الثيم (وعند تغيّر ثيم النظام في الوضع التلقائي) حتى يتبع شارت Vela
      نفس ثيم موقعنا فوراً، بدل ما يضل على الثيم اللي فُتح فيه أول مرة بس. */
