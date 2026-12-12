@@ -1959,21 +1959,22 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
    داخلياً) يوقف قبل شريطنا السفلي بالضبط، وما يروح تحته خالص - بدل ما نعتمد بس على ترتيب الطبقات
    (z-index) اللي كانت تخلي شريطنا يغطي أي شي يحاول Vela يحطه بنفس المكان. الرقم نفسه يتحسب
    تلقائياً بالجافاسكربت من ارتفاع الشريط الحقيقي (انظر setVelaToolbarHeightVar) فما نحتاج نخمنه. */
-/* حل جذري لمشكلة شريط/قوائم Vela كلها دفعة وحدة: بدل ما نطارد كل قائمة تطلع من Vela وحدها
-   بجافاسكربت (شريط الأزرار، قائمة الرسم، البحث عن رمز، التاريخ...) - نخلي #v-follow نفسه
-   "نقطة ارتكاز" (containing block) لأي عنصر position:fixed يطلع جواه. هذا تصرف معروف بالـ CSS:
-   أي عنصر "أب" عنده transform يخلي كل عنصر "ثابت" جواه يتموضع بالنسبة لصندوقه هو، مو بالنسبة
-   للشاشة الحقيقية. بما إن #v-follow أصلاً مقاسه صحيح (يوقف قبل شريطنا بالضبط - bottom:var(--vtb-h))،
-   أي قائمة تطلع من Vela جوا هذي الصفحة (أياً كانت) بتتقيد تلقائياً بنفس المساحة الصحيحة، بدل
-   ما نحتاج نرفعها وحدة وحدة. (نخلي محاولة الرفع بالجافاسكربت شغالة بالتوازي كخط دفاع ثاني،
-   لأي شي ممكن يطلع فعلاً برة #v-follow بالكامل). */
-#v-follow { position: fixed; top: 0; left: 0; right: 0; bottom: var(--vtb-h, 0px); z-index: 10; display: none; flex-direction: column; overflow: hidden; transform: translateZ(0); -webkit-transform: translateZ(0); }
+/* تراجعنا عن وضع transform على #v-follow نفسه: Safari على الآيفون عنده خلل معروف إن أي عنصر
+   position:fixed لو انحط عليه transform، يفقد صفته "الثابتة" ويصير يتحرك مع تمرير الصفحة بدل
+   ما يضل مثبت - وهذا بالضبط سبب "تطلع ناقصة إذا نزلت الصفحة" اللي لاحظه المستخدم. فرجعنا
+   #v-follow زي ما كان بالضبط (بدون transform)، وحطينا نفس فكرة "نقطة الارتكاز" بدل ذلك على
+   عنصر غير ثابت (.vela-host-wrap جوا هذا الملف) حتى نتفادى هذا الخلل. */
+#v-follow { position: fixed; top: 0; left: 0; right: 0; bottom: var(--vtb-h, 0px); z-index: 10; display: none; flex-direction: column; overflow: hidden; }
 /* touch-action هنا يمنع المتصفح نفسه (قبل أي جافاسكربت) من يسمح بسحب أفقي يبدأ من فوق عالمك
    ويوصل لأي شي تحتها (زي شريط الصفحات القديم اللي كانت فيه صفحة "الشغل والإعلانات") -
    هذا تصريح يفهمه المتصفح مباشرة، أضمن بكثير من أي كود جافاسكربت يحاول يوقف اللمس بعد ما يبدأ. */
 #v-follow.follow-open { display: flex; touch-action: pan-y; }
 body.trading-mode .scroll { touch-action: pan-y; }
-.vela-host { flex: 1; min-height: 0; background: var(--surface); position: relative; overflow: visible; }
+/* .vela-host-wrap هو اللي يحمل الآن "نقطة الارتكاز" (transform) بدل #v-follow، لأنه عنصر عادي
+   مب position:fixed - فما يصير فيه خلل Safari المذكور فوق. أي قائمة تطلع من Vela بجانب
+   #vela-host (وليس بالضرورة جوا بالظبط) تضل تحت نفس المساحة الصحيحة طول ما هي جوا هذا الغلاف. */
+.vela-host-wrap { flex: 1; min-height: 0; position: relative; transform: translateZ(0); -webkit-transform: translateZ(0); }
+.vela-host { position: absolute; inset: 0; background: var(--surface); overflow: visible; }
 .vela-host.vela-hidden { visibility: hidden; }
 /* احتياط: أي عنصر شريط أدوات/رسم تحطه مكتبة Vela نفسها جوا هذا الصندوق بالذات نجبره يبين،
    حتى لو كان فيه تعارض ألوان أو شفافية يخليه مختفي بدون ما نلاحظ. هذا ما يأثر على أي شي
@@ -4161,7 +4162,9 @@ body.sp-off #v-spot { display: none !important; }
         <h2 class="wt">أحدث القصص</h2>
         <div class="wgrid" id="w-grid"></div>
       </div>
-      <div class="vela-host" id="vela-host"></div>
+      <div class="vela-host-wrap" id="vela-host-wrap">
+        <div class="vela-host" id="vela-host"></div>
+      </div>
       <div class="vela-drawer" id="vela-drawer">
         <div class="vela-drawer-head">
           <button class="vela-drawer-title" id="vela-drawer-title" type="button">
