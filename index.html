@@ -10144,24 +10144,26 @@ window.addEventListener('pageshow', function (e) {
      اسم العنصر بالظبط، وما يلمس شريطنا أو عناصرنا أبداً (مستثناة صراحة). */
   function liftStrayFixedOverlays() {
     var tb = document.getElementById('vela-toolbar-fixed');
-    var host = document.getElementById('vela-host');
-    if (!tb || !host || !document.body.classList.contains('trading-mode')) return;
+    if (!tb || !document.body.classList.contains('trading-mode')) return;
     var tbH = tb.getBoundingClientRect().height;
     if (tbH <= 0) return;
     var lift = tbH;
     var vh = window.innerHeight;
-    /* درسين تعلمناهم من الفيديوهات اللي صورها المستخدم:
-       1) لما فحصنا الصفحة كلها (document.body)، كنا نمسك عناصر مالنا احنا مب مال Vela - مثل
-          رسالة toast تبع تطبيقنا ("استرجعنا إعلانات...") - ونرفعها بالغلط فوق مكانها الصحيح،
-          وهذا سبب "التداخل" اللي شفناه. الحل: نحصر الفحص بس جوا #vela-host (مكان Vela نفسه).
-       2) لما جربنا نرفع العنصر بتغيير bottom بدل transform، اختفى شريط Vela تمام - لأن بعض
-          عناصر Vela تتموضع بخاصية top مو bottom، وتغيير bottom وحده ما يأثر عليها إطلاقاً.
-          الـ transform يشتغل بكل الحالتين (top أو bottom) لأنه نقل بصري بعد ترتيب الصفحة،
-          فرجعنا له، لكن نتفادى رفع عنصر مرتين إذا كان جوا عنصر ثاني رفعناه بالفعل. */
-    var all = host.querySelectorAll('*');
+    /* تصحيح مهم: جربنا نحصر الفحص بس جوا #vela-host، لكن طلع إن شريط Vela نفسه ما يطلع جوا
+       #vela-host أصلاً (يبدو إن المكتبة "تدفعه" يطلع مباشرة كابن للصفحة نفسها، بره الحاوية،
+       وهذا سبب اختفاءه تمام). رجعنا نفحص الصفحة كلها زي الأول - هذا هو اللي كان ينجح من البداية.
+       أما مشكلة التداخل، فمو من فحص الصفحة كلها (عنصر toast تبعنا أصلاً "position: absolute"
+       مو "fixed"، فما يدخل بالفحص من الأساس) - المشكلة الحقيقية إن رفع عنصر "أب" بالـ transform
+       يخلي أي عنصر "ثابت" جواه (مثل نافذة منبثقة صغيرة) يتحرك هو نفسه بطريقة غير متوقعة لأن
+       الـ transform يسوي نقطة ارتكاز جديدة له. الحل: نتجنب رفع أي عنصر لو أحد "آبائه" already
+       مرفوع بالفعل (array lifted[] تحت) - نرفع بس العناصر "الخارجية" مرة وحدة. */
+    var all = document.body.querySelectorAll('*');
     var lifted = [];
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
+      /* نستثني عناصرنا نحن فقط (شريطنا السفلي، شريط التبويبات، الدرج، البحث، ونافذة "أضف
+         للشاشة الرئيسية" ولا الدوران) - أي شي ثاني (مال Vela أو غيره) يدخل بالفحص العادي. */
+      if (el.closest && el.closest('#vela-toolbar-fixed, .tabbar, #vela-drawer, #vela-search, .ios-add-home, .rot-lock')) continue;
       var cs = window.getComputedStyle(el);
       if (cs.position !== 'fixed') continue;
       var r = el.getBoundingClientRect();
