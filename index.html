@@ -1959,16 +1959,17 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 /* عالمك مو جزء من شريط الصفحات اللي يتحرك بالسحب خالص: هي طبقة ثابتة فوق الشاشة كلها،
    تنفتح بس لما تضغط تبويبها وتنقفل بس لما تضغط "أنا" (أو أي تبويب ثاني) - فمستحيل
    تقنياً إن أي سحب يحرّكها، لأنها أصلاً مو داخل الشريط اللي يتحرك. */
-/* bottom: var(--vtb-h) بدل inset:0 بالكامل، حتى محتوى عالمك (شارت Vela وأي قائمة يسويها هو نفسه
-   داخلياً) يوقف قبل شريطنا السفلي بالضبط، وما يروح تحته خالص - بدل ما نعتمد بس على ترتيب الطبقات
-   (z-index) اللي كانت تخلي شريطنا يغطي أي شي يحاول Vela يحطه بنفس المكان. الرقم نفسه يتحسب
-   تلقائياً بالجافاسكربت من ارتفاع الشريط الحقيقي (انظر setVelaToolbarHeightVar) فما نحتاج نخمنه. */
 /* تراجعنا عن وضع transform على #v-follow نفسه: Safari على الآيفون عنده خلل معروف إن أي عنصر
    position:fixed لو انحط عليه transform، يفقد صفته "الثابتة" ويصير يتحرك مع تمرير الصفحة بدل
    ما يضل مثبت - وهذا بالضبط سبب "تطلع ناقصة إذا نزلت الصفحة" اللي لاحظه المستخدم. فرجعنا
    #v-follow زي ما كان بالضبط (بدون transform)، وحطينا نفس فكرة "نقطة الارتكاز" بدل ذلك على
    عنصر غير ثابت (.vela-host-wrap جوا هذا الملف) حتى نتفادى هذا الخلل. */
-#v-follow { position: fixed; top: 0; left: 0; right: 0; bottom: var(--vtb-h, 0px); z-index: 10; display: none; flex-direction: column; overflow: hidden; }
+/* تغيير جذري: بعد محاولات كثيرة فشلت (رفع عناصر Vela بالجافاسكربت كان يسبب تجمّد/خربطة قوائمها
+   الداخلية)، رجعنا نعطي Vela كامل ارتفاع الشاشة زي ما تتوقعه بالضبط (bottom:0 بدل حجز مساحة
+   لشريطنا) - حتى ما يصير عندها أي حساب خاطئ داخلي بسبب مساحة أصغر من المعتاد. شريطنا السفلي
+   صار يطفو فوقها كطبقة منفصلة (شوف .vela-toolbar-fixed تحت) بدل ما ياخذ مساحة حقيقية من الشاشة -
+   فأقصى اللي يصير إنه يغطي شوي بسيط جداً من أسفل الشارت، بدون ما يأثر على Vela نفسها خالص. */
+#v-follow { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 10; display: none; flex-direction: column; overflow: hidden; }
 /* touch-action هنا يمنع المتصفح نفسه (قبل أي جافاسكربت) من يسمح بسحب أفقي يبدأ من فوق عالمك
    ويوصل لأي شي تحتها (زي شريط الصفحات القديم اللي كانت فيه صفحة "الشغل والإعلانات") -
    هذا تصريح يفهمه المتصفح مباشرة، أضمن بكثير من أي كود جافاسكربت يحاول يوقف اللمس بعد ما يبدأ. */
@@ -1994,8 +1995,11 @@ body.trading-mode #v-info, body.trading-mode #v-home { visibility: hidden; }
   opacity: 1 !important;
   visibility: visible !important;
 }
-/* شريط المنصة السفلي — يحل محل شريط تنقل التطبيق وانت بصفحة عالمك */
-.vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: relative; z-index: 11; touch-action: pan-y; }
+/* شريط المنصة السفلي — يحل محل شريط تنقل التطبيق وانت بصفحة عالمك.
+   صار الآن يطفو (position:fixed) فوق شارت Vela بدل ما ياخذ مساحة حقيقية من الشاشة - هذا جزء من
+   التغيير الجذري أعلاه (شوف تعليق #v-follow): Vela ياخذ كامل الشاشة زي المعتاد، وشريطنا يطفو
+   فوق آخر جزء منها بس. z-index أعلى من #v-follow (10) حتى يضل ظاهر فوق أي شي من Vela. */
+.vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; touch-action: pan-y; }
 body.trading-mode .tabbar { display: none; }
 body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-tb-sep { flex: 1; }
@@ -10233,33 +10237,15 @@ window.addEventListener('pageshow', function (e) {
      إحنا بوضع المنصة، نعيد تشغيل الرفع بعد الضغطة بلحظة بسيطة (مرة أو مرتين بس، مو مراقبة
      دائمة) - هذا يغطي أي قائمة تفتح بسبب الضغط (زي قائمة الرموز أو أدوات الرسم) من غير ما
      نراقب كل تغيير بالصفحة باستمرار. */
-  (function () {
-    var host = document.getElementById('vela-host-wrap');
-    if (!host) return;
-    var pending = [];
-    host.addEventListener('pointerup', function () {
-      if (!document.body.classList.contains('trading-mode')) return;
-      pending.forEach(function (t) { clearTimeout(t); });
-      pending = [150, 500].map(function (ms) { return setTimeout(liftStrayFixedOverlays, ms); });
-    }, true);
-  })();
+  /* شلنا تماماً فكرة "رفع" عناصر Vela بالجافاسكربت (translate/MutationObserver/إعادة القياس بعد
+     كل ضغطة) - جربناها بأشكال كثيرة وكل واحدة سوت مشكلة جديدة (قوائم تتجمد صغيرة، شريط يختفي،
+     تجمد الصفحة). بدالها الآن: نعطي Vela كامل ارتفاع الشاشة من الأساس (شوف تعليق #v-follow
+     بالأعلى) وخلينا شريطنا يطفو فوقها كطبقة منفصلة (position:fixed) - فما عاد نحتاج نحرك أي شي
+     من عناصر Vela إطلاقاً، وهذا أكثر استقراراً حتى لو غطى شريطنا شوي بسيط من أسفل الشارت. */
   /* نفتح عالمك: نوريها (display) ونفعّل وضع المنصة (الشريط السفلي يتبدّل). ما نلمس pager خالص. */
   function openFollow() {
     followEl.classList.add('follow-open');
     document.body.classList.add('trading-mode');
-    setVelaToolbarHeightVar();
-    requestAnimationFrame(setVelaToolbarHeightVar);
-    window.addEventListener('resize', setVelaToolbarHeightVar);
-    /* جرّبنا نعطّل الرفع بالجافاسكربت ونعتمد بس على حيلة CSS، لكن هذا رجّع مشكلة اختفاء شريطنا
-       (يعني الرفع بالجافاسكربت ضروري فعلاً لإبعاد العناصر عن شريطنا، مو بس تكرار زائد) - فرجّعناه.
-       تجربة جديدة: عطّلنا بس المراقبة المستمرة (MutationObserver) اللي كانت تعيد الرفع مع أي
-       تغيير بالصفحة - لأن أي ضغطة على شريط Vela صارت تسبب خربطة وتجمّد الصفحة، والمراقبة
-       المستمرة تشتغل بكثرة جداً مع كل تغيير (خصوصاً إن الشارت يتحدث بالأسعار الحية باستمرار)،
-       فممكن تكون هي اللي تتعارض مع حركة Vela لما تفتح قائمة. أبقينا الرفع المجدول بأوقات ثابتة
-       فقط (نفس الفكرة بس بدون مراقبة مستمرة) - زدنا أوقات إضافية (5 و8 ثواني) تعويضاً. */
-    scheduleStrayOverlayLifts();
-    window.addEventListener('resize', scheduleStrayOverlayLifts);
-    // startVelaLiftObserver();
     if (typeof ntDot === 'function') ntDot('follow', false);
     if (typeof setMeMode === 'function') { setMeMode(false); if (stOpen) closeSettings(); }
     tabs.forEach(function (t) {
@@ -10272,11 +10258,6 @@ window.addEventListener('pageshow', function (e) {
   function closeFollow() {
     followEl.classList.remove('follow-open');
     document.body.classList.remove('trading-mode');
-    window.removeEventListener('resize', setVelaToolbarHeightVar);
-    window.removeEventListener('resize', scheduleStrayOverlayLifts);
-    _velaLiftTimers.forEach(function (t) { clearTimeout(t); });
-    _velaLiftTimers = [];
-    stopVelaLiftObserver();
     if (typeof setDrawer === 'function') setDrawer(false);
     if (typeof closeSearch === 'function') closeSearch();
   }
@@ -17750,7 +17731,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     if (savedState && window.__velaWorkspace && typeof window.__velaWorkspace.applyState === 'function') {
       try { window.__velaWorkspace.applyState(savedState); } catch (e) {}
     }
-    if (typeof scheduleStrayOverlayLifts === 'function') scheduleStrayOverlayLifts();
+    // ما عاد نحتاج نرفع أي عنصر من Vela؛ شوف تعليق التغيير الجذري عند openFollow/closeFollow.
   }
   /* تُستدعى من زر تبديل الثيم (وعند تغيّر ثيم النظام في الوضع التلقائي) حتى يتبع شارت Vela
      نفس ثيم موقعنا فوراً، بدل ما يضل على الثيم اللي فُتح فيه أول مرة بس. */
