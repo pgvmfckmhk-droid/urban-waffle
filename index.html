@@ -10149,10 +10149,15 @@ window.addEventListener('pageshow', function (e) {
     if (tbH <= 0) return;
     var lift = tbH;
     var vh = window.innerHeight;
-    /* رجعنا بالضبط لنفس الطريقة اللي نجحت أول مرة (فحص الصفحة كلها + transform، بدون أي منطق
-       إضافي لتخطي العناصر "الداخلية") - لأن أي إضافة إضافية (حصر المنطقة، أو منع الرفع المزدوج)
-       كانت تسبب اختفاء الشريط من جديد. نضيف بس استثناء بسيط لعنصرين معروفين عندنا (نافذة "أضف
-       للشاشة الرئيسية" وشاشة قفل الدوران) لأنهم ممكن يطلعوا قريبين من حافة الشاشة أيضاً. */
+    /* رجعنا بالضبط لنفس الطريقة اللي نجحت أول مرة (فحص الصفحة كلها، بدون أي منطق إضافي لتخطي
+       العناصر "الداخلية") - لأن أي إضافة إضافية (حصر المنطقة، أو منع الرفع المزدوج) كانت تسبب
+       اختفاء الشريط من جديد. نضيف بس استثناء بسيط لعنصرين معروفين عندنا (نافذة "أضف للشاشة
+       الرئيسية" وشاشة قفل الدوران) لأنهم ممكن يطلعوا قريبين من حافة الشاشة أيضاً.
+       تصحيح إضافي: بعض قوائم Vela (مثل قائمة "الرسم"/Drawings) تفتح بحركة انزلاق من الأسفل
+       باستخدام transform عن طريق كلاس CSS خاص فيها. كنا نكتب فوق transform بالكامل (inline)،
+       فنجمّد حركة الانزلاق هذي في منتصف الطريق، فتطلع القائمة "مقطوعة" ويبين منها جزء بسيط بس.
+       الحل: نستخدم خاصية translate المنفصلة (بدل transform) للرفع - هذي تتجمع مع أي transform
+       آخر يسويه العنصر نفسه بدل ما تلغيه، فحركة الانزلاق تكمل طبيعي والعنصر يرتفع فوق شريطنا. */
     var all = document.body.querySelectorAll('*');
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
@@ -10162,12 +10167,7 @@ window.addEventListener('pageshow', function (e) {
       var r = el.getBoundingClientRect();
       if (r.height <= 0 || r.width <= 0) continue;
       if (Math.abs(r.bottom - vh) > 24) continue; // بعيد عن حافة الشاشة الفعلية = مو هو
-      var baseT = el.getAttribute('data-vela-base-transform');
-      if (baseT === null) {
-        baseT = el.style.transform || '';
-        el.setAttribute('data-vela-base-transform', baseT);
-      }
-      el.style.transform = (baseT ? baseT + ' ' : '') + 'translateY(-' + lift + 'px)';
+      el.style.translate = '0 -' + lift + 'px';
     }
   }
   var _velaLiftTimers = [];
