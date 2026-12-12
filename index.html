@@ -10149,39 +10149,25 @@ window.addEventListener('pageshow', function (e) {
     if (tbH <= 0) return;
     var lift = tbH;
     var vh = window.innerHeight;
-    /* تصحيح مهم: جربنا نحصر الفحص بس جوا #vela-host، لكن طلع إن شريط Vela نفسه ما يطلع جوا
-       #vela-host أصلاً (يبدو إن المكتبة "تدفعه" يطلع مباشرة كابن للصفحة نفسها، بره الحاوية،
-       وهذا سبب اختفاءه تمام). رجعنا نفحص الصفحة كلها زي الأول - هذا هو اللي كان ينجح من البداية.
-       أما مشكلة التداخل، فمو من فحص الصفحة كلها (عنصر toast تبعنا أصلاً "position: absolute"
-       مو "fixed"، فما يدخل بالفحص من الأساس) - المشكلة الحقيقية إن رفع عنصر "أب" بالـ transform
-       يخلي أي عنصر "ثابت" جواه (مثل نافذة منبثقة صغيرة) يتحرك هو نفسه بطريقة غير متوقعة لأن
-       الـ transform يسوي نقطة ارتكاز جديدة له. الحل: نتجنب رفع أي عنصر لو أحد "آبائه" already
-       مرفوع بالفعل (array lifted[] تحت) - نرفع بس العناصر "الخارجية" مرة وحدة. */
+    /* رجعنا بالضبط لنفس الطريقة اللي نجحت أول مرة (فحص الصفحة كلها + transform، بدون أي منطق
+       إضافي لتخطي العناصر "الداخلية") - لأن أي إضافة إضافية (حصر المنطقة، أو منع الرفع المزدوج)
+       كانت تسبب اختفاء الشريط من جديد. نضيف بس استثناء بسيط لعنصرين معروفين عندنا (نافذة "أضف
+       للشاشة الرئيسية" وشاشة قفل الدوران) لأنهم ممكن يطلعوا قريبين من حافة الشاشة أيضاً. */
     var all = document.body.querySelectorAll('*');
-    var lifted = [];
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
-      /* نستثني عناصرنا نحن فقط (شريطنا السفلي، شريط التبويبات، الدرج، البحث، ونافذة "أضف
-         للشاشة الرئيسية" ولا الدوران) - أي شي ثاني (مال Vela أو غيره) يدخل بالفحص العادي. */
       if (el.closest && el.closest('#vela-toolbar-fixed, .tabbar, #vela-drawer, #vela-search, .ios-add-home, .rot-lock')) continue;
       var cs = window.getComputedStyle(el);
       if (cs.position !== 'fixed') continue;
       var r = el.getBoundingClientRect();
       if (r.height <= 0 || r.width <= 0) continue;
       if (Math.abs(r.bottom - vh) > 24) continue; // بعيد عن حافة الشاشة الفعلية = مو هو
-      // إذا عنصر "أب" له موجود مسبقاً بقائمة اللي رفعناهم، ما نرفع هذا العنصر مرة ثانية فوقه
-      var insideLifted = false;
-      for (var k = 0; k < lifted.length; k++) {
-        if (lifted[k] !== el && lifted[k].contains(el)) { insideLifted = true; break; }
-      }
-      if (insideLifted) continue;
       var baseT = el.getAttribute('data-vela-base-transform');
       if (baseT === null) {
         baseT = el.style.transform || '';
         el.setAttribute('data-vela-base-transform', baseT);
       }
       el.style.transform = (baseT ? baseT + ' ' : '') + 'translateY(-' + lift + 'px)';
-      lifted.push(el);
     }
   }
   var _velaLiftTimers = [];
