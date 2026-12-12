@@ -10144,38 +10144,42 @@ window.addEventListener('pageshow', function (e) {
      اسم العنصر بالظبط، وما يلمس شريطنا أو عناصرنا أبداً (مستثناة صراحة). */
   function liftStrayFixedOverlays() {
     var tb = document.getElementById('vela-toolbar-fixed');
-    if (!tb || !document.body.classList.contains('trading-mode')) return;
+    var host = document.getElementById('vela-host');
+    if (!tb || !host || !document.body.classList.contains('trading-mode')) return;
     var tbH = tb.getBoundingClientRect().height;
     if (tbH <= 0) return;
     var lift = tbH;
     var vh = window.innerHeight;
-    var all = document.body.querySelectorAll('*');
-    /* Vela عنده أكثر من صندوق "ثابت" يلتصق بأسفل الشاشة (شريط الأزرار، شريط سعر الرمز، شريط
-       تنبيه "دفتر الأوامر غير متاح")، مو بس واحد. كنا نرفعهم بـ transform، لكن الـ transform
-       على عنصر "أب" يسوي نقطة ارتكاز جديدة لأي عنصر "ثابت" جواه فيصير مرفوع مرتين فوق بعضه -
-       وهذا بالضبط سبب "التداخل" اللي ظهر بالفيديو. الحل: نرفعهم بتغيير bottom مباشرة (بدون
-       transform) - هذا ما يأثر على أي عنصر ثابت جواه، فكل واحد يرفع مرة وحدة بس ويضل بمكانه
-       الصحيح بالنسبة للثاني. */
+    /* درسين تعلمناهم من الفيديوهات اللي صورها المستخدم:
+       1) لما فحصنا الصفحة كلها (document.body)، كنا نمسك عناصر مالنا احنا مب مال Vela - مثل
+          رسالة toast تبع تطبيقنا ("استرجعنا إعلانات...") - ونرفعها بالغلط فوق مكانها الصحيح،
+          وهذا سبب "التداخل" اللي شفناه. الحل: نحصر الفحص بس جوا #vela-host (مكان Vela نفسه).
+       2) لما جربنا نرفع العنصر بتغيير bottom بدل transform، اختفى شريط Vela تمام - لأن بعض
+          عناصر Vela تتموضع بخاصية top مو bottom، وتغيير bottom وحده ما يأثر عليها إطلاقاً.
+          الـ transform يشتغل بكل الحالتين (top أو bottom) لأنه نقل بصري بعد ترتيب الصفحة،
+          فرجعنا له، لكن نتفادى رفع عنصر مرتين إذا كان جوا عنصر ثاني رفعناه بالفعل. */
+    var all = host.querySelectorAll('*');
+    var lifted = [];
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
-      /* نستثني فقط عناصرنا نحن (شريطنا السفلي، شريط التبويبات، الدرج، والبحث) - أما أي شي
-         جوا #vela-host (مثل عنصر Vela المفقود) فما نستثنيه، لأنه بالضبط اللي نبحث عنه. */
-      if (el.closest && el.closest('#vela-toolbar-fixed, .tabbar, #vela-drawer, #vela-search')) continue;
       var cs = window.getComputedStyle(el);
       if (cs.position !== 'fixed') continue;
       var r = el.getBoundingClientRect();
       if (r.height <= 0 || r.width <= 0) continue;
       if (Math.abs(r.bottom - vh) > 24) continue; // بعيد عن حافة الشاشة الفعلية = مو هو
-      var baseBAttr = el.getAttribute('data-vela-base-bottom');
-      var baseB;
-      if (baseBAttr === null) {
-        var curBottom = parseFloat(cs.bottom);
-        baseB = isFinite(curBottom) ? curBottom : 0;
-        el.setAttribute('data-vela-base-bottom', String(baseB));
-      } else {
-        baseB = parseFloat(baseBAttr) || 0;
+      // إذا عنصر "أب" له موجود مسبقاً بقائمة اللي رفعناهم، ما نرفع هذا العنصر مرة ثانية فوقه
+      var insideLifted = false;
+      for (var k = 0; k < lifted.length; k++) {
+        if (lifted[k] !== el && lifted[k].contains(el)) { insideLifted = true; break; }
       }
-      el.style.bottom = (baseB + lift) + 'px';
+      if (insideLifted) continue;
+      var baseT = el.getAttribute('data-vela-base-transform');
+      if (baseT === null) {
+        baseT = el.style.transform || '';
+        el.setAttribute('data-vela-base-transform', baseT);
+      }
+      el.style.transform = (baseT ? baseT + ' ' : '') + 'translateY(-' + lift + 'px)';
+      lifted.push(el);
     }
   }
   var _velaLiftTimers = [];
