@@ -10167,7 +10167,8 @@ window.addEventListener('pageshow', function (e) {
       var r = el.getBoundingClientRect();
       if (r.height <= 0 || r.width <= 0) continue;
       if (Math.abs(r.bottom - vh) > 24) continue; // بعيد عن حافة الشاشة الفعلية = مو هو
-      el.style.translate = '0 -' + lift + 'px';
+      var wantTranslate = '0 -' + lift + 'px';
+      if (el.style.translate !== wantTranslate) el.style.translate = wantTranslate;
     }
   }
   var _velaLiftTimers = [];
@@ -10178,6 +10179,28 @@ window.addEventListener('pageshow', function (e) {
       _velaLiftTimers.push(setTimeout(liftStrayFixedOverlays, ms));
     });
   }
+  /* المرات اللي قبل كنا نرفع العناصر بس بضع مرات مجدولة وقت ما تنفتح "عالمك" أول مرة. لكن
+     قائمة زي "أدوات الرسم" تنفتح بعدها بوقت (لما يضغط المستخدم على زر الرسم)، وبهالوقت كل
+     المحاولات المجدولة خلصت فعلاً، فهذي القائمة الجديدة ما ترفع أبداً وتضل تحت شريطنا - يبين
+     منها جزء بسيط بس. الحل: نراقب أي تغيير بالصفحة (MutationObserver) طول ما "عالمك" مفتوحة،
+     ولما يطلع أي عنصر جديد نعيد تشغيل الرفع فوراً - هذا يغطي أي قائمة تنفتح بأي وقت، مو بس أول
+     ما تفتح الصفحة. */
+  var _velaLiftObserver = null;
+  function startVelaLiftObserver() {
+    if (_velaLiftObserver || typeof MutationObserver === 'undefined') return;
+    var pending = null;
+    _velaLiftObserver = new MutationObserver(function () {
+      if (pending) return;
+      pending = requestAnimationFrame(function () { pending = null; liftStrayFixedOverlays(); });
+    });
+    /* نراقب بس إضافة/حذف عناصر (مو كل تغيير style/class) حتى ما نلتقط تحديثات أسعار الشارت
+       الحيّة الكثيرة، وحتى ما ندخل بحلقة تكرار لا نهائية بسبب التعديل اللي نسويه احنا نفسنا
+       على translate كل مرة. */
+    _velaLiftObserver.observe(document.body, { childList: true, subtree: true });
+  }
+  function stopVelaLiftObserver() {
+    if (_velaLiftObserver) { _velaLiftObserver.disconnect(); _velaLiftObserver = null; }
+  }
   /* نفتح عالمك: نوريها (display) ونفعّل وضع المنصة (الشريط السفلي يتبدّل). ما نلمس pager خالص. */
   function openFollow() {
     followEl.classList.add('follow-open');
@@ -10187,6 +10210,7 @@ window.addEventListener('pageshow', function (e) {
     window.addEventListener('resize', setVelaToolbarHeightVar);
     scheduleStrayOverlayLifts();
     window.addEventListener('resize', scheduleStrayOverlayLifts);
+    startVelaLiftObserver();
     if (typeof ntDot === 'function') ntDot('follow', false);
     if (typeof setMeMode === 'function') { setMeMode(false); if (stOpen) closeSettings(); }
     tabs.forEach(function (t) {
@@ -10203,6 +10227,7 @@ window.addEventListener('pageshow', function (e) {
     window.removeEventListener('resize', scheduleStrayOverlayLifts);
     _velaLiftTimers.forEach(function (t) { clearTimeout(t); });
     _velaLiftTimers = [];
+    stopVelaLiftObserver();
     if (typeof setDrawer === 'function') setDrawer(false);
     if (typeof closeSearch === 'function') closeSearch();
   }
