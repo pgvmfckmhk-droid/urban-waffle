@@ -10937,8 +10937,12 @@ window.addEventListener('pageshow', function (e) {
       rpScheduled = true;
       (window.requestAnimationFrame || setTimeout)(function () { rpScheduled = false; repaint(); });
     }
-    realLoadLikes(kind, it.id, function (n, liked) { it.c.like = n; it.liked = liked; rp(); });
-    realLoadRepost(kind, it.id, function (n, mine) { it.c.rp = n; it.rp = mine; rp(); });
+    /* لو المستخدم ضغط إعجاب/إعادة نشر بسرعة قبل ما يوصل رد هذا التحميل الأول (ensureRealInteract)، كان رد
+       هذا التحميل القديم يوصل متأخر ويلغي (يرجّع) القلب لحالته القديمة فوق التغيير اللي سواه المستخدم
+       لتوه — يبين وكأن "الإعجاب يطلع ويختفي". علّمنا كل إعجاب/إعادة نشر يدوية بـ _likeTouched/_rpTouched،
+       ونتجاهل رد هذا التحميل العام لها إذا المستخدم لمسها يدوياً أصلاً (أحدث فعل يدوي يفوز دايم). */
+    realLoadLikes(kind, it.id, function (n, liked) { if (it._likeTouched) return; it.c.like = n; it.liked = liked; rp(); });
+    realLoadRepost(kind, it.id, function (n, mine) { if (it._rpTouched) return; it.c.rp = n; it.rp = mine; rp(); });
     realLoadCommentCount(kind, it.id, function (n) { it.c.cm = n; rp(); });
     realLoadShareCount(kind, it.id, function (n) { it.c.sh = n; rp(); });
   }
@@ -14665,6 +14669,27 @@ window.addEventListener('pageshow', function (e) {
   function dbUnblock(k) { try { if (sb && window.authUser) sb.from('blocks').delete().eq('blocker_id', window.authUser.id).eq('blocked_key', String(k)).then(function () {}, function () {}); } catch (e) {} }
   function loadMyBlocks() { try { if (!sb || !window.authUser) return; var gen = window.authUser.id; sb.from('blocks').select('blocked_key,blocked_label').eq('blocker_id', gen).then(function (r) { if (!r || r.error || !r.data || !window.authUser || window.authUser.id !== gen) return; BLK = r.data.map(function (x) { return { k: x.blocked_key, n: x.blocked_label || x.blocked_key }; }); blkApply(); }, function () {}); } catch (e) {} }
   window.loadMyBlocks = loadMyBlocks;
+  /* قائمة "المتابَعين" (FOL) كانت تتبنى بس من مصفوفة بيانات تجريبية فاضية (FOLLOWING) وقت فتح الموقع، يعني
+     حتى لو تتابع شخص حقيقي فعلاً بقاعدة البيانات من جلسة سابقة، يرجع يبان لك زر "+إضافة" من جديد كل ما
+     تفتح الموقع، لين تضغط إضافة مرة ثانية بنفس الجلسة. نجيب هنا قائمة المتابَعين الحقيقية فعلياً بعد تسجيل
+     الدخول ونعبّي FOL منها، عشان زر المتابعة يبان صح من أول لحظة. */
+  function loadMyFollows() {
+    try {
+      if (!sb || !window.authUser) return;
+      var gen = window.authUser.id;
+      sb.from('follows').select('following_id').eq('follower_id', gen).then(function (r) {
+        if (!r || r.error || !r.data || !window.authUser || window.authUser.id !== gen) return;
+        var ids = r.data.map(function (x) { return x.following_id; }).filter(Boolean);
+        if (!ids.length) return;
+        sb.from('profiles').select('id,username').in('id', ids).then(function (pr) {
+          if (!pr || pr.error || !pr.data || !window.authUser || window.authUser.id !== gen) return;
+          pr.data.forEach(function (p) { if (p.username) FOL[p.username] = true; });
+          try { renderAll(true); } catch (e) {}
+        }).catch(function () {});
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  window.loadMyFollows = loadMyFollows;
   function blockUser(k, label) { if (!k || isBlocked(k)) return; BLK.push({ k: k, n: label || k }); blkApply(); dbBlock(k, label || k); }
   function unblockUser(k) { BLK = BLK.filter(function (b) { return b.k !== k; }); blkApply(); dbUnblock(k); }
   /* t: {kind, who, bk, bl, onHide, noBlock} */
@@ -15235,7 +15260,7 @@ window.addEventListener('pageshow', function (e) {
           window.isGuest = false;
           au.hidden = true; $('login').hidden = true;
           if (window.__pendingAuthCb) { var _pAuthCb = window.__pendingAuthCb; window.__pendingAuthCb = null; try { _pAuthCb(); } catch (e) {} }
-          loadMyBlocks(); loadMySettings(); loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
+          loadMyBlocks(); loadMyFollows(); loadMySettings(); loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
           loadRealGroups(); setupRealtimeGroupMessages();
           loadRealChannels(); setupRealtimeChannelPosts();
           loadMyNotifications(); setupRealtimeNotifications();
@@ -16480,12 +16505,17 @@ window.addEventListener('pageshow', function (e) {
       var realUid = it.uid || it.authorId;
       if (it.id && realUid && sb && window.authUser) {
         if (realUid === window.authUser.id) return;
-        FOL[it.by[1]] = true; shvPaint(ix);
+        /* لو نفس الشخص عنده أكثر من شورت بنفس القائمة المفتوحة، كنا نحدّث زر "إضافة" بالشورت اللي ضغطت
+           منه بس — باقي شورتاته بنفس القائمة يضلون يبينون زر "+إضافة" رغم إنك صرت تتابعه فعلاً. نحدّث كل
+           شورت لنفس الشخص بالقائمة الحالية مرة وحدة. */
+        var sameAuthorIx = []; shvItems.forEach(function (o, k) { if (o.by[1] === it.by[1]) sameAuthorIx.push(k); });
+        function repaintAuthor() { sameAuthorIx.forEach(function (k) { shvPaint(k); }); }
+        FOL[it.by[1]] = true; repaintAuthor();
         sb.from('follows').insert({ follower_id: window.authUser.id, following_id: realUid }).then(function (r) {
-          if (r.error) { FOL[it.by[1]] = false; shvPaint(ix); toast('تعذر الإضافة: ' + r.error.message); return; }
+          if (r.error) { FOL[it.by[1]] = false; repaintAuthor(); toast('تعذر الإضافة: ' + r.error.message); return; }
           toast('تمت إضافة ' + it.by[0]);
           notifyUser(realUid, 'follow', 'بدأ يتابعك');
-        }).catch(function () { FOL[it.by[1]] = false; shvPaint(ix); toast('تعذر الإضافة'); });
+        }).catch(function () { FOL[it.by[1]] = false; repaintAuthor(); toast('تعذر الإضافة'); });
         return;
       }
       var q = personByHandle(it.by[1]); if (q) { setFollow(q, true); toast('تمت إضافة ' + q[0]); shvItems.forEach(function (o, k) { if (o.by[1] === q[1]) shvPaint(k); }); } return;
@@ -16494,12 +16524,12 @@ window.addEventListener('pageshow', function (e) {
       var a = rb.getAttribute('data-a');
       if (a === 'like') {
         if (it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
-        if (it.id && sb && window.authUser) { var nl = !it.liked; it.liked = nl; shvPaint(ix); realToggleLike('short', it.id, nl, function (n, liked) { it.c.like = n; it.liked = liked; shvPaint(ix); }); }
+        if (it.id && sb && window.authUser) { it._likeTouched = true; var nl = !it.liked; it.liked = nl; shvPaint(ix); realToggleLike('short', it.id, nl, function (n, liked) { it.c.like = n; it.liked = liked; shvPaint(ix); }); }
         else { it.liked = !it.liked; shvPaint(ix); }
       }
       else if (a === 'rp') {
         if (it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
-        if (it.id && sb && window.authUser) { var nr = !it.rp; it.rp = nr; shvPaint(ix); realToggleRepost('short', it.id, nr, function (n, mine) { it.c.rp = n; it.rp = mine; shvPaint(ix); if (mine) toast('أُعيد نشره في حسابك'); }); }
+        if (it.id && sb && window.authUser) { it._rpTouched = true; var nr = !it.rp; it.rp = nr; shvPaint(ix); realToggleRepost('short', it.id, nr, function (n, mine) { it.c.rp = n; it.rp = mine; shvPaint(ix); if (mine) toast('أُعيد نشره في حسابك'); }); }
         else { it.rp = !it.rp; shvPaint(ix); if (it.rp) toast('أُعيد نشره في حسابك'); }
       }
       else if (a === 'cm') openShc(it, function () { shvPaint(ix); }, 'short');
@@ -16512,7 +16542,7 @@ window.addEventListener('pageshow', function (e) {
       if (!it.liked) {
         if (it.id && !(sb && window.authUser)) { window.requireAuth(); shvTap = 0; return; }
         it.liked = true; shvPaint(ix);
-        if (it.id && sb && window.authUser) realToggleLike('short', it.id, true, function (n, liked) { it.c.like = n; it.liked = liked; shvPaint(ix); });
+        if (it.id && sb && window.authUser) { it._likeTouched = true; realToggleLike('short', it.id, true, function (n, liked) { it.c.like = n; it.liked = liked; shvPaint(ix); }); }
       }
       var pl = node.querySelector('.shv-pulse'); pl.classList.remove('go'); void pl.offsetWidth; pl.classList.add('go');
       shvTap = 0;
@@ -16743,11 +16773,11 @@ window.addEventListener('pageshow', function (e) {
     function actClick(a) {
       if ((a === 'like' || a === 'rp') && it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
       if (a === 'like') {
-        if (it.id && sb && window.authUser) { var nl = !it.liked; it.liked = nl; paintActs(); realToggleLike('video', it.id, nl, function (n, liked) { it.c.like = n; it.liked = liked; paintActs(); }); }
+        if (it.id && sb && window.authUser) { it._likeTouched = true; var nl = !it.liked; it.liked = nl; paintActs(); realToggleLike('video', it.id, nl, function (n, liked) { it.c.like = n; it.liked = liked; paintActs(); }); }
         else { it.liked = !it.liked; paintActs(); }
       }
       else if (a === 'rp') {
-        if (it.id && sb && window.authUser) { var nr = !it.rp; it.rp = nr; paintActs(); realToggleRepost('video', it.id, nr, function (n, mine) { it.c.rp = n; it.rp = mine; paintActs(); if (mine) toast('أُعيد نشره في حسابك'); }); }
+        if (it.id && sb && window.authUser) { it._rpTouched = true; var nr = !it.rp; it.rp = nr; paintActs(); realToggleRepost('video', it.id, nr, function (n, mine) { it.c.rp = n; it.rp = mine; paintActs(); if (mine) toast('أُعيد نشره في حسابك'); }); }
         else { it.rp = !it.rp; paintActs(); if (it.rp) toast('أُعيد نشره في حسابك'); }
       }
       else if (a === 'cm') openShc(it, paintActs, 'video');
