@@ -6569,7 +6569,14 @@ window.addEventListener('pageshow', function (e) {
   }
   var XQ_FETCHING = false;
   var XGRID_GEN = 0; /* يتزايد كل ما تصفّر شبكة الاستكشاف (renderAll)، عشان أي رد شبكة متأخر من نسخة قديمة من الشبكة ينترفض ويتجاهل بدل ما يتكرر فوق المحتوى الجديد */
-  var XSEEN_IDS = {}; /* لمنع تكرار نفس العنصر (نفس id) أكثر من مرة في نفس شبكة الاستكشاف */
+  var XSEEN_IDS = {}; /* لمنع تكرار نفس العنصر (نفس id) أكثر من مرة في نفس شبكة الاستكشاف (شبكة "استكشف" بس) */
+  /* هذا هو السبب الحقيقي اللي كان يخلي شورت يطلع بـ"Short SYW" ومايطلع بـ"استكشف" أو العكس: كانت كل
+     الواجهات (شبكة استكشف + صف Short SYW + قائمة فيديوهات SYW) تستخدم نفس قائمة "شفتها قبل" (XSEEN_IDS)
+     عشان "ما نكرر نفس العنصر"، بس هذا صح بس جوا نفس الواجهة (مثلاً لو رجعت صفحة الاستكشاف تحمّل زيادة).
+     لما شورت معين يوصل أول مرة من شبكة "استكشف" (كل الأنواع مع بعض)، كان يتعلّم بهذي القائمة، وبعدين
+     لما يوصل نفس الشورت من الطلب المخصص لصف Short SYW، يتجاهله لأنه "شفناه قبل" فما يبين إلا بمكان وحد
+     بس — مكانه يعتمد على أي طلب شبكة يرد أول، يعني عشوائي! نفصل القائمة لكل واجهة لحالها. */
+  var XSEEN_SHORTS_ROW = {}, XSEEN_VIDEOS_ROW = {};
   /* دائرة التحميل تحت "استكشف" (xsent) كانت تختفي بس إذا فيه بحث نشط، وتضل تدور للأبد حتى لو خلصت كل
      المنشورات الحقيقية الموجودة فعلاً (لأنه ما حد كان يحدّث حالتها بعد أول مرة) — يبين للمستخدم وكأن
      الصفحة "عالقة بالتحميل" مع إنها خلصت فعلاً. نخفيها أول ما نتأكد إنه ماكو شي زيادة نجيبه. */
@@ -6623,7 +6630,7 @@ window.addEventListener('pageshow', function (e) {
        وتتحدث تلقائياً أول ما يفتح التبويب فعلاً (شوف setActive). */
     if (typeof currentPage !== 'undefined' && currentPage && currentPage !== 'info') { SYW_DIRTY = true; return; }
     SYW_DIRTY = false; SYW_INIT_DONE = true;
-    XGRID_GEN++; XSEEN_IDS = {}; XQ_FETCHING = false;
+    XGRID_GEN++; XSEEN_IDS = {}; XSEEN_SHORTS_ROW = {}; XSEEN_VIDEOS_ROW = {}; XQ_FETCHING = false;
     var raw = $('q').value;
     query = norm(raw);
     $('q-clear').hidden = !raw;
@@ -6648,12 +6655,12 @@ window.addEventListener('pageshow', function (e) {
       var sGen = XGRID_GEN, vGen = XGRID_GEN;
       fetchExploreRows('short', query ? 60 : 8, function (items) {
         if (sGen !== XGRID_GEN) return;
-        items.filter(function (x) { return !itBlocked(x, 's'); }).filter(matches).forEach(function (it) { if (it.id && XSEEN_IDS['short:' + it.id]) return; if (it.id) XSEEN_IDS['short:' + it.id] = true; curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
+        items.filter(function (x) { return !itBlocked(x, 's'); }).filter(matches).forEach(function (it) { if (it.id && XSEEN_SHORTS_ROW[it.id]) return; if (it.id) XSEEN_SHORTS_ROW[it.id] = true; curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
         finishEmpty();
       }, query ? raw : null);
       fetchExploreRows('video', query ? 30 : 10, function (items) {
         if (vGen !== XGRID_GEN) return;
-        items.filter(function (x) { return !itBlocked(x, 'v'); }).filter(matches).forEach(function (it) { if (it.id && XSEEN_IDS['video:' + it.id]) return; if (it.id) XSEEN_IDS['video:' + it.id] = true; list.appendChild(videoCard(it)); });
+        items.filter(function (x) { return !itBlocked(x, 'v'); }).filter(matches).forEach(function (it) { if (it.id && XSEEN_VIDEOS_ROW[it.id]) return; if (it.id) XSEEN_VIDEOS_ROW[it.id] = true; list.appendChild(videoCard(it)); });
         finishEmpty();
       }, query ? raw : null);
     } else {
