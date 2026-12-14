@@ -2101,6 +2101,9 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 /* زر "..." (المزيد/الإبلاغ): نفس عمود الأيقونات اليسار، تحتها */
 .shv-more { position: absolute; z-index: 3; left: 12px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: 58px; display: flex; justify-content: center; }
 .shell[dir="ltr"] .shv-more { left: auto; right: 12px; }
+/* زر "..." هنا يستخدم تنسيق .rpt-mo الافتراضي، وهو مصمم أصلاً ليكون آخر عنصر بصف (margin-inline-start:auto)
+   يدفعه لطرف الصف. هنا هو العنصر الوحيد داخل عمود، فنلغي هذا الهامش عشان يتوسط فعلياً تحت باقي الأيقونات. */
+.shv-more .rpt-mo { margin-inline-start: 0; filter: drop-shadow(0 1px 5px rgba(0,0,0,.55)); }
 .shr-b { appearance: none; border: 0; background: none; color: #fff; font: inherit; font-size: 11px; display: grid; justify-items: center; gap: 1px; padding: 8px 0 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .shr-b + .shr-b { position: relative; }
 .shr-b + .shr-b::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: rgba(255,255,255,.12); }
@@ -4954,8 +4957,19 @@ window.addEventListener('pageshow', function (e) {
     return String(n);
   }
   function total(src) { src = src || state; return (src.likes | 0) + (src.comments | 0) + (src.shares | 0); }
+  var AVTR_DBG_SHOWN = 0;
   function setAvatar(el, src) {
-    if (src) { el.innerHTML = ''; var im = new Image(); im.alt = ''; im.src = src; el.appendChild(im); }
+    if (src) {
+      el.innerHTML = '';
+      var im = new Image(); im.alt = '';
+      /* تشخيص مؤقت: لو رابط الصورة موجود بس فشل تحميله فعلياً (رابط معطوب/403/404)، نبلّغ مرة أو مرتين بس
+         عشان نعرف بالضبط وين المشكلة، بدل ما تطلع دائرة بيضاء فاضية بصمت بدون أي تفسير. */
+      im.onerror = function () {
+        if (AVTR_DBG_SHOWN++ < 3) toast('تشخيص: فشل تحميل صورة (' + String(src).slice(0, 90) + ')');
+        el.innerHTML = SILHOUETTE;
+      };
+      im.src = src; el.appendChild(im);
+    }
     else el.innerHTML = SILHOUETTE;
   }
   /* ضبط صورة الغلاف: نفس القص في المعاينة وفي الغلاف الفعلي مهما اختلف الحجم */
