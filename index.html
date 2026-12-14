@@ -1602,7 +1602,7 @@ button.ch-by { appearance: none; border: 0; background: none; padding: 0; margin
 .scard:focus-visible, .vcard:focus-visible .vthumb { outline: 3px solid var(--fg); outline-offset: 2px; }
 .scard .art, .xt .art { position: absolute; inset: 0; display: block; }
 .scard .art svg, .xt .art svg, .vthumb svg { display: block; width: 100%; height: 100%; }
-.xt .art img, .xt .art video, .shv-it .art img, .shv-it .art video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.xt .art img, .xt .art video, .shv-it .art img, .shv-it .art video, .scard .art video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .scard::after { content: ""; position: absolute; inset: auto 0 0 0; height: 55%; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.7)); pointer-events: none; }
 .stext { position: absolute; z-index: 1; inset: auto 0 0 0; padding: 10px; display: grid; gap: 2px; }
 .stitle, .vtitle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -2098,12 +2098,15 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .shv-v svg { width: 18px; height: 18px; }
 .shv-v .dv-h { fill: #fff; } .shv-v .dv-e { fill: #18181B; } .shv-v .dv-p { fill: #fff; } .shv-v .dv-l { fill: none; stroke: #18181B; stroke-width: 1.3; stroke-linecap: round; }
 .shv-rail { position: absolute; z-index: 3; left: 12px; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); width: 58px; padding: 6px 0; display: grid; border-radius: 29px; background: rgba(12,12,14,.4); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
-/* زر "..." (المزيد/الإبلاغ): نفس عمود الأيقونات اليسار، تحتها */
+/* زر "..." (المزيد/الإبلاغ): كان بصندوق منفصل (.shv-more) موضعه يتحسب لحاله بعيد عن عمود الأيقونات،
+   فيتداخل معه أو يبعد عنه حسب عدد الأيقونات. صار الحين عنصر أخير جوا .shv-rail نفسه (شوف openShv/shvPaint)
+   عشان يصطف تلقائي تحت باقي الأيقونات بالضبط. .shv-more نفسها ما تنستخدم بعد لكن نخليها بالتنسيق احتياط. */
 .shv-more { position: absolute; z-index: 3; left: 12px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: 58px; display: flex; justify-content: center; }
 .shell[dir="ltr"] .shv-more { left: auto; right: 12px; }
-/* زر "..." هنا يستخدم تنسيق .rpt-mo الافتراضي، وهو مصمم أصلاً ليكون آخر عنصر بصف (margin-inline-start:auto)
-   يدفعه لطرف الصف. هنا هو العنصر الوحيد داخل عمود، فنلغي هذا الهامش عشان يتوسط فعلياً تحت باقي الأيقونات. */
-.shv-more .rpt-mo { margin-inline-start: 0; filter: drop-shadow(0 1px 5px rgba(0,0,0,.55)); }
+.shv-rail .shv-mo { width: 100%; height: 44px; margin: 0; border-radius: 0; }
+.shv-rail .shv-mo svg { width: 22px; height: 22px; }
+.shv-rail .shr-b + .shv-mo, .shv-rail .shv-mo { position: relative; }
+.shv-rail .shv-mo::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: rgba(255,255,255,.12); }
 .shr-b { appearance: none; border: 0; background: none; color: #fff; font: inherit; font-size: 11px; display: grid; justify-items: center; gap: 1px; padding: 8px 0 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .shr-b + .shr-b { position: relative; }
 .shr-b + .shr-b::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: rgba(255,255,255,.12); }
@@ -6333,7 +6336,11 @@ window.addEventListener('pageshow', function (e) {
     return e;
   }
   function shortCard(it, ix) {
-    var b = el('button', 'scard', '<span class="art">' + storyArt(it.seed, 3, 5) + '</span><span class="stext"><span class="stitle"></span><span class="sviews"></span></span>');
+    /* قبل: كل بطاقة "Short SYW" بالصف الأفقي كانت تحط رسمة ملونة وهمية (storyArt) مكان الصورة المصغّرة،
+       حتى لو الشورت حقيقي وعنده فيديو فعلي. الحين: لو الشورت حقيقي (عنده رابط فيديو)، نعرض أول لقطة من
+       الفيديو نفسه (نفس الطريقة المستخدمة في شبكة استكشف)، ونخلي الرسمة الوهمية بس لو ماكو فيديو حقيقي أصلاً. */
+    var artHtml = it.url ? '<video src="' + it.url + '#t=0.1" muted preload="metadata" playsinline></video>' : storyArt(it.seed, 3, 5);
+    var b = el('button', 'scard', '<span class="art">' + artHtml + '</span><span class="stext"><span class="stitle"></span><span class="sviews"></span></span>');
     b.querySelector('.stitle').textContent = it.title;
     b.querySelector('.sviews').textContent = it.meta;
     b.addEventListener('click', function () { openShv(curShorts, ix); });
@@ -6545,6 +6552,10 @@ window.addEventListener('pageshow', function (e) {
   var XQ_FETCHING = false;
   var XGRID_GEN = 0; /* يتزايد كل ما تصفّر شبكة الاستكشاف (renderAll)، عشان أي رد شبكة متأخر من نسخة قديمة من الشبكة ينترفض ويتجاهل بدل ما يتكرر فوق المحتوى الجديد */
   var XSEEN_IDS = {}; /* لمنع تكرار نفس العنصر (نفس id) أكثر من مرة في نفس شبكة الاستكشاف */
+  /* دائرة التحميل تحت "استكشف" (xsent) كانت تختفي بس إذا فيه بحث نشط، وتضل تدور للأبد حتى لو خلصت كل
+     المنشورات الحقيقية الموجودة فعلاً (لأنه ما حد كان يحدّث حالتها بعد أول مرة) — يبين للمستخدم وكأن
+     الصفحة "عالقة بالتحميل" مع إنها خلصت فعلاً. نخفيها أول ما نتأكد إنه ماكو شي زيادة نجيبه. */
+  function updateXsent() { var e = $('xsent'); if (e) e.hidden = !!query || !!REAL_X_DONE.all; }
   function appendPosts() {
     var grid = $('xgrid'), frag = document.createDocumentFragment();
     if (postsN === 0) myExploreItems().forEach(function (it) { frag.appendChild(postTile(it)); });
@@ -6574,6 +6585,7 @@ window.addEventListener('pageshow', function (e) {
         grid.appendChild(f2);
         $('syw-explore-sec').hidden = !grid.children.length;
         $('q-empty').hidden = !!($('srow').children.length || $('vlist').children.length || grid.children.length);
+        updateXsent();
       });
       postsN += 24;
     } else {
@@ -6613,7 +6625,7 @@ window.addEventListener('pageshow', function (e) {
       $('syw-explore-sec').hidden = !grid.children.length;
       $('q-empty').hidden = !!(row.children.length || list.children.length || grid.children.length);
     }
-    $('xsent').hidden = !!query;
+    updateXsent();
     if (sb) {
       var sGen = XGRID_GEN, vGen = XGRID_GEN;
       fetchExploreRows('short', query ? 60 : 8, function (items) {
@@ -16340,7 +16352,12 @@ window.addEventListener('pageshow', function (e) {
   var shvEl = $('shv'), shvItems = [];
   function shvPaint(ix) {
     var node = $('shv-list').children[ix]; if (!node) return;
-    node.querySelector('.shv-rail').innerHTML = railHtml(shvItems[ix]);
+    var rail = node.querySelector('.shv-rail');
+    /* زر "..." (.shv-mo) صار عنصر DOM حقيقي جوا نفس عمود الأيقونات، مو جزء من نص railHtml. لو عيّنّا
+       innerHTML على طول كان بيمسحه كل ما نعيد رسم الأرقام (إعجاب/تعليق...). نحفظه قبل ونرجّعه بعد. */
+    var mo = rail.querySelector('.shv-mo');
+    rail.innerHTML = railHtml(shvItems[ix]);
+    if (mo) rail.appendChild(mo);
   }
   function shvIdx() { var l = $('shv-list'); return Math.max(0, Math.min(shvItems.length - 1, Math.round(l.scrollTop / (l.clientHeight || 1)))); }
   function openShv(items, start, emb) {
@@ -16360,9 +16377,11 @@ window.addEventListener('pageshow', function (e) {
       n.querySelector('small').textContent = '@' + it.by[1];
       if (it.mine) setAvatar(n.querySelector('.shv-av'), state.avatar); else if (it.avatarUrl) setAvatar(n.querySelector('.shv-av'), it.avatarUrl);
       if (!it.mine && it.by[1] !== state.user) {
-        var moreWrap = el('div', 'shv-more');
-        moreWrap.appendChild(moBtn({ kind: 'شورت', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['s' + it.seed] = 1; n.remove(); try { renderAll(true); } catch (e) {} }, afterBlock: closeShv }));
-        n.appendChild(moreWrap);
+        /* قبل: زر "..." كان بصندوق منفصل (.shv-more) موضعه محسوب بالعين (bottom:8px) لحاله، بعيد عن عمود
+           الأيقونات (.shv-rail) اللي موضعه محسوب برقم ثاني (bottom:26px) — فكان يتداخل أو يبعد عن باقي
+           الأيقونات حسب عددها (يختلف من شورت لآخر). الحين نحطه كعنصر أخير جوا نفس عمود الأيقونات (.shv-rail)
+           نفسه، عشان يصير بالضبط تحتهم بدون أي حساب يدوي، ويتزحزح معهم تلقائي مهما تغيّر عددهم. */
+        n.querySelector('.shv-rail').appendChild(moBtn({ kind: 'شورت', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['s' + it.seed] = 1; n.remove(); try { renderAll(true); } catch (e) {} }, afterBlock: closeShv }, 'rpt-mo shv-mo'));
       }
       if (it.url) {
         var vv = document.createElement('video'); vv.preload = 'metadata'; vv.src = it.url; vv.loop = true; vv.playsInline = true; vv.setAttribute('playsinline', ''); vv.className = 'shv-vid';
