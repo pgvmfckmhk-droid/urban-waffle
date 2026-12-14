@@ -10928,10 +10928,19 @@ window.addEventListener('pageshow', function (e) {
     if (!(sb && it && it.id)) return;
     cnts(it);
     if (it._rlDone) return; it._rlDone = true;
-    realLoadLikes(kind, it.id, function (n, liked) { it.c.like = n; it.liked = liked; if (repaint) repaint(); });
-    realLoadRepost(kind, it.id, function (n, mine) { it.c.rp = n; it.rp = mine; if (repaint) repaint(); });
-    realLoadCommentCount(kind, it.id, function (n) { it.c.cm = n; if (repaint) repaint(); });
-    realLoadShareCount(kind, it.id, function (n) { it.c.sh = n; if (repaint) repaint(); });
+    /* الإعجاب/إعادة النشر/التعليقات/المشاركة أربع طلبات شبكة منفصلة، وكل وحدة كانت تعيد رسم كل الأيقونات
+       لحالها أول ما ترد — يعني ممكن تنرسم 4 مرات خلال أقل من ثانية، فيبين "وميض"/رفرفة بالأيقونات. نجمّع
+       كل الردود اللي توصل بنفس اللحظة في رسمة وحدة بس، بدل ما نرسم مع كل رد يوصل لحاله. */
+    var rpScheduled = false;
+    function rp() {
+      if (!repaint || rpScheduled) return;
+      rpScheduled = true;
+      (window.requestAnimationFrame || setTimeout)(function () { rpScheduled = false; repaint(); });
+    }
+    realLoadLikes(kind, it.id, function (n, liked) { it.c.like = n; it.liked = liked; rp(); });
+    realLoadRepost(kind, it.id, function (n, mine) { it.c.rp = n; it.rp = mine; rp(); });
+    realLoadCommentCount(kind, it.id, function (n) { it.c.cm = n; rp(); });
+    realLoadShareCount(kind, it.id, function (n) { it.c.sh = n; rp(); });
   }
   /* ---------- التثبيت ---------- */
   var PIN_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.500h6l-.8 5.200 3 3.300v2h-4.700v5.500l-.5.800-.5-.8V14h-4.700v-2l3-3.300z"/></svg>';
