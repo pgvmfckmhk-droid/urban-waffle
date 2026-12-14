@@ -16351,7 +16351,9 @@ window.addEventListener('pageshow', function (e) {
     items.forEach(function (it, ix) {
       ensureRealInteract(it, 'short', function () { shvPaint(ix); });
       var n = el('div', 'shv-it');
-      n.innerHTML = '<span class="art">' + storyArt(it.seed, 3, 5) + '</span><span class="shv-pulse"><i class="ai ai-like"></i></span>' +
+      /* قبل: كنا نحط رسمة ملونة وهمية (storyArt) خلفية قبل ما الفيديو يحمّل، فيبين للمستخدم إنه فيه "صفحة"
+         ثانية وهمية قبل الفيديو الحقيقي. حذفناها، الخلفية الحين لون غامق بسيط لحد ما الفيديو الحقيقي يبان. */
+      n.innerHTML = '<span class="art"></span><span class="shv-pulse"><i class="ai ai-like"></i></span>' +
         '<div class="shv-info"><div class="shv-au"><button class="shv-a" type="button"><span class="shv-av">' + personAvatar(it.ai) + '</span><span class="shv-nm"><b></b><small></small></span></button></div>' +
         '<p class="shv-t"></p><span class="shv-v">' + DOVE_SM + '<span></span></span></div><div class="shv-rail">' + railHtml(it) + '</div>';
       n.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) n.querySelector('b').appendChild(vbEl());
@@ -16395,7 +16397,21 @@ window.addEventListener('pageshow', function (e) {
       } else v.pause();
     });
   }
-  function closeShv() { if (shvEl.classList.contains('emb')) return; shvEl.hidden = true; shvSync(); if (sywTab === 'shorts') sywEmbed(); }
+  function closeShv() {
+    if (shvEl.classList.contains('emb')) return;
+    /* كنا نرجع ونفتح قائمة Short SYW المدمجة (وتشغّل فيديو تلقائي فيها) كل ما يُقفل أي فيديو ملء شاشة،
+       حتى لو الفيديو اللي قفلناه فتحناه من مكان ثاني كلياً (المفضلة، إشعار، شورتاتي بالبروفايل، استكشاف).
+       هذا كان يبين وكأن الفيديو "ما يقف" لما ترجع: يقفل فيديو، ويفتح له فورًا فيديو ثاني يشتغل تلقائي بالخلفية.
+       الحين: نرجع لقائمة Short SYW المدمجة وتشغيلها التلقائي بس لو الفيديو اللي قفلناه هو نفسه من قائمة
+       Short SYW أصلاً (shvItems === curShorts)، مو من أي مكان ثاني. */
+    var wasEmbeddedList = (shvItems === curShorts);
+    shvEl.hidden = true; shvSync();
+    if (wasEmbeddedList && sywTab === 'shorts') {
+      /* لازم نرجّع بالضبط نفس القائمة اللي كانت ظاهرة قبل (shvItems)، مو curShorts الحالي: curShorts
+         ممكن يتغيّر/يرجع فاضي مؤقتاً بسبب تحديث ثاني صار بالخلفية وانت تتفرج، فيطلع لك التبويب فاضي بالغلط. */
+      if (shvItems && shvItems.length) openShv(shvItems, 0, true); else sywEmbed();
+    }
+  }
   /* شبكة أمان: لو الصفحة اختفت لأي سبب (سحبة رجوع من المتصفح، تبديل تطبيق، تبديل تبويب...) نوقف كل فيديو شغال
      فورًا، عشان صوت الشورت/الفيديو ما يضل شغال بالخلفية وانت خارج العارض. */
   document.addEventListener('visibilitychange', function () { if (document.hidden) [].forEach.call(document.querySelectorAll('video'), function (v) { try { v.pause(); } catch (e) {} }); });
@@ -16924,7 +16940,14 @@ window.addEventListener('pageshow', function (e) {
     [].forEach.call($('syw-seg').querySelectorAll('button'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-t') === t)); });
     sywThumb();
     if (t === 'live') lvListRender();
-    if (t === 'shorts') sywEmbed(); else { if (shvEl.classList.contains('emb')) shvEl.hidden = true; sywView.scrollTop = 0; }
+    if (t === 'shorts') {
+      /* curShorts (قائمة Short SYW) ما تتجهّز بكل الشورتات الحقيقية (شورتاتك + شورتات الكل مثل استكشف)
+         إلا بعد ما renderAll() يشتغل مرة. الموقع يفتح افتراضياً على تبويب "Short SYW" نفسه، يعني ممكن
+         يفتح المستخدم هذا التبويب قبل ما renderAll() يشتغل أبداً، فتطلع له قائمة فاضية أو ناقصة. نشغّلها
+         هنا أول مرة إذا ما اشتغلت بعد، عشان Short SYW يطلع فيه نفس محتوى استكشف من أول فتحة. */
+      if (!SYW_INIT_DONE) renderAll();
+      sywEmbed();
+    } else { if (shvEl.classList.contains('emb')) shvEl.hidden = true; sywView.scrollTop = 0; }
   }
   $('syw-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { e.stopPropagation(); sywSet(b.getAttribute('data-t')); } });
   $('syw-sr').addEventListener('click', function () { sywSet('explore'); $('q').focus({ preventScroll: true }); });
