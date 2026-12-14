@@ -2471,6 +2471,7 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .xb .yw-mk { width: 15px; height: 11px; }
 .xcnt { position: absolute; bottom: 7px; inset-inline-start: 7px; z-index: 2; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px 0 5px; border-radius: 8px; background: rgba(14,14,16,.5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; direction: ltr; }
 .xcnt svg { width: 11px; height: 11px; fill: currentColor; }
+.xcnt b { font-weight: inherit; }
 .xdur { position: absolute; bottom: 7px; inset-inline-end: 7px; z-index: 2; height: 20px; padding: 0 7px; display: grid; place-items: center; border-radius: 8px; background: rgba(14,14,16,.55); color: #fff; font-size: 11px; direction: ltr; font-variant-numeric: tabular-nums; }
 .xt.big .xb { width: 28px; height: 28px; top: 10px; inset-inline-start: 10px; }
 .xt.big .xcnt, .xt.big .xdur { bottom: 10px; }
@@ -6335,6 +6336,18 @@ window.addEventListener('pageshow', function (e) {
     if (tag === 'button') e.type = 'button';
     return e;
   }
+  /* نفس الشورت الحقيقي ممكن يبان بأكثر من مكان بنفس الوقت (صف "Short SYW"، شبكة استكشف، عارض الفيديو
+     بملء الشاشة). عدد المشاهدة كان يتحدّث بس جوا العارض نفسه (shvSync)، فلما ترجع لمكان ثاني يبان الرقم
+     القديم وكأنه ما يتحرك. نربط كل عنصر DOM يعرض الرقم بالعنصر الحقيقي (it)، وأول ما يتحدّث العدد في أي
+     مكان ندفع نفس الرقم لكل مكان ثاني يعرض نفس الشورت. */
+  function bindMetaEl(it, node, fmt) {
+    if (!it._metaBinds) it._metaBinds = [];
+    it._metaBinds.push({ node: node, fmt: fmt });
+  }
+  function pushMeta(it) {
+    if (!it._metaBinds) return;
+    it._metaBinds.forEach(function (b) { if (document.body.contains(b.node)) b.node.textContent = b.fmt(it.meta || ''); });
+  }
   function shortCard(it, ix) {
     /* قبل: كل بطاقة "Short SYW" بالصف الأفقي كانت تحط رسمة ملونة وهمية (storyArt) مكان الصورة المصغّرة،
        حتى لو الشورت حقيقي وعنده فيديو فعلي. الحين: لو الشورت حقيقي (عنده رابط فيديو)، نعرض أول لقطة من
@@ -6342,7 +6355,8 @@ window.addEventListener('pageshow', function (e) {
     var artHtml = it.url ? '<video src="' + it.url + '#t=0.1" muted preload="metadata" playsinline></video>' : storyArt(it.seed, 3, 5);
     var b = el('button', 'scard', '<span class="art">' + artHtml + '</span><span class="stext"><span class="stitle"></span><span class="sviews"></span></span>');
     b.querySelector('.stitle').textContent = it.title;
-    b.querySelector('.sviews').textContent = it.meta;
+    var vEl = b.querySelector('.sviews'); vEl.textContent = it.meta;
+    bindMetaEl(it, vEl, function (m) { return m; });
     b.addEventListener('click', function () { openShv(curShorts, ix); });
     return b;
   }
@@ -6509,12 +6523,16 @@ window.addEventListener('pageshow', function (e) {
     var k = it.kind || 'post';
     var art = it.url ? (it.vtype === 'video' ? '<video src="' + it.url + '#t=0.1" muted preload="metadata" playsinline></video>' : '<img alt="" loading="lazy" src="' + it.url + '">') : storyArt(it.seed, it.big ? 4 : (it.tall ? 2 : 2), it.big ? 4 : (it.tall ? 4 : 2));
     var ov = '';
-    if (k === 'reel') ov = '<span class="xb xb-r"><i class="yw-mk"></i></span><span class="xcnt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>' + String(it.meta || '').replace(/ مشاهدة$/, '') + '</span>';
+    if (k === 'reel') ov = '<span class="xb xb-r"><i class="yw-mk"></i></span><span class="xcnt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><b></b></span>';
     else if (k === 'video') ov = '<span class="xb xb-v"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="M10.5 9.5v5l4-2.5z"/></svg></span><span class="xdur">' + it.dur + '</span>';
     else if (it.vtype === 'video') ov = '<span class="xb xb-v"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="M10.5 9.5v5l4-2.5z"/></svg></span>';
     else if (it.multi) ov = '<span class="xb xb-m"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3.5" width="12.5" height="12.5" rx="3.5"/><path d="M5.5 8.5v8a3.5 3.5 0 0 0 3.5 3.5h8"/></svg></span>';
     var b = el('button', 'xt xk-' + k + (it.big ? ' big' : '') + (it.big && it.alt ? ' alt' : '') + (it.tall ? ' tall' : ''), '<span class="art">' + art + '</span>' + ov);
     b.setAttribute('aria-label', it.title);
+    if (k === 'reel') {
+      var cntB = b.querySelector('.xcnt b'); cntB.textContent = String(it.meta || '').replace(/ مشاهدة$/, '');
+      bindMetaEl(it, cntB, function (m) { return String(m || '').replace(/ مشاهدة$/, ''); });
+    }
     var fk = k === 'reel' ? 'short' : (k === 'video' ? 'video' : 'explore');
     b.addEventListener('click', function () { if (it.real) openRealExploreItem(it); else openXpv(it); });
     return b;
@@ -16411,6 +16429,9 @@ window.addEventListener('pageshow', function (e) {
         if (it && it.id != null && sb && !it._viewed) {
           it._viewed = true; it.view_count = (it.view_count || 0) + 1; it.meta = fmtBig(it.view_count) + ' مشاهدة';
           var vwSpan = n.querySelector('.shv-v span'); if (vwSpan) vwSpan.textContent = it.meta;
+          /* نفس هذا الشورت ممكن يكون معروض بصف "Short SYW" أو بشبكة استكشف بنفس اللحظة — ندفع نفس الرقم
+             الجديد لأي مكان ثاني يعرضه، عشان ما يضل رقمه القديم ثابت هناك وكأنه ما تحدّث. */
+          pushMeta(it);
           sb.rpc('increment_short_view', { p_short_id: it.id }).catch(function () {});
         }
       } else v.pause();
