@@ -6287,9 +6287,10 @@ window.addEventListener('pageshow', function (e) {
       }
       if (uids.length) {
         sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', uids).then(function (pr) {
+          if (pr.error) toast('تشخيص: تعذر جلب صور الاستكشاف: ' + pr.error.message);
           var profMap = {}; (pr.data || []).forEach(function (p) { profMap[p.id] = p; });
           done2(profMap);
-        }).catch(function () { done2({}); });
+        }).catch(function (e) { toast('تشخيص: خطأ استكشاف: ' + (e && e.message || '')); done2({}); });
       } else { done2({}); }
     }).catch(function (e) {
       clearTimeout(guardTimer);
@@ -6462,8 +6463,20 @@ window.addEventListener('pageshow', function (e) {
     var host = vdpEl.parentNode, ov = el('div', 'vdp xpv');
     ov.innerHTML = '<div class="xpv-s"></div><button class="xpv-b xpv-bk" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
     var sc = ov.querySelector('.xpv-s'), next = (it.n | 0) + 1, first = true, made = 0;
-    var reps = [];
-    function more(cnt) { for (var q = 0; q < cnt; q++) { var p = first ? it : mkPost(next++); first = false; sc.appendChild(xfCard(p, reps)); made++; } }
+    var reps = [], xpvFetching = false, xpvDone = false;
+    /* بعد أول منشور (الحقيقي اللي ضغط عليه المستخدم)، كنا نكمل العارض بمنشورات وهمية (mkPost) بلا نهاية.
+       الحين نجيب بقية المنشورات من استكشاف حقيقي فعلي، ولو خلصت المنشورات الحقيقية نوقف بدون أي حشو وهمي. */
+    function more(cnt) {
+      if (first) { sc.appendChild(xfCard(it, reps)); made++; first = false; }
+      if (!sb) { for (var q = 0; q < cnt; q++) { sc.appendChild(xfCard(mkPost(next++), reps)); made++; } return; }
+      if (xpvFetching || xpvDone) return;
+      xpvFetching = true;
+      fetchExploreRows(null, cnt, function (items) {
+        xpvFetching = false;
+        if (!items || !items.length) { xpvDone = true; return; }
+        items.forEach(function (p) { sc.appendChild(xfCard(p, reps)); made++; });
+      });
+    }
     var mo = new MutationObserver(function () { if (upfEl.hidden) reps.forEach(function (r) { r.f(); }); });
     mo.observe(upfEl, { attributes: true, attributeFilter: ['hidden'] });
     more(4);
@@ -11019,7 +11032,7 @@ window.addEventListener('pageshow', function (e) {
             return { id: row.id, url: row.media_url, title: row.caption || 'شورت', t: Date.parse(row.created_at), view_count: row.view_count || 0, authorId: row.user_id, authorName: p.name || p.username || 'مستخدم', authorHandle: p.username || '', authorAvatar: p.avatar_url || '', authorVerified: !!p.verified };
           }));
         }
-        if (authorIds.length) sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', authorIds).then(function (pr) { var pm = {}; (pr.data || []).forEach(function (p) { pm[p.id] = p; }); finish(pm); }).catch(function () { finish({}); });
+        if (authorIds.length) sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', authorIds).then(function (pr) { if (pr.error) toast('تشخيص: تعذر جلب صور الملفات: ' + pr.error.message); var pm = {}; (pr.data || []).forEach(function (p) { pm[p.id] = p; }); finish(pm); }).catch(function (e) { toast('تشخيص: خطأ جلب الملفات: ' + (e && e.message || '')); finish({}); });
         else finish({});
       }).catch(function () { cb([]); });
     }
