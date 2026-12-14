@@ -2965,6 +2965,8 @@ body.mvo .shc, body.mvo .shs { z-index: 97; }
 .sh-v svg { width: 16px; height: 16px; fill: currentColor; }
 .sh-i { position: absolute; z-index: 1; inset-block-start: 9px; inset-inline-start: 9px; width: 18px; height: 6px; display: flex; gap: 3px; }
 .sh-i i { display: block; width: 100%; height: 2px; border-radius: 2px; background: var(--orange); }
+.sh-rp { position: absolute; z-index: 1; inset-block-start: 9px; inset-inline-end: 9px; max-width: calc(100% - 18px); display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; background: rgba(0,0,0,.5); color: #fff; padding: 3px 7px; border-radius: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-rp i.ai-repost { width: 11px; height: 11px; flex: none; }
 .sh-up { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); background: none; border: 1.5px dashed var(--divider); border-radius: 18px; font-size: 12.5px; }
 .sh-up svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .shv-it .art video.shv-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -11002,6 +11004,30 @@ window.addEventListener('pageshow', function (e) {
       cb(map(r.data || []));
     }).catch(function () {});
   }
+  /* الشورتات اللي "أعدت نشرها" (ريبوست) لأشخاص ثانين — تطلع في Short SYW بحسابك مثل باقي منصات
+     التواصل، مع إشارة "أعاد فلان نشره" تحت كل وحدة منها. */
+  function loadMyRepostedShorts(uid, cb) {
+    if (!sb || !uid) { cb([]); return; }
+    function afterIds(ids) {
+      if (!ids.length) { cb([]); return; }
+      sb.from('shorts').select('id,media_url,caption,created_at,view_count,user_id').in('id', ids).then(function (r) {
+        if (r.error || !r.data || !r.data.length) { cb([]); return; }
+        var authorIds = []; r.data.forEach(function (row) { if (row.user_id && row.user_id !== uid && authorIds.indexOf(row.user_id) === -1) authorIds.push(row.user_id); });
+        function finish(profMap) {
+          cb(r.data.filter(function (row) { return row.user_id !== uid; }).map(function (row) {
+            var p = profMap[row.user_id] || {};
+            return { id: row.id, url: row.media_url, title: row.caption || 'شورت', t: Date.parse(row.created_at), view_count: row.view_count || 0, authorId: row.user_id, authorName: p.name || p.username || 'مستخدم', authorHandle: p.username || '', authorAvatar: p.avatar_url || '', authorVerified: !!p.verified };
+          }));
+        }
+        if (authorIds.length) sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', authorIds).then(function (pr) { var pm = {}; (pr.data || []).forEach(function (p) { pm[p.id] = p; }); finish(pm); }).catch(function () { finish({}); });
+        else finish({});
+      }).catch(function () { cb([]); });
+    }
+    sb.from('reposts').select('content_id').eq('content_type', 'short').eq('user_id', uid).then(function (r) {
+      if (r.error || !r.data) { cb([]); return; }
+      afterIds(r.data.map(function (x) { return x.content_id; }).filter(function (x) { return x != null; }));
+    }).catch(function () { cb([]); });
+  }
   function syncMyShortsFromServer() {
     if (!sb || !window.authUser) return;
     var gen = ACCT_GEN, uid = window.authUser.id;
@@ -11010,8 +11036,16 @@ window.addEventListener('pageshow', function (e) {
       MY_SH.length = 0;
       /* لازم نحط c (أعداد الإعجاب/التعليق/..) فاضية بالصفر من البداية، وإلا دالة cnts() اللي مبنية للمحتوى
          الوهمي تشوفها غير موجودة وتولّد أرقام وهمية ضخمة (آلاف الإعجابات) بدل الصفر الحقيقي. */
-      rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة', c: { like: 0, cm: 0, rp: 0, sh: 0 }, liked: false }); });
+      rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة', c: { like: 0, cm: 0, rp: 0, sh: 0 }, liked: false, t: s.t }); });
       try { renderMyShorts(); } catch (e) {}
+      loadMyRepostedShorts(uid, function (reps) {
+        if (gen !== ACCT_GEN || !window.authUser || window.authUser.id !== uid || !reps.length) return;
+        reps.forEach(function (s, k) {
+          MY_SH.push({ mine: false, repost: true, real: true, id: s.id, ai: 0, by: [s.authorName, s.authorHandle, 0], avatarUrl: s.authorAvatar, verified: s.authorVerified, uid: s.authorId, title: s.title, seed: 5900 + k * 7, url: s.url, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة', c: { like: 0, cm: 0, rp: 0, sh: 0 }, liked: false, t: s.t });
+        });
+        MY_SH.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
+        try { renderMyShorts(); } catch (e) {}
+      });
     });
   }
   /* ضغط الفيديو داخل المتصفح قبل الرفع (بدون أي مكتبة خارجية): يعيد تسجيل الفيديو بمعدل بت أقل
@@ -11702,7 +11736,11 @@ window.addEventListener('pageshow', function (e) {
       t.appendChild(art);
       t.insertAdjacentHTML('beforeend', '<span class="sh-v">' + DOVE_SM + '<b></b></span><span class="sh-i"><i></i></span>');
       t.querySelector('.sh-v b').textContent = it.meta.replace(' مشاهدة', '');
-      if (it.id && sb && window.authUser) {
+      if (it.repost) {
+        var rpTag = el('span', 'sh-rp', '<i class="ai ai-repost"></i><span>' + (it.by && it.by[0] ? 'أعدت نشره · ' + it.by[0] : 'أعدت نشره') + '</span>');
+        t.appendChild(rpTag);
+      }
+      if (it.id && sb && window.authUser && !it.repost) {
         var mo = el('span', 'sh-mo', '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>');
         mo.setAttribute('role', 'button'); mo.setAttribute('aria-label', 'إعدادات الشورت');
         mo.addEventListener('click', function (e) {
