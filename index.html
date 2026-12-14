@@ -4740,146 +4740,6 @@ body.sp-off #v-spot { display: none !important; }
 </div>
 
 <script>
-/* ===== يوتيوب (المرحلة 5): الفيديو يُحفظ كـ yt:المعرّف ويشتغل داخل مشغلنا ===== */
-(function () {
-  try {
-    var ID_RE = /^yt:([A-Za-z0-9_-]{11})/;
-    function ytId(u) { var m = ID_RE.exec(String(u || '')); return m ? m[1] : null; }
-    function thumb(id) { return 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'; }
-
-    /* أي <video> ينعطيه رابط yt: ما يحمّل ملف، يعرض صورة الغلاف بس (والمشغل الحقيقي يركّب عند الفتح) */
-    var sd = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
-    if (sd && sd.set) {
-      Object.defineProperty(HTMLMediaElement.prototype, 'src', {
-        configurable: true, enumerable: sd.enumerable,
-        get: function () { return this.__ytSrc || sd.get.call(this); },
-        set: function (v) {
-          var id = ytId(v);
-          if (id) { this.__yt = id; this.__ytSrc = String(v); try { this.poster = thumb(id); } catch (e) {} return; }
-          this.__yt = null; this.__ytSrc = null; sd.set.call(this, v);
-        }
-      });
-    }
-
-    var apiP = null;
-    function loadApi() {
-      if (apiP) return apiP;
-      apiP = new Promise(function (res, rej) {
-        if (window.YT && window.YT.Player) { res(); return; }
-        var prev = window.onYouTubeIframeAPIReady;
-        window.onYouTubeIframeAPIReady = function () { try { if (prev) prev(); } catch (e) {} res(); };
-        var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
-        s.onerror = function () { apiP = null; rej(new Error('yt api')); };
-        document.head.appendChild(s);
-        setTimeout(function () { if (!(window.YT && window.YT.Player)) { apiP = null; rej(new Error('yt timeout')); } }, 20000);
-      });
-      return apiP;
-    }
-
-    function mount(vv, parent) {
-      var id = vv && vv.__yt; if (!id || vv.__ytMounted || !parent) return false;
-      vv.__ytMounted = true;
-      var m0 = !!vv.muted, loop0 = !!vv.loop, rate0 = vv.playbackRate || 1;
-      var box = document.createElement('div');
-      box.className = (vv.className ? vv.className + ' ' : '') + 'yw-yt';
-      box.style.cssText = vv.style.cssText || '';
-      box.style.overflow = 'hidden'; box.style.background = '#000';
-      var cover = document.createElement('div');
-      cover.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;background:#000 center/cover no-repeat url(' + thumb(id) + ');pointer-events:none;z-index:2';
-      box.appendChild(cover);
-      vv.style.display = 'none';
-      parent.insertBefore(box, vv.nextSibling);
-      try {
-        var cs = getComputedStyle(box);
-        if (cs.position === 'static') box.style.position = 'relative';
-        if (!parseFloat(cs.width)) box.style.width = '100%';
-        if (!parseFloat(cs.height)) box.style.height = '100%';
-      } catch (e) {}
-
-      var P = null, ready = false, state = -1, want = false, muted = m0, loop = loop0, rate = rate0, failed = false, poll = null, readyCbs = [];
-      function emit(n) { try { vv.dispatchEvent(new Event(n)); } catch (e) {} }
-      function afterReady(f) { if (ready) f(); else readyCbs.push(f); }
-      function cleanup() { clearInterval(poll); poll = null; try { if (P && P.destroy) P.destroy(); } catch (e) {} }
-      function showCover(on) { cover.style.display = on ? 'block' : 'none'; }
-      function dur() { try { var d = P.getDuration(); return d > 0 ? d : NaN; } catch (e) { return NaN; } }
-
-      Object.defineProperties(vv, {
-        paused: { configurable: true, get: function () { return state !== 1 && state !== 3; } },
-        ended: { configurable: true, get: function () { return state === 0; } },
-        muted: { configurable: true, get: function () { return muted; }, set: function (v) { muted = !!v; afterReady(function () { try { if (muted) P.mute(); else P.unMute(); } catch (e) {} }); } },
-        loop: { configurable: true, get: function () { return loop; }, set: function (v) { loop = !!v; } },
-        playbackRate: { configurable: true, get: function () { return rate; }, set: function (v) { rate = +v || 1; afterReady(function () { try { P.setPlaybackRate(rate); } catch (e) {} }); } },
-        currentTime: { configurable: true, get: function () { try { return ready ? P.getCurrentTime() : 0; } catch (e) { return 0; } }, set: function (t) { afterReady(function () { try { P.seekTo(+t || 0, true); } catch (e) {} }); } },
-        duration: { configurable: true, get: function () { return ready ? dur() : NaN; } },
-        readyState: { configurable: true, get: function () { return ready ? 4 : 0; } },
-        videoWidth: { configurable: true, get: function () { return 0; } },
-        videoHeight: { configurable: true, get: function () { return 0; } }
-      });
-      vv.play = function () {
-        want = true;
-        return new Promise(function (res, rej) {
-          if (failed) { rej(new Error('yt failed')); return; }
-          afterReady(function () {
-            try { if (muted) P.mute(); else P.unMute(); P.playVideo(); } catch (e) {}
-            var t = 0, iv = setInterval(function () {
-              t += 100;
-              if (state === 1 || state === 3) { clearInterval(iv); res(); }
-              else if (failed || !want) { clearInterval(iv); rej(new Error('yt stopped')); }
-              else if (t >= 1500) { clearInterval(iv); rej(new Error('NotAllowedError')); }
-            }, 100);
-          });
-          if (failed) rej(new Error('yt failed'));
-        });
-      };
-      vv.pause = function () { want = false; if (ready) { try { P.pauseVideo(); } catch (e) {} } };
-      vv.load = function () {};
-
-      function onState(e) {
-        var s = e && e.data; var prev = state; state = s;
-        if (s === 1) { showCover(false); if (prev !== 1) { emit('play'); emit('playing'); } if (!isNaN(dur())) emit('loadedmetadata'); }
-        else if (s === 3) { showCover(false); emit('waiting'); }
-        else if (s === 2) { emit('pause'); }
-        else if (s === 0) {
-          if (loop) { try { P.seekTo(0, true); P.playVideo(); } catch (x) {} }
-          else { showCover(true); emit('ended'); }
-        }
-        else if (s === 5 || s === -1) { showCover(true); }
-      }
-      function connected(f, n) { if (box.isConnected) f(); else if (n > 0) setTimeout(function () { connected(f, n - 1); }, 100); }
-      loadApi().then(function () {
-        connected(function () {
-          var tgt = document.createElement('div'); tgt.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
-          box.insertBefore(tgt, cover);
-          P = new window.YT.Player(tgt, {
-            width: '100%', height: '100%', videoId: id,
-            playerVars: { controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3, enablejsapi: 1, origin: location.origin },
-            events: {
-              onReady: function () {
-                ready = true;
-                try { var f = box.querySelector('iframe'); if (f) { f.style.pointerEvents = 'none'; f.style.border = '0'; f.setAttribute('tabindex', '-1'); f.setAttribute('title', ''); } } catch (e) {}
-                try { if (muted) P.mute(); else P.unMute(); P.setPlaybackRate(rate); } catch (e) {}
-                var cbs = readyCbs; readyCbs = []; cbs.forEach(function (c) { try { c(); } catch (e) {} });
-                if (!isNaN(dur())) emit('loadedmetadata');
-                poll = setInterval(function () {
-                  if (!box.isConnected) { cleanup(); return; }
-                  if (state === 1) emit('timeupdate');
-                  if (isNaN(vv.__dN) && !isNaN(dur())) { vv.__dN = dur(); emit('loadedmetadata'); }
-                }, 250);
-              },
-              onStateChange: onState,
-              onError: function () { failed = true; showCover(true); emit('error'); }
-            }
-          });
-        }, 100);
-      }).catch(function () { failed = true; showCover(true); emit('error'); });
-      return true;
-    }
-
-    window.YW_YT = { id: ytId, thumb: thumb, mount: mount };
-  } catch (e) { /* لو صار خطأ الموقع يكمل عادي */ }
-})();
-</script>
-<script>
 /* ===== حماية XSS (المرحلة 1): تنظيف أي HTML قبل ما ينحط في الصفحة ===== */
 (function () {
   try {
@@ -4901,7 +4761,6 @@ body.sp-off #v-spot { display: none !important; }
         var tag = String(n.nodeName).toUpperCase();
         if (DROP[tag]) { node.removeChild(n); continue; }
         if ((tag === 'ANIMATE' || tag === 'SET') && /^(href|xlink:href|on)/i.test(n.getAttribute('attributeName') || '')) { node.removeChild(n); continue; }
-        if (tag === 'VIDEO' && window.YW_YT) { var yid = window.YW_YT.id(n.getAttribute('src')); if (yid) { n.removeAttribute('src'); n.setAttribute('poster', window.YW_YT.thumb(yid)); } }
         var attrs = Array.prototype.slice.call(n.attributes);
         for (var j = 0; j < attrs.length; j++) {
           var nm = attrs[j].name.toLowerCase();
@@ -5687,8 +5546,6 @@ window.addEventListener('pageshow', function (e) {
     try {
       if (!url || !sb) return;
       if (String(url).indexOf(R2_PUBLIC + '/') === 0) { sb.functions.invoke('r2-sign', { body: { action: 'delete', url: String(url) } }).then(function () {}, function () {}); return; }
-      var yid = window.YW_YT && window.YW_YT.id(url);
-      if (yid) { sb.functions.invoke('youtube-upload', { body: { action: 'delete', id: yid } }).then(function () {}, function () {}); return; }
       var path = mediaPathOf(url);
       if (path) mediaStore().remove([path]).then(function () {}, function () {});
     } catch (e) {}
@@ -11105,26 +10962,55 @@ window.addEventListener('pageshow', function (e) {
       try { renderMyShorts(); } catch (e) {}
     });
   }
-  var YT_OFF = false;
-  function ytUpload(blob, title) {
-    if (YT_OFF || !sb || !sb.functions) return Promise.resolve(null);
-    var mime = (blob.type && blob.type.indexOf('video/') === 0) ? blob.type : 'video/mp4';
-    return sb.functions.invoke('youtube-upload', { body: { action: 'init', size: blob.size, mime: mime, title: String(title || '').slice(0, 90) } }).then(function (r) {
-      if (r.error || !r.data || !r.data.uploadUrl) { YT_OFF = true; return null; }
-      return fetch(r.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': mime }, body: blob }).then(function (res) {
-        if (!res.ok) throw new Error('put ' + res.status);
-        return res.json();
-      }).then(function (j) {
-        if (!j || !j.id) throw new Error('no id');
-        return sb.functions.invoke('youtube-upload', { body: { action: 'finalize', id: j.id } }).then(function (f) {
-          if (f.error || !f.data || !f.data.ok) { if (f.data && f.data.reason === 'private') YT_OFF = true; return null; }
-          return j.id;
+  /* ضغط الفيديو داخل المتصفح قبل الرفع (بدون أي مكتبة خارجية): يعيد تسجيل الفيديو بمعدل بت أقل
+     عشان يصغر حجم الملف. لو المتصفح ما يدعم هذا، أو صار أي خطأ، يرجع الملف الأصلي بدون تغيير —
+     ما يوقف الرفع أبدًا. */
+  function compressVideoBlob(blob, opts) {
+    opts = opts || {};
+    var vBitrate = opts.videoBitsPerSecond || 1200000, aBitrate = opts.audioBitsPerSecond || 96000;
+    var hardTimeout = opts.timeoutMs || 120000;
+    return new Promise(function (resolve) {
+      try {
+        if (typeof MediaRecorder === 'undefined' || !document.createElement('video').captureStream) { resolve(blob); return; }
+        var mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].filter(function (m) {
+          try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; }
+        })[0];
+        if (!mime) { resolve(blob); return; }
+        var url = URL.createObjectURL(blob);
+        var v = document.createElement('video');
+        v.src = url; v.muted = false; v.volume = 0; v.playsInline = true; v.preload = 'auto';
+        var done = false, timer = null;
+        function finish(result) {
+          if (done) return; done = true;
+          clearTimeout(timer);
+          try { URL.revokeObjectURL(url); } catch (e) {}
+          try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+          resolve(result);
+        }
+        timer = setTimeout(function () { finish(blob); }, hardTimeout);
+        v.addEventListener('error', function () { finish(blob); });
+        v.addEventListener('loadedmetadata', function () {
+          try {
+            var stream = v.captureStream ? v.captureStream() : v.mozCaptureStream();
+            var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: vBitrate, audioBitsPerSecond: aBitrate });
+            var chunks = [];
+            rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+            rec.onstop = function () {
+              var out = new Blob(chunks, { type: mime.split(';')[0] });
+              finish((out && out.size > 0 && out.size < blob.size) ? out : blob);
+            };
+            rec.onerror = function () { finish(blob); };
+            v.addEventListener('ended', function () { try { rec.stop(); } catch (e) {} });
+            rec.start();
+            v.play().catch(function () { try { rec.stop(); } catch (e) {} finish(blob); });
+          } catch (e) { finish(blob); }
         });
-      });
-    }).catch(function () { return null; });
+      } catch (e) { resolve(blob); }
+    });
   }
   function syncRealShort(dataUrl, caption, cb) {
-    /* cb(ok, errMsg) اختياري: يعرّف المتصل هل الرفع نجح فعليًا. يجرّب يوتيوب (غير مدرج) أول، ولو ما اشتغل يرفع على سوبابيس */
+    /* cb(ok, errMsg) اختياري: يعرّف المتصل هل الرفع نجح فعليًا. يضغط الفيديو أول (لو المتصفح يدعم)
+       عشان يوفر مساحة، وبعدين يرفعه على R2 (وسوبابيس كخطة بديلة لو R2 تعطل) */
     if (!sb || !window.authUser || !dataUrl) { if (cb) cb(false, 'لا يوجد اتصال'); return; }
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
       if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); if (cb) cb(false, 'too big'); return; }
@@ -11134,10 +11020,11 @@ window.addEventListener('pageshow', function (e) {
           else { syncMyShortsFromServer(); if (cb) cb(true); }
         });
       }
-      return ytUpload(blob, caption).then(function (ytid) {
-        if (ytid) return saveRow('yt:' + ytid);
-        var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.mp4';
-        return mediaStore().upload(path, blob, { contentType: 'video/mp4', cacheControl: '31536000' }).then(function (up) {
+      return compressVideoBlob(blob).then(function (outBlob) {
+        outBlob = outBlob || blob;
+        var ct = outBlob.type || 'video/mp4', ext = ct.indexOf('webm') >= 0 ? 'webm' : 'mp4';
+        var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.' + ext;
+        return mediaStore().upload(path, outBlob, { contentType: ct, cacheControl: '31536000' }).then(function (up) {
           if (up.error) { toast('تعذر رفع الشورت: ' + up.error.message); if (cb) cb(false, up.error.message); return; }
           var pub = mediaStore().getPublicUrl(path);
           return saveRow(pub.data.publicUrl);
@@ -11183,10 +11070,11 @@ window.addEventListener('pageshow', function (e) {
           else { toast('✓ انضاف الفيديو للسيرفر'); syncMyVideosFromServer(); }
         });
       }
-      return ytUpload(blob, title).then(function (ytid) {
-        if (ytid) return saveRow('yt:' + ytid);
-        var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.mp4';
-        return mediaStore().upload(path, blob, { contentType: 'video/mp4', cacheControl: '31536000' }).then(function (up) {
+      return compressVideoBlob(blob).then(function (outBlob) {
+        outBlob = outBlob || blob;
+        var ct = outBlob.type || 'video/mp4', ext = ct.indexOf('webm') >= 0 ? 'webm' : 'mp4';
+        var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.' + ext;
+        return mediaStore().upload(path, outBlob, { contentType: ct, cacheControl: '31536000' }).then(function (up) {
           if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); return; }
           var pub = mediaStore().getPublicUrl(path);
           return saveRow(pub.data.publicUrl);
@@ -16358,7 +16246,7 @@ window.addEventListener('pageshow', function (e) {
         /* نمنع أي واجهة تحكم أصلية من المتصفح/النظام (AirPlay، تحميل، تشغيل عن بُعد) تظهر فوق الفيديو —
            ممكن تبين كنقطة/أيقونة صغيرة غريبة فوق الفيديو مالها علاقة بتصميمنا. */
         vv.controls = false; vv.setAttribute('controlsList', 'nodownload noremoteplayback nofullscreen'); vv.setAttribute('disableRemotePlayback', ''); vv.setAttribute('x-webkit-airplay', 'deny'); vv.disableRemotePlayback = true;
-        n.querySelector('.art').appendChild(vv); try { if (vv.__yt && window.YW_YT) window.YW_YT.mount(vv, n.querySelector('.art')); } catch (e) {}
+        n.querySelector('.art').appendChild(vv);
       }
       n.querySelector('.shv-t').textContent = it.title;
       n.querySelector('.shv-v span').textContent = it.meta;
@@ -16625,7 +16513,7 @@ window.addEventListener('pageshow', function (e) {
       vv.addEventListener('timeupdate', function () { if (!VP.drag && vv.duration) { VP.t = vv.currentTime; VP.dur = vv.duration; vpPaint(); } });
       vv.addEventListener('loadedmetadata', function () { if (isFinite(vv.duration)) { VP.dur = vv.duration; vpPaint(); } if (VP.fs) vpRot(); });
       vv.addEventListener('ended', vpEnded);
-      $('vdp-art').appendChild(vv); vdpVid = vv; try { if (vv.__yt && window.YW_YT) window.YW_YT.mount(vv, $('vdp-art')); } catch (e) {}
+      $('vdp-art').appendChild(vv); vdpVid = vv;
     }
     var body = $('vdp-body'); body.innerHTML = '';
     var tt = el('div', 'vdp-tt', '<h1></h1><button class="vdp-chev" type="button" aria-expanded="false" aria-label="عرض الوصف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>');
