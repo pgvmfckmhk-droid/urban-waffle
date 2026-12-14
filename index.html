@@ -101,6 +101,15 @@ body {
      داخل الشورت وتوديك لصفحة ثانية في التطبيق وكأنك ضغطت على تبويب، بدون ما يوقف الفيديو أو صوته. */
   overscroll-behavior-x: none;
   touch-action: pan-y;
+  /* نمنع تحديد/تظليل النص بكل الموقع (الظهور وكأنه "نسخ") — ما عدا خانات الكتابة نفسها تحت */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, [contenteditable], [contenteditable] * {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 button, input, textarea { font: inherit; color: inherit; }
 /* منع تكبير الصفحة تلقائياً لما تركّز على خانة كتابة (الجوال يكبّر لو الخط أقل من 16px)، ومنع تكبير الضغط المزدوج */
@@ -2089,6 +2098,9 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .shv-v svg { width: 18px; height: 18px; }
 .shv-v .dv-h { fill: #fff; } .shv-v .dv-e { fill: #18181B; } .shv-v .dv-p { fill: #fff; } .shv-v .dv-l { fill: none; stroke: #18181B; stroke-width: 1.3; stroke-linecap: round; }
 .shv-rail { position: absolute; z-index: 3; left: 12px; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); width: 58px; padding: 6px 0; display: grid; border-radius: 29px; background: rgba(12,12,14,.4); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+/* زر "..." (المزيد/الإبلاغ): نفس عمود الأيقونات اليسار، تحتها */
+.shv-more { position: absolute; z-index: 3; left: 12px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: 58px; display: flex; justify-content: center; }
+.shell[dir="ltr"] .shv-more { left: auto; right: 12px; }
 .shr-b { appearance: none; border: 0; background: none; color: #fff; font: inherit; font-size: 11px; display: grid; justify-items: center; gap: 1px; padding: 8px 0 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .shr-b + .shr-b { position: relative; }
 .shr-b + .shr-b::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: rgba(255,255,255,.12); }
@@ -6253,7 +6265,30 @@ window.addEventListener('pageshow', function (e) {
         finish([]); return;
       }
       if (!q) { REAL_X_OFF[key] += r.data.length; if (r.data.length < limit) REAL_X_DONE[key] = true; }
-      finish(r.data.map(function (row, i) { return mapExploreRow(row, startOff + i); }));
+      var rows = r.data;
+      /* صور البروفايل اللي ترجع مع explore_feed أحياناً تكون فاضية (دالة الاستكشاف بالسيرفر ما تجيبها صح
+         لكل الحالات). عشان الصورة تطلع صح بكل مكان بالموقع (مو بس داخل بروفايل الشخص نفسه)، نجيب صور
+         البروفايل الحقيقية من جدول profiles مباشرة ونعوّض بيها أي صورة فاضية راجعة من الاستكشاف. */
+      var uids = [];
+      rows.forEach(function (row) { if (row.user_id && uids.indexOf(row.user_id) === -1) uids.push(row.user_id); });
+      function done2(profMap) {
+        rows.forEach(function (row) {
+          var p = profMap[row.user_id];
+          if (p) {
+            if (p.avatar_url) row.author_avatar = p.avatar_url;
+            if (p.name) row.author_name = p.name;
+            if (p.username) row.author_username = p.username;
+            if (typeof p.verified !== 'undefined') row.author_verified = !!p.verified;
+          }
+        });
+        finish(rows.map(function (row, i) { return mapExploreRow(row, startOff + i); }));
+      }
+      if (uids.length) {
+        sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', uids).then(function (pr) {
+          var profMap = {}; (pr.data || []).forEach(function (p) { profMap[p.id] = p; });
+          done2(profMap);
+        }).catch(function () { done2({}); });
+      } else { done2({}); }
     }).catch(function (e) {
       clearTimeout(guardTimer);
       if (!EXPLORE_ERR_SHOWN) { EXPLORE_ERR_SHOWN = true; toast('تعذر تحميل الاستكشاف: ' + (e && e.message ? e.message : 'خطأ اتصال')); }
@@ -6372,7 +6407,17 @@ window.addEventListener('pageshow', function (e) {
       if (au) { if (!personByHandle(p.by[1])) { toast('الحساب غير متاح'); return; } upfEl.style.zIndex = '40'; openUpf(p.by[1]); upfEl.style.bottom = '0px'; return; }
       if (rb) {
         var a = rb.getAttribute('data-a');
-        if (a === 'add') { var q = personByHandle(p.by[1]) || [p.by[0], p.by[1], p.ai]; setFollow(q, true); toast('تمت إضافة ' + q[0]); repaintAll(); }
+        if (a === 'add') {
+          var realUid2 = p.uid || p.authorId;
+          if (p.id && realUid2 && sb && window.authUser && realUid2 !== window.authUser.id) {
+            if (!window.authUser) { window.requireAuth(); return; }
+            FOL[p.by[1]] = true; repaintAll();
+            sb.from('follows').insert({ follower_id: window.authUser.id, following_id: realUid2 }).then(function (r) {
+              if (r.error) { FOL[p.by[1]] = false; repaintAll(); toast('تعذر الإضافة: ' + r.error.message); return; }
+              toast('تمت إضافة ' + p.by[0]); notifyUser(realUid2, 'follow', 'بدأ يتابعك');
+            }).catch(function () { FOL[p.by[1]] = false; repaintAll(); toast('تعذر الإضافة'); });
+          } else { var q = personByHandle(p.by[1]) || [p.by[0], p.by[1], p.ai]; setFollow(q, true); toast('تمت إضافة ' + q[0]); repaintAll(); }
+        }
         else if (a === 'like') { p.liked = !p.liked; paint(); }
         else if (a === 'rp') { p.rp = !p.rp; paint(); if (p.rp) toast('أُعيد نشره في حسابك'); }
         else if (a === 'cm') openShc(p, paint);
@@ -9395,6 +9440,13 @@ window.addEventListener('pageshow', function (e) {
        كان يصير في مشكلة "Short SYW تلصق في live". */
     if (id === 'info' && prevPage !== 'info' && navIntent) { var _w = window.__sywWant; window.__sywWant = null; sywSet(_w || 'shorts'); if (typeof window.__sywRefreshIfNeeded === 'function') window.__sywRefreshIfNeeded(true); }
     navIntent = false;
+    /* لو طلعنا من صفحة Short SYW لصفحة ثانية (بالتبويبات أو بالسحب)، نوقف أي فيديو شورت شغال فورًا
+       عشان ما يضل يشتغل بالخلفية وصوته مسموع وانت بصفحة ثانية. ولو رجعنا لها، نشغّل اللي المفروض شغال. */
+    if (prevPage === 'info' && id !== 'info') {
+      try { [].forEach.call(document.querySelectorAll('.shv-vid'), function (v) { v.pause(); }); } catch (e) {}
+    } else if (id === 'info' && prevPage !== 'info') {
+      try { if (typeof shvSync === 'function') shvSync(); } catch (e) {}
+    }
     if (id !== 'me' && typeof setMeMode === 'function') { setMeMode(false); if (stOpen) closeSettings(); }
     tabs.forEach(function (t) {
       if (t.getAttribute('data-view') === id) t.setAttribute('aria-current', 'page');
@@ -16240,7 +16292,11 @@ window.addEventListener('pageshow', function (e) {
       n.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) n.querySelector('b').appendChild(vbEl());
       n.querySelector('small').textContent = '@' + it.by[1];
       if (it.mine) setAvatar(n.querySelector('.shv-av'), state.avatar); else if (it.avatarUrl) setAvatar(n.querySelector('.shv-av'), it.avatarUrl);
-      if (!it.mine && it.by[1] !== state.user) n.querySelector('.shv-au').appendChild(moBtn({ kind: 'شورت', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['s' + it.seed] = 1; n.remove(); try { renderAll(true); } catch (e) {} }, afterBlock: closeShv }));
+      if (!it.mine && it.by[1] !== state.user) {
+        var moreWrap = el('div', 'shv-more');
+        moreWrap.appendChild(moBtn({ kind: 'شورت', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['s' + it.seed] = 1; n.remove(); try { renderAll(true); } catch (e) {} }, afterBlock: closeShv }));
+        n.appendChild(moreWrap);
+      }
       if (it.url) {
         var vv = document.createElement('video'); vv.preload = 'metadata'; vv.src = it.url; vv.loop = true; vv.playsInline = true; vv.setAttribute('playsinline', ''); vv.className = 'shv-vid';
         /* نمنع أي واجهة تحكم أصلية من المتصفح/النظام (AirPlay، تحميل، تشغيل عن بُعد) تظهر فوق الفيديو —
@@ -16290,6 +16346,18 @@ window.addEventListener('pageshow', function (e) {
     if (au) { if (it.mine) { closeShv(); var tm = document.querySelector('.tab[data-view="me"]'); if (tm) tm.click(); } else openAuthor(it.by[1]); return; }
     if (ad) {
       if (it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
+      /* لو الشورت حق مستخدم حقيقي (معرّفه uid موجود)، نتابعه فعلياً بقاعدة البيانات، مو بس بالبيانات التجريبية */
+      var realUid = it.uid || it.authorId;
+      if (it.id && realUid && sb && window.authUser) {
+        if (realUid === window.authUser.id) return;
+        FOL[it.by[1]] = true; shvPaint(ix);
+        sb.from('follows').insert({ follower_id: window.authUser.id, following_id: realUid }).then(function (r) {
+          if (r.error) { FOL[it.by[1]] = false; shvPaint(ix); toast('تعذر الإضافة: ' + r.error.message); return; }
+          toast('تمت إضافة ' + it.by[0]);
+          notifyUser(realUid, 'follow', 'بدأ يتابعك');
+        }).catch(function () { FOL[it.by[1]] = false; shvPaint(ix); toast('تعذر الإضافة'); });
+        return;
+      }
       var q = personByHandle(it.by[1]); if (q) { setFollow(q, true); toast('تمت إضافة ' + q[0]); shvItems.forEach(function (o, k) { if (o.by[1] === q[1]) shvPaint(k); }); } return;
     }
     if (rb) {
