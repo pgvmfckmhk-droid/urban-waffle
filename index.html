@@ -386,15 +386,8 @@ button { -webkit-tap-highlight-color: transparent; }
   cursor: pointer;
 }
 .stat + .stat::before { content: none; display: none; }
-.stats { grid-template-columns: 1fr 1fr 1fr 64px; }
-.upf-bdw { appearance: none; border: 0; font: inherit; color: inherit; width: calc(100% - 32px); margin: 16px 16px 0; padding: 12px 14px; border-radius: 18px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; text-align: start; }
-.ubw-t { display: grid; gap: 2px; }
-.ubw-t b { font-weight: 500; font-size: 14.5px; }
-.ubw-t small { color: var(--muted); font-size: 12px; }
-.ubw-r { display: flex; gap: 4px; }
-.ubw-r i { display: block; width: 26px; height: 30px; }
-.ubw-m { align-self: center; margin-inline-start: 4px; font-size: 12px; color: var(--orange); direction: ltr; font-variant-numeric: tabular-nums; }
-.upf-st { grid-template-columns: 1fr 1fr 1fr 64px; }
+.stats { grid-template-columns: 1fr 1fr 1fr; }
+.upf-st { grid-template-columns: 1fr 1fr 1fr; }
 .gs { position: relative; margin-inline-start: auto; margin-inline-end: -4px; width: 100px; height: 48px; flex: none; touch-action: none; }
 .gs[hidden] { display: none; }
 .gs-line { position: absolute; left: 6px; right: 6px; bottom: 5px; height: 2px; border-radius: 1px; background: var(--divider); }
@@ -408,60 +401,6 @@ button { -webkit-tap-highlight-color: transparent; }
 .gs.nudge .gs-k { animation: gsNudge 1.1s ease-in-out .5s 2; }
 @keyframes gsNudge { 50% { transform: translateX(14px); } }
 .gs-k:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; border-radius: 12px; }
-.bd-gift { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; display: grid; justify-items: center; gap: 2px; margin: 0 auto; padding: 4px 18px; border-radius: 16px; cursor: pointer; }
-.bd-gift:active { background: var(--surface-2); }
-.bd-gi { display: block; width: 46px; height: 52px; }
-.gft[hidden] { display: none; }
-.gft { z-index: 36; }
-.gft-p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.7; }
-.gft-g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.gft-t { appearance: none; border: 0; background: var(--surface-2); color: inherit; font: inherit; font-size: 12px; display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--hair); cursor: pointer; }
-.gft-t { position: relative; }
-.gft-t .gft-x { display: none; }
-.gft-t.del .gft-x { display: grid; }
-.gft-t.del { animation: gftWob .5s ease-in-out infinite alternate; }
-@keyframes gftWob { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
-.gft-lg { display: flex; gap: 8px; }
-.gft-lg[hidden], .gft-lg button[hidden] { display: none; }
-.gft-lg button { appearance: none; border: 0; flex: 1; height: 42px; border-radius: 13px; background: none; color: var(--orange); font: inherit; font-size: 13.5px; cursor: pointer; box-shadow: inset 0 0 0 1.4px var(--orange); }
-.gft-lg .gft-lgr { color: var(--muted); box-shadow: inset 0 0 0 1px var(--hair); flex: none; padding: 0 14px; }
-.bd-ring { stroke-width: 2.2; }
-.bd-ring .bd-o { fill: none; }
-.gft-x { position: absolute; top: 6px; inset-inline-end: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hair); cursor: pointer; }
-.gft-x svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-.gft-x:active { color: var(--orange); }
-.gft-up { box-shadow: none; background: none; border: 1.5px dashed var(--orange); color: var(--orange); padding: 10px 4px 8px; }
-.gft-up .gft-i { display: grid; place-items: center; }
-.gft-up svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.gft-nm { height: 44px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--fg); padding: 0 14px; font: inherit; font-size: 16px; box-shadow: inset 0 0 0 1px var(--hair); }
-.gft-nm[hidden], .gft-n[hidden], .gft-s[hidden], .gft-c[hidden] { display: none; }
-.gft-c { border: 0; border-radius: 14px; background: var(--surface-2); color: var(--fg); padding: 11px 14px; font: inherit; font-size: 15px; line-height: 1.6; resize: none; box-shadow: inset 0 0 0 1px var(--hair); }
-.gft-c:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--orange); }
-.gft-nm:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--orange); }
-.gft-t[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--orange); }
-.gft-i { display: block; width: 46px; height: 52px; }
-.gft-n { height: 44px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--fg); padding: 0 14px; font: inherit; font-size: 16px; box-shadow: inset 0 0 0 1px var(--hair); }
-.gft-n:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--orange); }
-.gft-s { appearance: none; border: 0; height: 46px; border-radius: 14px; background: var(--orange); color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
-.gft-s:disabled { opacity: .35; cursor: default; }
-.bdl { display: grid; gap: 4px; padding: 4px 0 48px; }
-.bdr { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 14px; padding: 10px 2px; }
-.bdr-i { width: 52px; height: 58px; display: block; }
-.bdr-t { display: grid; gap: 3px; min-width: 0; }
-.bdr-t b { font-weight: 500; font-size: 15px; }
-.bdr-t small { font-size: 12.5px; color: var(--muted); }
-.bdr-bar { display: block; height: 4px; border-radius: 2px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; margin-top: 4px; }
-.bdr-bar i { display: block; height: 100%; background: var(--muted); border-radius: 2px; }
-.bdr.ok .bdr-bar i { background: var(--orange); }
-.bdr-n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; direction: ltr; }
-.bdr.ok .bdr-n { color: var(--orange); }
-.stat-bd { align-content: center; }
-.bd-i { display: block; width: 44px; height: 50px; }
-.bd-svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
-.bd-svg .bd-r { fill: var(--bg); }
-.bd-svg .dv-h { fill: var(--muted); stroke: none; } .bd-svg .dv-e { fill: var(--bg); stroke: none; } .bd-svg .dv-p { fill: var(--muted); stroke: none; } .bd-svg .dv-l { fill: none; stroke: var(--bg); stroke-width: 1.4; }
-.bd-svg.on { stroke: var(--orange); } .bd-svg.on .dv-h, .bd-svg.on .dv-p { fill: var(--orange); }
-.bd-svg.off { opacity: .45; }
 .stat:active { background: var(--surface-2); }
 .stat:focus-visible { outline: 3px solid var(--fg); outline-offset: -3px; }
 .stat .num { font-size: 18px; font-weight: 400; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -868,7 +807,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .gb[hidden] { display: none; } #pre-mu.gb.on { background: var(--orange); color: #fff; }
 .pre-top { position: absolute; inset: calc(14px + env(safe-area-inset-top, 0px)) 16px auto; display: flex; justify-content: space-between; z-index: 2; }
 .pre-bot { position: absolute; inset: auto 0 0; z-index: 2; padding: 56px 16px calc(18px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; background: linear-gradient(to top, rgba(0,0,0,0.78), rgba(0,0,0,0)); }
-/* شريط الإرسال: نفس شريط أوسمة الإهداء (100×48) والطير بدل الوسام */
+/* شريط الإرسال: شريط سحب (100×48) */
 .pre .gs { margin: 6px auto 0; width: 100px; height: 48px; }
 .pre .gs-line { background: rgba(255,255,255,.3); }
 .pre .gs-end { background: transparent; box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
@@ -2314,7 +2253,7 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .view:not(.has-q) #syw-shorts-sec { display: none; }
 .shv.emb { position: absolute; inset: 0; z-index: auto; animation: none; }
 .shv.emb .shv-top { display: none; }
-.bgq[hidden], .crt[hidden], .pin[hidden] { display: none; }
+.pin[hidden] { display: none; }
 .pin-pad[hidden], .pin-mg[hidden], .pin-dots[hidden] { display: none; }
 .pl { position: relative; display: block; width: 1em; height: 1em; color: var(--muted); transition: color .5s ease; flex: none; }
 .pl.on { color: #A9511F; }
@@ -2351,78 +2290,6 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .pin-mg { margin-top: auto; align-self: stretch; padding: 0 20px calc(22px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px; }
 .pin-mg button { appearance: none; border: 0; height: 52px; border-radius: 16px; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; background: var(--surface-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--hair); }
 .pin-mg .pin-off { background: none; color: var(--orange); box-shadow: inset 0 0 0 1.4px var(--orange); }
-.crt { z-index: 37; }
-.crt-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 18px 28px; }
-.crt-card { position: relative; padding: 30px 22px 22px; border-radius: 26px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--divider), 0 14px 40px rgba(0,0,0,.07); text-align: center; display: grid; gap: 12px; justify-items: center; }
-.crt-card::before { content: ""; position: absolute; inset: 9px; border-radius: 19px; box-shadow: inset 0 0 0 1.5px var(--orange); pointer-events: none; }
-.crt-c { position: absolute; width: 9px; height: 9px; background: var(--orange); transform: rotate(45deg); }
-.crt-c:nth-of-type(1) { top: 4.5px; inset-inline-start: calc(50% - 4.5px); } .crt-c:nth-of-type(2) { bottom: 4.5px; inset-inline-start: calc(50% - 4.5px); }
-.crt-c:nth-of-type(3) { top: calc(50% - 4.5px); inset-inline-start: 4.5px; } .crt-c:nth-of-type(4) { top: calc(50% - 4.5px); inset-inline-end: 4.5px; }
-.crt-k { font-size: 12px; letter-spacing: .18em; color: var(--orange); margin: 6px 0 0; }
-.crt-hero { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
-.crt-hero::before, .crt-hero::after { content: ""; position: absolute; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--hair); }
-.crt-hero::before { inset: 0; } .crt-hero::after { inset: 16px; box-shadow: inset 0 0 0 1px var(--divider); }
-.crt-hero .bd-svg { position: relative; width: 84px; height: 84px; } .crt-hero .bd-svg:not(.bd-ring) { height: 96px; }
-.crt-nm { margin: 0; font-size: 24px; font-weight: 600; text-wrap: balance; }
-.crt-to { font-size: 12.5px; color: var(--muted); margin: 4px 0 -4px; }
-.crt-rc { margin: 0; font-size: 19px; font-weight: 600; }
-.crt-tx { margin: 0; font-size: 15.5px; line-height: 1.9; color: var(--fg); text-wrap: pretty; max-width: 30ch; }
-.crt-dv { width: 100%; display: flex; align-items: center; gap: 10px; color: var(--divider); margin: 4px 0; }
-.crt-dv::before, .crt-dv::after { content: ""; flex: 1; height: 1px; background: currentColor; }
-.crt-dv i { width: 8px; height: 8px; background: var(--orange); transform: rotate(45deg); }
-.crt-ft { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: start; }
-.crt-ft > div { display: grid; gap: 5px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); min-width: 0; }
-.crt-ft > div.lnk { cursor: pointer; } .crt-ft > div.lnk:active { background: var(--hair); }
-.crt-ft > div.lnk small::after { content: ' ‹'; color: var(--orange); }
-.crt-ft small { font-size: 11.5px; color: var(--muted); }
-.crt-ft b { font-weight: 500; font-size: 14px; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.crt-ft b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crt-av { flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; display: block; box-shadow: 0 0 0 1px var(--hair); }
-.crt-av svg, .crt-av img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.crt-no { font-size: 11.5px; color: var(--muted); direction: ltr; letter-spacing: .08em; margin-top: 2px; }
-.crt-st { font-size: 12px; border-radius: 999px; padding: 3px 12px; color: var(--orange); box-shadow: inset 0 0 0 1.2px var(--orange); }
-.crt-st.no { color: var(--muted); box-shadow: inset 0 0 0 1px var(--hair); }
-.bdl-empty { display: grid; justify-items: center; gap: 6px; padding: 48px 20px; text-align: center; }
-.bdl-empty span { width: 72px; height: 80px; display: block; margin-bottom: 8px; }
-.bdl-empty small { color: var(--muted); font-size: 13px; line-height: 1.7; max-width: 26ch; }
-.bdl-hint { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
-.bdr.gift { cursor: pointer; border-radius: 16px; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; padding-inline: 8px; }
-.bdr.gift:active { background: var(--surface-2); }
-.bdr.gift.lift { position: relative; z-index: 6; transition: none; background: var(--bg); box-shadow: 0 12px 30px rgba(0,0,0,.16), inset 0 0 0 1.4px var(--orange); touch-action: none; }
-.bdr.pend .bdr-n { color: var(--muted); }
-.bdr.pop .bdr-i { animation: bdPop .5s cubic-bezier(.3,1.6,.5,1); }
-.bdr.pop { background: var(--surface-2); }
-@keyframes bdPop { 0% { transform: scale(.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
-.bgq[hidden] { display: none; }
-.bgq-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 20px 16px; display: grid; gap: 18px; align-content: start; justify-items: center; text-align: center; }
-.bgq-hero { position: relative; width: 220px; height: 220px; display: grid; place-items: center; margin-top: 6px; }
-.bgq-hero::before, .bgq-hero::after { content: ""; position: absolute; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--hair); }
-.bgq-hero::before { inset: 0; } .bgq-hero::after { inset: 26px; box-shadow: inset 0 0 0 1px var(--divider); }
-.bgq-hero .bd-svg { position: relative; width: 132px; height: 132px; }
-.bgq-hero .bd-svg:not(.bd-ring) { height: 150px; }
-.bgq-kick { font-size: 13px; color: var(--muted); margin: 0; }
-.bgq-name { margin: 0; font-size: 24px; font-weight: 600; text-wrap: balance; }
-.bgq-from { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); font-size: 14px; }
-.bgq-av { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: block; background: var(--bg); box-shadow: 0 0 0 1px var(--hair); }
-.bgq-av svg, .bgq-av img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.bgq-co { font-size: 11px; color: var(--orange); box-shadow: inset 0 0 0 1.2px var(--orange); border-radius: 999px; padding: 1px 8px; }
-.bgq-msg { width: 100%; text-align: start; padding: 14px 16px; border-radius: 20px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); display: grid; gap: 6px; }
-.bgq-msg small { color: var(--muted); font-size: 12px; }
-.bgq-msg p { margin: 0; font-size: 15.5px; line-height: 1.8; text-wrap: pretty; }
-.bgq-st { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 16px; font-size: 14px; }
-.bgq-st.ok { color: var(--orange); box-shadow: inset 0 0 0 1.4px var(--orange); }
-.bgq-st.no { color: var(--muted); box-shadow: inset 0 0 0 1px var(--hair); }
-.bgq-st svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.bgq-act { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
-.bgq-act:empty { display: none; }
-.bgq-act button { appearance: none; border: 0; height: 50px; border-radius: 16px; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; }
-.bgq-yes { background: var(--orange); color: #fff; }
-.bgq-no { background: none; color: var(--fg); box-shadow: inset 0 0 0 1.4px var(--divider); }
-.n-bd svg { width: 34px; height: 36px; stroke-width: 2.4; }
-.n-pend { width: fit-content; font-size: 11px; color: var(--orange); box-shadow: inset 0 0 0 1.2px var(--orange); border-radius: 999px; padding: 1px 9px; }
-.att.bdg .att-art { aspect-ratio: 5 / 3; background: var(--bg); box-shadow: inset 0 0 0 1px var(--hair); display: grid; place-items: center; }
-.att-bd { display: block; width: 78px; height: 78px; }
-.att-bd svg { width: 100%; height: 100%; }
 .shs[hidden] { display: none; }
 .shs-sheet { position: relative; width: 100%; max-height: 86%; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); border-radius: 26px 26px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); animation: shcUp .26s ease-out; }
 .shs-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 18px; display: grid; gap: 12px; }
@@ -4118,7 +3985,6 @@ body.sp-off #v-spot { display: none !important; }
           <button class="stat" data-panel="following" aria-haspopup="dialog"><span class="num" id="o-following">0</span><span class="lbl">مشترك</span></button>
           <button class="stat" data-panel="followers" aria-haspopup="dialog"><span class="num" id="o-followers">0</span><span class="lbl">مشتركين</span></button>
           <button class="stat" data-panel="inter" aria-haspopup="dialog"><span class="num" id="o-inter">0</span><span class="lbl">التفاعلات</span></button>
-          <button class="stat stat-bd" data-panel="badges" aria-haspopup="dialog" aria-label="الأوسمة"><span class="bd-i" id="o-bd"></span></button>
         </div>
         <p class="bio" id="o-bio"></p>
 
@@ -4316,7 +4182,6 @@ body.sp-off #v-spot { display: none !important; }
           <h2 id="p-title"></h2>
           <p class="sub" id="p-sub"></p>
         </div>
-        <div class="gs" id="p-gs" hidden dir="ltr" role="group" aria-label="اسحب لفتح أوسمة الإهداء"><span class="gs-line"></span><span class="gs-fill"></span><span class="gs-end"></span><button class="gs-k" type="button" aria-label="أوسمة الإهداء، اسحب لليمين أو اضغط"></button></div>
         <button class="close" id="p-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="sheet-body" id="p-body"></div>
@@ -4430,19 +4295,6 @@ body.sp-off #v-spot { display: none !important; }
       <p class="nbp-hint" id="nbp-hint"></p>
       <div class="usr-body" id="nbp-body"></div>
     </div>
-  </div>
-
-  <!-- شهادة وسام -->
-  <div class="pvw crt" id="crt" hidden role="dialog" aria-modal="true" aria-label="شهادة وسام">
-    <header class="pvw-top"><button class="m-round" id="crt-back" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><span class="pvw-k">شهادة وسام</span></header>
-    <div class="crt-body" id="crt-body"></div>
-  </div>
-
-  <!-- طلب وسام وارد -->
-  <div class="pvw bgq" id="bgq" hidden role="dialog" aria-modal="true" aria-label="وسام جديد">
-    <header class="pvw-top"><button class="m-round" id="bgq-back" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><span class="pvw-k">رسالة النظام</span></header>
-    <div class="bgq-body" id="bgq-body"></div>
-    <div class="bgq-act" id="bgq-act"></div>
   </div>
 
   <!-- صفحة منشور مُشارَك -->
@@ -5350,248 +5202,6 @@ window.addEventListener('pageshow', function (e) {
     return wrap;
   }
 
-  /* ---------- الأوسمة ---------- */
-  var BADGE_PATH = 'M32.00 4.80 L32.83 5.00 L33.61 5.56 L34.32 6.37 L34.97 7.26 L35.57 8.05 L36.17 8.61 L36.84 8.85 L37.60 8.76 L38.48 8.43 L39.46 7.98 L40.49 7.59 L41.48 7.40 L42.35 7.52 L43.03 7.99 L43.50 8.79 L43.77 9.80 L43.91 10.90 L44.02 11.93 L44.21 12.79 L44.59 13.41 L45.21 13.79 L46.07 13.98 L47.10 14.09 L48.20 14.23 L49.21 14.50 L50.01 14.97 L50.48 15.65 L50.60 16.52 L50.41 17.51 L50.02 18.54 L49.57 19.52 L49.24 20.40 L49.15 21.16 L49.39 21.83 L49.95 22.43 L50.74 23.03 L51.63 23.68 L52.44 24.39 L53.00 25.17 L53.20 26.00 L53.00 26.83 L52.44 27.61 L51.63 28.32 L50.74 28.97 L49.95 29.57 L49.39 30.17 L49.15 30.84 L49.24 31.60 L49.57 32.48 L50.02 33.46 L50.41 34.49 L50.60 35.48 L50.48 36.35 L50.01 37.03 L49.21 37.50 L48.20 37.77 L47.10 37.91 L46.07 38.02 L45.21 38.21 L44.59 38.59 L44.21 39.21 L44.02 40.07 L43.91 41.10 L43.77 42.20 L43.50 43.21 L43.03 44.01 L42.35 44.48 L41.48 44.60 L40.49 44.41 L39.46 44.02 L38.48 43.57 L37.60 43.24 L36.84 43.15 L36.17 43.39 L35.57 43.95 L34.97 44.74 L34.32 45.63 L33.61 46.44 L32.83 47.00 L32.00 47.20 L31.17 47.00 L30.39 46.44 L29.68 45.63 L29.03 44.74 L28.43 43.95 L27.83 43.39 L27.16 43.15 L26.40 43.24 L25.52 43.57 L24.54 44.02 L23.51 44.41 L22.52 44.60 L21.65 44.48 L20.97 44.01 L20.50 43.21 L20.23 42.20 L20.09 41.10 L19.98 40.07 L19.79 39.21 L19.41 38.59 L18.79 38.21 L17.93 38.02 L16.90 37.91 L15.80 37.77 L14.79 37.50 L13.99 37.03 L13.52 36.35 L13.40 35.48 L13.59 34.49 L13.98 33.46 L14.43 32.48 L14.76 31.60 L14.85 30.84 L14.61 30.17 L14.05 29.57 L13.26 28.97 L12.37 28.32 L11.56 27.61 L11.00 26.83 L10.80 26.00 L11.00 25.17 L11.56 24.39 L12.37 23.68 L13.26 23.03 L14.05 22.43 L14.61 21.83 L14.85 21.16 L14.76 20.40 L14.43 19.52 L13.98 18.54 L13.59 17.51 L13.40 16.52 L13.52 15.65 L13.99 14.97 L14.79 14.50 L15.80 14.23 L16.90 14.09 L17.93 13.98 L18.79 13.79 L19.41 13.41 L19.79 12.79 L19.98 11.93 L20.09 10.90 L20.23 9.80 L20.50 8.79 L20.97 7.99 L21.65 7.52 L22.52 7.40 L23.51 7.59 L24.54 7.98 L25.52 8.43 L26.40 8.76 L27.16 8.85 L27.83 8.61 L28.43 8.05 L29.03 7.26 L29.68 6.37 L30.39 5.56 L31.17 5.00 L32.00 4.80Z';
-  var GLYPH = { star: '<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>', tri: '<path d="M12 4l8 14H4z"/>', dia: '<path d="M12 3l9 9-9 9-9-9z"/>', hex: '<path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9z"/>', ring: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/>', plus: '<path d="M12 6v12M6 12h12"/>' };
-  var bdU = 0;
-  function badgeSvg(cls, glyph, img) {
-    if (img) {
-      var id = 'bc' + (++bdU);
-      return '<svg class="bd-svg bd-ring ' + (cls || '') + '" viewBox="8.6 2.6 46.8 46.8" aria-hidden="true"><path class="bd-r" d="' + BADGE_PATH + '"/><clipPath id="' + id + '"><path transform="translate(32 26) scale(.9) translate(-32 -26)" d="' + BADGE_PATH + '"/></clipPath><image href="' + img + '" x="10.6" y="4.6" width="42.8" height="42.8" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + id + ')"/><path class="bd-o" d="' + BADGE_PATH + '"/></svg>';
-    }
-    var inner = '<g transform="translate(' + (glyph ? '21 15' : '20.2 14.5') + ') scale(' + (glyph ? '.88' : '.92') + ')">' + (glyph ? GLYPH[glyph] : DOVE_HEAD) + '</g>';
-    return '<svg class="bd-svg ' + (cls || '') + '" viewBox="0 0 64 64" aria-hidden="true"><path d="M21 42L13 59 22 56 26 62 33 47"/><path d="M43 42L51 59 42 56 38 62 31 47"/><path class="bd-r" d="' + BADGE_PATH + '"/><circle cx="32" cy="26" r="13.2"/>' + inner + '</svg>';
-  }
-  function bnum(g) { return g >= 1000 ? (g / 1000) + 'K' : String(g); }
-  var BFAM = [
-    { pre: 'حلقة', verb: 'اوصل', unit: 'مشترك', t: [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000], v: function (u) { return u.followers | 0; } },
-    { pre: 'رفيق', verb: 'أضف', unit: 'حساب', t: [10, 25, 50, 100, 250, 500, 1000], v: function (u) { return u.following | 0; } },
-    { pre: 'قلوب', verb: 'اجمع', unit: 'إعجاب', t: [100, 500, 1000, 2500, 5000, 10000, 25000, 50000], v: function (u) { return u.likes | 0; } },
-    { pre: 'كلمة', verb: 'اجمع', unit: 'تعليق', t: [50, 100, 250, 500, 1000, 2500], v: function (u) { return u.comments | 0; } },
-    { pre: 'نشّار', verb: 'اجمع', unit: 'مشاركة', t: [25, 50, 100, 250, 500, 1000, 2000], v: function (u) { return u.shares | 0; } },
-    { pre: 'صدى', verb: 'اجمع', unit: 'تفاعل', t: [500, 1000, 2500, 5000, 10000, 25000, 50000, 100000], v: function (u) { return total(u); } }
-  ];
-  var BADGES = [{ n: 'زاجل جديد', d: 'أنشئ حسابك وأكمل ملفك', fam: -1, g: 1, v: function () { return 1; } }];
-  BFAM.forEach(function (f, i) {
-    f.t.forEach(function (g) { BADGES.push({ n: f.pre + ' ' + bnum(g), d: f.verb + ' ' + bnum(g) + ' ' + f.unit, fam: i, g: g, v: f.v }); });
-  });
-  var GIFT_TYPES = [
-    { n: 'وسام الإبداع', g: 'star', sys: true }, { n: 'وسام الدعم', g: 'tri', sys: true }, { n: 'وسام التميّز', g: 'dia', sys: true },
-    { n: 'وسام الإلهام', g: 'hex', sys: true }, { n: 'وسام الثقة', g: 'ring', sys: true }, { n: 'وسام الزاجل الذهبي', g: '', sys: true }
-  ];
-  var DAY = 864e5, MON = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-  function fmtDate(t) { var d = new Date(t); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
-  var CERT_DEF = 'تقديراً لإسهامك وتميّزك في مجتمع Your World.', serialN = 40;
-  function serial() { serialN++; return 'YW-' + new Date().getFullYear() + '-' + String(serialN).padStart(4, '0'); }
-  var GIFTS = { me: [{ b: { n: 'وسام الإبداع', g: 'star' }, from: 'Emma Carter', note: 'شغلك يلهمنا كل يوم', cert: 'لإبداعك المستمر في القصص والفريج، وللأثر الجميل اللي تتركه عند الناس.', date: Date.now() - 3 * DAY, st: 'done', no: 'YW-2026-0007' }, { b: { n: 'وسام الزاجل الذهبي', g: '' }, from: 'Lucas Meyer', note: '', cert: '', date: Date.now() - 40 * DAY, st: 'done', no: 'YW-2026-0003' }] };
-  var CUSTOM = [];
-  function gkey(u) { return u === state ? 'me' : u.p[1]; }
-  var REAL_BADGES_ME = [];
-  function loadMyRealBadges() {
-    if (!sb || !window.authUser) return;
-    sb.from('real_badges').select('id,from_user,from_name,name,glyph,img_url,note,cert,status,sort_order,created_at').eq('to_user', window.authUser.id).eq('status', 'accepted').order('sort_order', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false }).then(function (r) {
-      REAL_BADGES_ME = (r.data || []).map(function (row) {
-        return { b: { n: row.name, g: row.glyph, img: row.img_url }, from: row.from_name || 'مستخدم', note: row.note || '', cert: row.cert || '', date: Date.parse(row.created_at) || Date.now(), st: 'done', no: 'YW-' + String(row.id).slice(0, 8).toUpperCase(), real: true, realId: row.id };
-      });
-      refreshBadges();
-    });
-  }
-  function myGifts(u) { return (u === state && sb && window.authUser) ? REAL_BADGES_ME : (GIFTS[gkey(u)] || []); }
-  function badgeCount(u) { return myGifts(u).filter(function (g) { return g.st === 'done'; }).length; }
-  var bdShow = null;
-  function badgesList(u, who) {
-    u = u || state;
-    var box = el('div', 'bdl'), gl = myGifts(u), mine = u === state;
-    box._got = badgeCount(u);
-    if (!gl.length) {
-      box.appendChild(el('div', 'bdl-empty', '<span>' + badgeSvg('off') + '</span><b></b><small></small>'));
-      box.querySelector('b').textContent = 'ما فيه أوسمة بعد'; box.querySelector('small').textContent = mine ? 'الأوسمة اللي تهديك إياها الشركات والحسابات الموثقة تظهر هنا.' : 'الأوسمة اللي يوصلها إهداء تظهر هنا.';
-      return box;
-    }
-    gl.forEach(function (g) {
-      var T = g.b, pend = g.st !== 'done', fresh = !!g.fresh;
-      var row = el('div', 'bdr gift' + (pend || fresh ? ' pend' : ' ok'), '<span class="bdr-i">' + badgeSvg(pend || fresh ? 'off' : 'on', T.g, T.img) + '</span><span class="bdr-t"><b></b><small></small></span><span class="bdr-n"></span>');
-      row.querySelector('b').textContent = T.n;
-      row.querySelector('small').textContent = 'من ' + g.from + ' · ' + fmtDate(g.date);
-      var lab = row.querySelector('.bdr-n'); lab.textContent = pend || fresh ? 'غير مكتمل' : 'هدية';
-      if (fresh) {
-        g.fresh = false;
-        setTimeout(function () { row.classList.remove('pend'); row.classList.add('ok', 'pop'); row.querySelector('.bdr-i').innerHTML = badgeSvg('on', T.g, T.img); lab.textContent = 'مكتمل'; }, 450);
-        setTimeout(function () { row.classList.remove('pop'); lab.textContent = 'هدية'; }, 1900);
-      }
-      row._g = g; row._who = who;
-      box.appendChild(row);
-    });
-    if (mine && gl.length > 1) box.appendChild(el('p', 'bdl-hint', 'اضغط مطوّلاً على وسام ثم اسحبه لترتيبه'));
-    bdReorder(box, gl, mine);
-    box.addEventListener('click', function (e) {
-      var row = e.target.closest('.bdr.gift'); if (!row || box._moved) return;
-      openCrt(row._g, mine ? (state.name || 'أنت') : who);
-    });
-    return box;
-  }
-  function bdReorder(box, gl, mine) {
-    if (!mine) return;
-    var cur = null, tm = 0, sx = 0, sy = 0, y0 = 0, top0 = 0;
-    function stop(e) { clearTimeout(tm); if (!cur) return; var r = cur; cur = null; r.classList.remove('lift'); r.style.transform = ''; r.releasePointerCapture && r.hasPointerCapture(e.pointerId) && r.releasePointerCapture(e.pointerId);
-      var rows = [].slice.call(box.querySelectorAll('.bdr.gift')); gl.splice(0, gl.length); rows.forEach(function (x) { gl.push(x._g); }); setTimeout(function () { box._moved = false; }, 60);
-      if (sb && window.authUser) {
-        gl.forEach(function (g, i) { if (g.real && g.realId) sb.from('real_badges').update({ sort_order: i }).eq('id', g.realId).eq('to_user', window.authUser.id).then(function () {}); });
-      }
-    }
-    box.addEventListener('pointerdown', function (e) {
-      var row = e.target.closest('.bdr.gift'); if (!row) return;
-      sx = e.clientX; sy = e.clientY;
-      clearTimeout(tm);
-      tm = setTimeout(function () {
-        cur = row; box._moved = true; row.classList.add('lift'); row.setPointerCapture(e.pointerId); y0 = sy; top0 = row.offsetTop; if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
-      }, 450);
-      box._ptr = true;
-    });
-    box.addEventListener('pointermove', function (e) {
-      if (!cur) { if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) clearTimeout(tm); return; }
-      e.preventDefault();
-      var rows = [].slice.call(box.querySelectorAll('.bdr.gift')), i = rows.indexOf(cur), dy = e.clientY - y0 - (cur.offsetTop - top0);
-      cur.style.transform = 'translateY(' + dy + 'px) scale(1.02)';
-      var mid = cur.offsetTop + dy + cur.offsetHeight / 2;
-      var nx = rows[i + 1], pv = rows[i - 1];
-      if (nx && mid > nx.offsetTop + nx.offsetHeight / 2) { box.insertBefore(nx, cur); }
-      else if (pv && mid < pv.offsetTop + pv.offsetHeight / 2) { box.insertBefore(cur, pv); }
-    });
-    box.addEventListener('touchmove', function (e) { if (cur) e.preventDefault(); }, { passive: false });
-    box.addEventListener('pointerup', stop); box.addEventListener('pointercancel', stop);
-    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  }
-  function refreshBadges() { if (!bdShow || panel.hidden || $('p-title').textContent !== 'الأوسمة') return; var pb = $('p-body'), sc = pb.scrollTop, bl = badgesList(bdShow.u, bdShow.who); pb.innerHTML = ''; pb.appendChild(bl); pb.scrollTop = sc; $('p-sub').textContent = 'حاصل على ' + bl._got + ' وسام' + (bdShow.who ? ' · ' + bdShow.who : ''); }
-  function openBadgesFor(u, who) {
-    var bl = badgesList(u, who), pb = $('p-body'); pb.innerHTML = ''; bdShow = { u: u, who: who };
-    $('p-title').textContent = 'الأوسمة';
-    $('p-sub').textContent = 'حاصل على ' + bl._got + ' وسام' + (who ? ' · ' + who : '');
-    $('p-sub').textContent = 'حاصل على ' + bl._got + ' وسام' + (who ? ' · ' + who : '');
-    gsTarget = u === state ? null : { u: u, who: who };
-    var gs = $('p-gs'); gs.hidden = false; gsReset(); gs.classList.add('nudge'); setTimeout(function () { gs.classList.remove('nudge'); }, 3000);
-    pb.appendChild(bl); pb.scrollTop = 0;
-    panelFocus = document.activeElement; panel.hidden = false; $('p-close').focus({ preventScroll: true });
-  }
-  var gsTarget = null, gsDrag = null;
-  function gsSet(dx, max) { var gs = $('p-gs'), pr = Math.max(0, Math.min(1, dx / max)); gs.style.setProperty('--dx', dx + 'px'); gs.style.setProperty('--p', pr); gs.querySelector('.gs-fill').style.width = Math.round(dx + 24 * pr) + 'px'; gs.classList.toggle('go', pr > 0.7); }
-  function gsReset() { var gs = $('p-gs'), k = gs.querySelector('.gs-k'), f = gs.querySelector('.gs-fill'); k.style.transition = 'transform .22s ease-out'; f.style.transition = 'width .22s ease-out'; gsSet(0, 1); gs.style.setProperty('--p', 0); setTimeout(function () { k.style.transition = f.style.transition = ''; }, 240); }
-  (function () {
-    var gs = $('p-gs'), k = gs.querySelector('.gs-k'), f = gs.querySelector('.gs-fill'), x0 = 0, max = 54, moved = false, fired = false, watchdog = null;
-    function clearWatchdog() { if (watchdog) { clearTimeout(watchdog); watchdog = null; } }
-    function armWatchdog() { clearWatchdog(); watchdog = setTimeout(function () { if (gsDrag) { gsDrag = false; gsReset(); } }, 2500); }
-    function complete() {
-      if (fired) return; fired = true; clearWatchdog(); gsDrag = false; gsReset();
-      if (gsTarget && gsTarget.real) openRealGift(gsTarget.uid, gsTarget.who); else openGft(gsTarget ? gsTarget.u : null, gsTarget ? gsTarget.who : '');
-    }
-    k.addEventListener('pointerdown', function (e) { gsDrag = true; moved = false; fired = false; x0 = e.clientX; k.setPointerCapture(e.pointerId); k.style.transition = f.style.transition = 'none'; gs.classList.remove('nudge'); armWatchdog(); });
-    k.addEventListener('pointermove', function (e) {
-      if (!gsDrag) return;
-      var dx = Math.max(0, Math.min(max, e.clientX - x0)); if (dx > 4) moved = true;
-      gsSet(dx, max); armWatchdog();
-      if (dx >= max) complete();
-    });
-    k.addEventListener('pointerup', function (e) {
-      if (!gsDrag) { if (!moved) complete(); return; }
-      gsDrag = false; clearWatchdog();
-      var dx = Math.max(0, Math.min(max, e.clientX - x0));
-      var open = dx > max * 0.7 || !moved;
-      if (open) complete(); else gsReset();
-    });
-    k.addEventListener('lostpointercapture', function () {
-      if (!gsDrag) return; gsDrag = false; clearWatchdog();
-      if (!moved) complete(); else gsReset();
-    });
-    k.addEventListener('click', function () { if (!fired && !moved) complete(); });
-    k.addEventListener('pointercancel', function () { gsDrag = false; clearWatchdog(); gsReset(); });
-  })();
-  var gftEl = null, gftSel = -1, gftU = null, gftWho = '', gftTarget = 'new';
-  var UP_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V5M7.5 9.5L12 5l4.5 4.5"/><rect x="4" y="13" width="16" height="7" rx="3"/></svg>';
-  function allGifts() { return GIFT_TYPES.concat(CUSTOM); }
-  function gftPaint() {
-    var g = gftEl.querySelector('.gft-g'), nm = gftEl.querySelector('.gft-nm'), send = gftEl.querySelector('.gft-s'), logo = gftEl.querySelector('.gft-lg');
-    g.innerHTML = '';
-    var up = el('button', 'gft-t gft-up', '<span class="gft-i">' + UP_ICO + '</span><span>رفع من الألبوم</span>');
-    up.addEventListener('click', function () { gftTarget = 'new'; gftEl.querySelector('.gft-f').click(); });
-    g.appendChild(up);
-    allGifts().forEach(function (T, i) {
-      var b = el('button', 'gft-t' + (T.sys ? ' sys' : ''), '<span class="gft-i">' + badgeSvg('on', T.g, T.img) + '</span><span class="gft-l"></span>'); b.querySelector('.gft-l').textContent = T.n || 'بدون اسم';
-      b.setAttribute('aria-pressed', String(i === gftSel));
-      var lp = null, fired = false;
-      if (!T.sys) {
-        var x = el('span', 'gft-x', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>'); x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'حذف الوسام ' + (T.n || ''));
-        x.addEventListener('click', function (e) { e.stopPropagation(); var ci = CUSTOM.indexOf(T); if (ci >= 0) CUSTOM.splice(ci, 1); gftSel = -1; gftPaint(); toast('انحذف الوسام ' + (T.n || '')); });
-        b.appendChild(x);
-        b.addEventListener('pointerdown', function () { fired = false; clearTimeout(lp); lp = setTimeout(function () { fired = true; [].forEach.call(g.children, function (c) { c.classList.remove('del'); }); b.classList.add('del'); }, 480); });
-        ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { clearTimeout(lp); }); });
-        b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-      }
-      b.addEventListener('click', function () { if (fired) { fired = false; return; } if (b.classList.contains('del')) { b.classList.remove('del'); return; } gftSel = i; gftPaint(); });
-      g.appendChild(b);
-    });
-    var T = allGifts()[gftSel];
-    nm.hidden = !T || !!T.sys; if (T && !T.sys && document.activeElement !== nm) nm.value = T.n;
-    logo.hidden = true;
-    send.disabled = !T || !T.n.trim();
-  }
-  function gftLoad(file) {
-    if (!file || !/^image\//.test(file.type)) return;
-    var fr = new FileReader();
-    fr.onload = function () {
-      var im = new Image();
-      im.onload = function () {
-        var c = document.createElement('canvas'), n = 160; c.width = c.height = n;
-        var sz = Math.min(im.width, im.height), cx = c.getContext('2d');
-        cx.drawImage(im, (im.width - sz) / 2, (im.height - sz) / 2, sz, sz, 0, 0, n, n);
-        var url = c.toDataURL('image/png');
-        { CUSTOM.push({ n: '', img: url }); gftSel = GIFT_TYPES.length + CUSTOM.length - 1; gftPaint(); gftEl.querySelector('.gft-nm').focus({ preventScroll: true }); }
-      };
-      im.src = fr.result;
-    };
-    fr.readAsDataURL(file);
-  }
-  function openGft(u, who) {
-    gftU = u; gftWho = who; gftSel = -1;
-    if (!gftEl) {
-      gftEl = el('div', 'shs gft'); gftEl.innerHTML = '<div class="shc-scrim"></div><div class="shs-sheet" role="dialog" aria-modal="true" aria-label="إهداء وسام"><div class="shc-grip"></div><div class="shc-head"><h3></h3><button class="m-round" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="shs-body"><p class="gft-p"></p><div class="gft-g"></div><div class="gft-lg" hidden><button type="button" class="gft-lgs"></button><button type="button" class="gft-lgr">إعادة الأصل</button></div><input class="gft-nm" type="text" maxlength="40" placeholder="اسم الوسام" aria-label="اسم الوسام" hidden><input class="gft-n" type="text" maxlength="80" placeholder="رسالة مع الوسام (اختياري)" aria-label="رسالة مع الوسام"><textarea class="gft-c" rows="2" maxlength="140" placeholder="نص الشهادة: يُكتب على شهادة الوسام (اختياري)" aria-label="نص الشهادة"></textarea><button class="gft-s" type="button" disabled>إهداء</button><input class="gft-f" type="file" accept="image/*" hidden></div></div>';
-      document.querySelector('.shell').appendChild(gftEl);
-      gftEl.querySelector('.shc-scrim').addEventListener('click', closeGft);
-      gftEl.querySelector('.m-round').addEventListener('click', closeGft);
-      gftEl.querySelector('.gft-f').addEventListener('change', function (e) { gftLoad(e.target.files[0]); e.target.value = ''; });
-      gftEl.querySelector('.gft-nm').addEventListener('input', function (e) {
-        var T = allGifts()[gftSel]; if (!T) return; T.n = e.target.value;
-        var tiles = gftEl.querySelectorAll('.gft-g .gft-t'); if (tiles[gftSel + 1]) tiles[gftSel + 1].querySelector('.gft-l').textContent = T.n || 'بدون اسم';
-        gftEl.querySelector('.gft-s').disabled = !T.n.trim();
-      });
-      gftEl.querySelector('.gft-s').addEventListener('click', function () {
-        var T = allGifts()[gftSel]; if (!T || !gftU) return;
-        var k = gkey(gftU), ent = { b: { n: T.n.trim(), g: T.g, img: T.img }, from: state.name || 'أنت', note: gftEl.querySelector('.gft-n').value.trim(), cert: gftEl.querySelector('.gft-c').value.trim(), date: Date.now(), st: 'pending', no: serial() };
-        (GIFTS[k] = GIFTS[k] || []).unshift(ent);
-        setTimeout(function () { ent.st = 'done'; ent.fresh = true; refreshBadges(); }, 6000);
-        var gnote = gftEl.querySelector('.gft-n').value.trim();
-        if (gnote && gftU.p) { var ch = ensureChat(gftU.p); ch.m.push(['out', gnote, nowText(), { k: 'badge', title: T.n, seed: 0, by: null, badge: { n: T.n.trim(), g: T.g, img: T.img } }]); ch.last = 'وسام · ' + T.n; ch.t = nowText(); }
-        closeGft(); toast('تم إهداء ' + T.n + ' إلى ' + gftWho);
-        openBadgesFor(gftU, gftWho);
-      });
-    }
-    var browse = !u;
-    gftEl.querySelector('h3').textContent = browse ? 'أوسمتي للإهداء' : 'إهداء وسام إلى ' + who;
-    gftEl.querySelector('.gft-p').textContent = browse ? 'هذي الأوسمة اللي تقدر تهديها. ارفع شعار شركتك من الألبوم ليظهر حلقة بشعارك، واضغط مطوّلاً على الوسام المرفوع لحذفه.' : 'اختر وسام جاهز أو ارفع شعار شركتك من الألبوم. الإهداء متاح للحسابات الموثقة والشركات فقط.';
-    gftEl.querySelector('.gft-n').hidden = browse; gftEl.querySelector('.gft-c').hidden = browse; gftEl.querySelector('.gft-s').hidden = browse;
-    gftEl.querySelector('.gft-n').value = ''; gftEl.querySelector('.gft-c').value = ''; gftEl.querySelector('.gft-nm').value = '';
-    gftPaint(); gftEl.hidden = false;
-  }
-  function closeGft() { if (gftEl) gftEl.hidden = true; }
-  function badgeStrip(u, who) {
-    var n = badgeCount(u);
-    var b = el('button', 'upf-bdw', '<span class="ubw-t"><b>الأوسمة</b><small></small></span><span class="ubw-r"></span>');
-    b.querySelector('small').textContent = 'حاصل على ' + n + ' وسام';
-    var row = b.querySelector('.ubw-r');
-    for (var k = 0; k < Math.min(Math.max(n, 1), 5); k++) row.appendChild(el('i', '', badgeSvg(n ? 'on' : 'off')));
-    if (n > 5) { var m = el('span', 'ubw-m'); m.textContent = '+' + (n - 5); row.appendChild(m); }
-    b.addEventListener('click', function () { openBadgesFor(u, who); });
-    return b;
-  }
   /* ---------- المفضلة (خاصة بالمستخدم فقط) ---------- */
   var BM_ICO = '<i class="ai ai-fav" aria-hidden="true"></i>';
   var MAX_VIDEO_BYTES = 45 * 1024 * 1024;
@@ -5665,7 +5275,7 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- القوائم ---------- */
   var panel = $('panel'), panelFocus = null;
   function openPanel(kind) {
-    var body = $('p-body'); $('p-gs').hidden = true;
+    var body = $('p-body');
     body.innerHTML = '';
     if (kind === 'followers') {
       $('p-title').textContent = 'المشتركين';
@@ -5675,8 +5285,6 @@ window.addEventListener('pageshow', function (e) {
       $('p-title').textContent = 'مشترك';
       $('p-sub').textContent = state.following + ' حساب';
       body.appendChild(peopleList(FOLLOWING, FOLLOWERS.length));
-    } else if (kind === 'badges') {
-      openBadgesFor(state, ''); return;
     } else if (kind === 'fav') {
       $('p-title').textContent = 'المفضلة';
       $('p-sub').textContent = FAVS.length + ' عنصر';
@@ -5693,7 +5301,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function closePanel() {
     if (typeof MUS !== 'undefined' && MUS.key() && String(MUS.key()).charAt(0) === 'f') MUS.stop();
-    panel.hidden = true; $('p-gs').hidden = true;
+    panel.hidden = true;
     if (panelFocus && panelFocus.focus) panelFocus.focus({ preventScroll: true });
   }
   [].forEach.call(document.querySelectorAll('.stat[data-panel]'), function (b) {
@@ -6321,120 +5929,6 @@ window.addEventListener('pageshow', function (e) {
     if (!sb || !window.authUser || !storyId) return;
     sb.from('story_views').upsert({ story_id: storyId, viewer_id: window.authUser.id }, { onConflict: 'story_id,viewer_id' }).then(function () {}).catch(function () {});
   }
-  /* ---------- الأوسمة الحقيقية: إهداء وعرض حقيقي بين المستخدمين ---------- */
-  function giftRealBadge(toUid, toName, badge, note, cert) {
-    if (!sb || !window.authUser || !toUid) return;
-    function doInsert(imgUrl) {
-      sb.from('real_badges').insert({ from_user: window.authUser.id, from_name: state.name || 'أنت', to_user: toUid, name: badge.n, glyph: badge.g || null, img_url: imgUrl || null, note: note || '', cert: cert || '' }).then(function (r) {
-        if (r.error) { toast('تعذر إهداء الوسام: ' + r.error.message); return; }
-        notifyUser(toUid, 'badge', 'أهداك وسام «' + badge.n + '»');
-        toast('تم إهداء ' + badge.n + ' إلى ' + toName);
-      });
-    }
-    if (badge.img && /^data:/.test(badge.img)) {
-      fetch(badge.img).then(function (res) { return res.blob(); }).then(function (blob) {
-        var path = window.authUser.id + '/' + Date.now() + '-badge.jpg';
-        return mediaStore().upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
-          if (up.error) { doInsert(null); return; }
-          doInsert(mediaStore().getPublicUrl(path).data.publicUrl);
-        });
-      }).catch(function () { doInsert(null); });
-    } else doInsert(badge.img || null);
-  }
-  function loadRealBadgesFor(uid, cb) {
-    if (!sb || !uid) { cb([]); return; }
-    sb.from('real_badges').select('id,from_name,name,glyph,img_url,note,cert,status,created_at').eq('to_user', uid).order('created_at', { ascending: false }).then(function (r) {
-      if (r.error) { cb([]); return; }
-      cb((r.data || []).map(function (row) { return { id: row.id, b: { n: row.name, g: row.glyph, img: row.img_url }, from: row.from_name || 'مستخدم', note: row.note, cert: row.cert, status: row.status || 'pending', date: Date.parse(row.created_at), st: 'done' }; }));
-    }).catch(function () { cb([]); });
-  }
-  function renderRealBadges(list, toName, isMe) {
-    var box = el('div', 'bdl');
-    if (!list.length) {
-      box.appendChild(el('div', 'bdl-empty', '<span>' + badgeSvg('off') + '</span><b></b><small></small>'));
-      box.querySelector('b').textContent = 'ما فيه أوسمة بعد';
-      box.querySelector('small').textContent = 'الأوسمة اللي يوصلها إهداء تظهر هنا.';
-      return box;
-    }
-    list.forEach(function (g) {
-      var T = g.b, pending = isMe && g.status === 'pending', declined = g.status === 'declined';
-      var statusLbl = pending ? 'بانتظار ردك' : declined ? 'مرفوض' : 'هدية';
-      var row = el('div', 'bdr gift ok' + (declined ? ' off' : ''), '<span class="bdr-i">' + badgeSvg(declined ? 'off' : 'on', T.g, T.img) + '</span><span class="bdr-t"><b></b><small></small></span>' + (pending ? '<span class="bdr-act"><button type="button" class="bdr-ok">قبول</button><button type="button" class="bdr-no">رفض</button></span>' : '<span class="bdr-n">' + statusLbl + '</span>'));
-      row.querySelector('b').textContent = T.n;
-      row.querySelector('small').textContent = 'من ' + g.from + ' · ' + fmtDate(g.date);
-      if (pending) {
-        row.querySelector('.bdr-ok').addEventListener('click', function (e) {
-          e.stopPropagation();
-          sb.from('real_badges').update({ status: 'accepted' }).eq('id', g.id).then(function (r) { if (!r.error) { toast('قبلت الوسام'); openRealBadgesFor(window.authUser.id, toName); } });
-        });
-        row.querySelector('.bdr-no').addEventListener('click', function (e) {
-          e.stopPropagation();
-          sb.from('real_badges').update({ status: 'declined' }).eq('id', g.id).then(function (r) { if (!r.error) { toast('رفضت الوسام'); openRealBadgesFor(window.authUser.id, toName); } });
-        });
-      } else row.addEventListener('click', function () { openCrt(g, toName); });
-      box.appendChild(row);
-    });
-    return box;
-  }
-  function openRealBadgesFor(uid, name) {
-    if (!uid) return;
-    var pb = $('p-body'); pb.innerHTML = '';
-    pb.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
-    $('p-title').textContent = 'الأوسمة';
-    $('p-sub').textContent = name || '';
-    var isMe = window.authUser && uid === window.authUser.id;
-    gsTarget = isMe ? null : { real: true, uid: uid, who: name };
-    var gs = $('p-gs'); gs.hidden = !!isMe;
-    if (!isMe) { gsReset(); gs.classList.add('nudge'); setTimeout(function () { gs.classList.remove('nudge'); }, 3000); }
-    panelFocus = document.activeElement; panel.hidden = false; $('p-close').focus({ preventScroll: true });
-    loadRealBadgesFor(uid, function (list) {
-      if ($('p-title').textContent !== 'الأوسمة' || panel.hidden) return;
-      var shown = isMe ? list : list.filter(function (g) { return g.status === 'accepted'; });
-      pb.innerHTML = ''; pb.appendChild(renderRealBadges(shown, name, isMe));
-      $('p-sub').textContent = 'حاصل على ' + shown.filter(function (g) { return g.status === 'accepted'; }).length + ' وسام' + (name ? ' · ' + name : '');
-    });
-  }
-  function openRealGift(toUid, toName) {
-    if (!toUid) return;
-    var selected = null;
-    openMngRaw(function (sheet, close) {
-      sheet.appendChild(el('h3')).textContent = 'إهداء وسام إلى ' + toName;
-      var grid = el('div', 'gft-g');
-      sheet.appendChild(grid);
-      var noteInp = document.createElement('input'); noteInp.type = 'text'; noteInp.maxLength = 80; noteInp.placeholder = 'رسالة مع الوسام (اختياري)'; noteInp.className = 'gft-n'; sheet.appendChild(noteInp);
-      var certInp = document.createElement('textarea'); certInp.rows = 2; certInp.maxLength = 140; certInp.placeholder = 'نص الشهادة (اختياري)'; certInp.className = 'gft-c'; sheet.appendChild(certInp);
-      var bt = el('div', 'mng-btns', '<button class="pri" disabled>إهداء</button><button>إلغاء</button>');
-      var sendBtn = bt.firstChild;
-      function paintGrid() {
-        grid.innerHTML = '';
-        var up = el('button', 'gft-t gft-up', '<span class="gft-i">' + UP_ICO + '</span><span>رفع شعار</span>');
-        var fileInp = document.createElement('input'); fileInp.type = 'file'; fileInp.accept = 'image/*'; fileInp.hidden = true;
-        up.appendChild(fileInp);
-        up.addEventListener('click', function (e) { if (e.target !== fileInp) fileInp.click(); });
-        fileInp.addEventListener('change', function (e) {
-          var f = e.target.files && e.target.files[0]; if (!f) return;
-          var fr = new FileReader();
-          fr.onload = function () { selected = { n: 'وسام', g: '', img: fr.result }; sendBtn.disabled = false; paintGrid(); };
-          fr.readAsDataURL(f);
-        });
-        grid.appendChild(up);
-        GIFT_TYPES.forEach(function (T) {
-          var b = el('button', 'gft-t' + (selected === T ? ' on' : ''), '<span class="gft-i">' + badgeSvg('on', T.g, T.img) + '</span><span class="gft-l"></span>');
-          b.querySelector('.gft-l').textContent = T.n;
-          b.addEventListener('click', function () { selected = T; sendBtn.disabled = false; paintGrid(); });
-          grid.appendChild(b);
-        });
-      }
-      paintGrid();
-      sendBtn.addEventListener('click', function () {
-        if (!selected) return;
-        giftRealBadge(toUid, toName, selected, noteInp.value.trim(), certInp.value.trim());
-        close();
-      });
-      bt.lastChild.addEventListener('click', close);
-      sheet.appendChild(bt);
-    });
-  }
   function loadRealFollowList(uid, mode, cb) {
     if (!sb || !uid) { cb([]); return; }
     var col = mode === 'followers' ? 'following_id' : 'follower_id', pick = mode === 'followers' ? 'follower_id' : 'following_id';
@@ -6475,7 +5969,6 @@ window.addEventListener('pageshow', function (e) {
     pb.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
     $('p-title').textContent = mode === 'followers' ? 'المشتركين' : 'مشترك';
     $('p-sub').textContent = name || '';
-    gsTarget = null; $('p-gs').hidden = true;
     panelFocus = document.activeElement; panel.hidden = false; $('p-close').focus({ preventScroll: true });
     loadRealFollowList(uid, mode, function (rows) {
       if (panel.hidden) return;
@@ -8317,28 +7810,20 @@ window.addEventListener('pageshow', function (e) {
           media.msg = msg; zq.push(media);
           return { ts: Date.parse(row.created_at) || 0, arr: msg };
         });
-        function finish(badgeRows) {
-          var merged = msgRows.concat(doveRows).concat(badgeRows || []).sort(function (a, b) { return a.ts - b.ts; });
+        function finish() {
+          var merged = msgRows.concat(doveRows).sort(function (a, b) { return a.ts - b.ts; });
           c.m = merged.map(function (x) { return x.arr; });
           c.zq = zq; if (zq.length) { c.k = zq[0].type; c.zn = zq.length; }
           var lastX = merged[merged.length - 1];
           if (lastX) {
             var a = lastX.arr;
-            c.last = a[3] && a[3].k === 'badge' ? 'وسام · ' + a[3].title : a[3] && a[3].k === 'voice' ? '🎙️ رسالة صوتية' : a[3] && a[3].k === 'vid' ? '🎥 فيديو' : a[3] && a[3].k === 'file' ? '📎 ' + (a[3].name || 'ملف') : a[3] ? '📷 صورة' : (a[4] ? (a[4].type === 'video' ? '🎥 زاجلة فيديو' : '🖼️ زاجلة صورة') : (a[1] || 'ابدأ المحادثة'));
+            c.last = a[3] && a[3].k === 'voice' ? '🎙️ رسالة صوتية' : a[3] && a[3].k === 'vid' ? '🎥 فيديو' : a[3] && a[3].k === 'file' ? '📎 ' + (a[3].name || 'ملف') : a[3] ? '📷 صورة' : (a[4] ? (a[4].type === 'video' ? '🎥 زاجلة فيديو' : '🖼️ زاجلة صورة') : (a[1] || 'ابدأ المحادثة'));
             c.t = a[2];
           }
           refreshDoveProgress(c);
           if (cb) cb();
         }
-        if (!c.otherId) { finish(null); return; }
-        sb.from('real_badges').select('id,from_user,to_user,name,glyph,img_url,note,status,created_at').or('and(from_user.eq.' + window.authUser.id + ',to_user.eq.' + c.otherId + '),and(from_user.eq.' + c.otherId + ',to_user.eq.' + window.authUser.id + ')').order('created_at', { ascending: true }).then(function (br) {
-          var badgeRows = (br.data || []).map(function (row) {
-            var mine = row.from_user === window.authUser.id, t = fmtMsgTime(row.created_at);
-            var att = { k: 'badge', title: row.name, badge: { n: row.name, g: row.glyph, img: row.img_url }, gid: row.id, real: true, status: row.status || 'pending' };
-            return { ts: Date.parse(row.created_at) || 0, arr: [mine ? 'out' : 'in', row.note || '', t, att] };
-          });
-          finish(badgeRows);
-        }).catch(function () { finish(null); });
+        finish();
       }).catch(function () { c.m = msgRows.map(function (x) { return x.arr; }); refreshDoveProgress(c); if (cb) cb(); });
     }).catch(function () { if (cb) cb(); });
   }
@@ -8565,95 +8050,6 @@ window.addEventListener('pageshow', function (e) {
       });
     }).subscribe();
   }
-  /* ---------- أوسمة حقيقية توصل عبر البريد الزاجل (بدل هدايا الشركات الوهمية) ---------- */
-  function getOrCreateConvId(otherId, cb) {
-    if (!sb || !window.authUser || !otherId) { cb(null); return; }
-    var u1 = window.authUser.id < otherId ? window.authUser.id : otherId, u2 = window.authUser.id < otherId ? otherId : window.authUser.id;
-    sb.from('conversations').select('id,streak,streak_credited_date').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r) {
-      if (r.data) { cb(r.data); return; }
-      sb.from('conversations').upsert({ user1: u1, user2: u2 }, { onConflict: 'user1,user2', ignoreDuplicates: true }).then(function () {
-        sb.from('conversations').select('id,streak,streak_credited_date').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r2) { cb(r2.data || null); });
-      });
-    }).catch(function () { cb(null); });
-  }
-  function ensureRealChatFor(otherId, cb) {
-    var exist = null; CHATS.forEach(function (x) { if (x.real && x.otherId === otherId) exist = x; });
-    if (exist) { cb(exist); return; }
-    sb.from('profiles').select('id,name,username,avatar_url,bio,cover_url,verified').eq('id', otherId).maybeSingle().then(function (pr) {
-      var prof = pr.data || { name: 'مستخدم', username: '' };
-      getOrCreateConvId(otherId, function (row) {
-        if (!row) { cb(null); return; }
-        var exist2 = null; CHATS.forEach(function (x) { if (x.real && x.convId === row.id) exist2 = x; });
-        if (exist2) { cb(exist2); return; }
-        var c = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', verified: !!prof.verified, u: 0, t: '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: Date.now() };
-        CHATS.unshift(c); cb(c);
-      });
-    }).catch(function () { cb(null); });
-  }
-  function addIncomingRealBadge(c, row) {
-    var already = false; (c.m || []).forEach(function (m) { if (m[3] && m[3].k === 'badge' && m[3].gid === row.id) already = true; });
-    if (already) return;
-    var t = fmtMsgTime(row.created_at);
-    var att = { k: 'badge', title: row.name, badge: { n: row.name, g: row.glyph, img: row.img_url }, gid: row.id, real: true, status: row.status || 'pending' };
-    c.m.push(['in', row.note || '', t, att]);
-    c.last = 'وسام · ' + row.name; c.t = t;
-    if (!threadLive(c)) c.u = (c.u || 0) + 1;
-    toTop(c);
-    updateBadges();
-    if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
-    if (threadLive(c)) openThread(c);
-  }
-  function loadPendingBadges() {
-    if (!sb || !window.authUser) return;
-    sb.from('real_badges').select('id,from_user,from_name,name,glyph,img_url,note,cert,status,created_at').eq('to_user', window.authUser.id).eq('status', 'pending').order('created_at', { ascending: true }).then(function (r) {
-      (r.data || []).forEach(function (row) {
-        if (!row.from_user) return;
-        ensureRealChatFor(row.from_user, function (c) { if (c) addIncomingRealBadge(c, row); });
-      });
-    }).catch(function () {});
-  }
-  var __rtBadgeSub = false;
-  function setupRealtimeBadges() {
-    if (__rtBadgeSub || !sb || !window.authUser) return;
-    __rtBadgeSub = true;
-    sb.channel('badges-' + window.authUser.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'real_badges' }, function (payload) {
-      var row = payload.new;
-      if (!row || row.to_user !== window.authUser.id || !row.from_user) return;
-      ensureRealChatFor(row.from_user, function (c) { if (c) addIncomingRealBadge(c, row); });
-    }).subscribe();
-  }
-  function openRealBgq(att) {
-    if (!sb || !att || att.gid == null) return;
-    var body = $('bgq-body'), act = $('bgq-act'); body.innerHTML = ''; act.innerHTML = '';
-    body.appendChild(el('p', 'usr-empty', 'جاري التحميل…'));
-    bgqEl.style.transform = ''; bgqEl.hidden = false; body.scrollTop = 0;
-    sb.from('real_badges').select('id,from_user,from_name,name,glyph,img_url,note,cert,status,created_at').eq('id', att.gid).maybeSingle().then(function (r) {
-      if (!r.data) { body.innerHTML = ''; body.appendChild(el('p', 'usr-empty', 'تعذر فتح الوسام')); return; }
-      var g = r.data;
-      body.innerHTML = '';
-      var hero = el('div', 'bgq-hero', badgeSvg(g.status === 'declined' ? 'off' : 'on', g.glyph, g.img_url)); body.appendChild(hero);
-      body.appendChild(el('p', 'bgq-kick')).textContent = 'حصلت على وسام';
-      body.appendChild(el('h2', 'bgq-name')).textContent = g.name;
-      var fr = el('div', 'bgq-from', '<span class="bgq-av"></span><b></b>');
-      fr.querySelector('b').textContent = 'من ' + (g.from_name || 'مستخدم');
-      body.appendChild(fr);
-      if (g.note) { var m = el('div', 'bgq-msg', '<small>رسالة مع الوسام</small><p></p>'); m.querySelector('p').textContent = g.note; body.appendChild(m); }
-      function updateAttStatus() { att.status = g.status; CHATS.forEach(function (c) { (c.m || []).forEach(function (mm) { if (mm[3] && mm[3].k === 'badge' && mm[3].gid === g.id) mm[3].status = g.status; }); }); }
-      function paint() {
-        act.innerHTML = '';
-        var old = body.querySelector('.bgq-st'); if (old) old.remove();
-        if (g.status === 'pending') {
-          var y = el('button', 'bgq-yes'); y.textContent = 'قبول'; var n = el('button', 'bgq-no'); n.textContent = 'رفض';
-          y.addEventListener('click', function () { sb.from('real_badges').update({ status: 'accepted' }).eq('id', g.id).then(function (rr) { if (!rr.error) { g.status = 'accepted'; updateAttStatus(); paint(); loadMyRealBadges(); toast('أضيف الوسام إلى أوسمتك'); } }); });
-          n.addEventListener('click', function () { sb.from('real_badges').update({ status: 'declined' }).eq('id', g.id).then(function (rr) { if (!rr.error) { g.status = 'declined'; updateAttStatus(); hero.innerHTML = badgeSvg('off', g.glyph, g.img_url); paint(); toast('رفضت الوسام'); } }); });
-          act.appendChild(y); act.appendChild(n);
-        } else {
-          body.appendChild(el('div', 'bgq-st ' + (g.status === 'accepted' ? 'ok' : 'no'), g.status === 'accepted' ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>تم قبول الوسام وصار في أوسمتك' : '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>رفضت هذا الوسام'));
-        }
-      }
-      paint();
-    }).catch(function () { body.innerHTML = ''; body.appendChild(el('p', 'usr-empty', 'تعذر فتح الوسام')); });
-  }
   function startRealChat(x) {
     if (x.chat) { renderItems(); loadConvMessages(x.chat, function () { openThread(x.chat); }); return; }
     if (!sb || !window.authUser) return;
@@ -8802,14 +8198,13 @@ window.addEventListener('pageshow', function (e) {
     if (a.k === 'img' || a.k === 'vid') return mediaCard(a);
     if (a.k === 'file') return fileCard(a);
     if (a.k === 'voice') return voiceCard(a);
-    var tall = a.k === 'short', isB = a.k === 'badge';
-    var c = el('button', 'att' + (tall ? ' tall' : '') + (isB ? ' bdg' : ''), '<span class="att-art">' + (isB ? '<span class="att-bd">' + badgeSvg('on', a.badge.g, a.badge.img) + '</span>' : storyArt(a.seed, tall ? 3 : 6, tall ? 5 : 3)) + '<span class="att-k"></span>' + (a.dur ? '<span class="att-d"></span>' : '') + '</span><span class="att-t"></span><span class="att-s"></span>');
+    var tall = a.k === 'short';
+    var c = el('button', 'att' + (tall ? ' tall' : ''), '<span class="att-art">' + storyArt(a.seed, tall ? 3 : 6, tall ? 5 : 3) + '<span class="att-k"></span>' + (a.dur ? '<span class="att-d"></span>' : '') + '</span><span class="att-t"></span><span class="att-s"></span>');
     c.querySelector('.att-k').textContent = ATT_LBL[a.k];
     if (a.dur) c.querySelector('.att-d').textContent = a.dur;
     c.querySelector('.att-t').textContent = a.title;
     c.querySelector('.att-s').textContent = a.by ? '@' + a.by[1] : '';
     c.addEventListener('click', function () {
-      if (a.k === 'badge') { if (a.real) { openRealBgq(a); } else if (a.gid != null) openBgq(a.gid); return; }
       if (a.k === 'short' && a.ref) openShv([a.ref], 0);
       else if (a.k === 'video' && a.ref) openVdp(a.ref);
       else openPvw(a);
@@ -10939,7 +10334,7 @@ window.addEventListener('pageshow', function (e) {
       var one = dst.length === 1 ? dst[0] : dst.filter(function (d) { return dstOn[d.k]; })[0];
       if (one) { dst.forEach(function (d) { dstOn[d.k] = d === one; }); snpPick = []; snpSend(); return; }
     } $('snp-q').value = ''; snpBuild(); $('snp').hidden = false; }
-  /* نفس شريط أوسمة الإهداء: الطير يتسحب لليمين على الخط وينفتح «إرسال إلى» */
+  /* الطير يتسحب لليمين على الخط وينفتح «إرسال إلى» */
   (function () {
     var gs = $('pre-send'), k = gs.querySelector('.gs-k'), f = gs.querySelector('.gs-fill'), x0 = 0, max = 54, moved = false, drag = false, fired = false, watchdog = null;
     function set(dx) { var pr = Math.max(0, Math.min(1, dx / max)); gs.style.setProperty('--dx', dx + 'px'); gs.style.setProperty('--p', pr); f.style.width = Math.round(dx + 24 * pr) + 'px'; gs.classList.toggle('go', pr > .7); }
@@ -11999,7 +11394,6 @@ window.addEventListener('pageshow', function (e) {
         });
       };
     } else if (row.type === 'streak') go = function () { show('follow'); openMsgs(); };
-    else if (row.type === 'badge') go = function () { show('me'); openRealBadgesFor(window.authUser.id, state.name); };
     var mins = Math.max(0, Math.round((Date.now() - (Date.parse(row.created_at) || Date.now())) / 60000));
     return { t: typ, ch: typ === 'sys' ? null : ch, ttl: 'Your World', text: row.text || '', min: mins, un: !row.read, go: go, real: true, ntId: row.id };
   }
@@ -14921,9 +14315,6 @@ window.addEventListener('pageshow', function (e) {
     if (uid) { stF.setAttribute('role', 'button'); stF.setAttribute('tabindex', '0'); stF.style.cursor = 'pointer'; stF.addEventListener('click', function () { openRealFollowList(uid, 'followers', c.n); }); }
     if (uid) { stG.setAttribute('role', 'button'); stG.setAttribute('tabindex', '0'); stG.style.cursor = 'pointer'; stG.addEventListener('click', function () { openRealFollowList(uid, 'following', c.n); }); }
     st.appendChild(stG); st.appendChild(stF); st.appendChild(stI);
-    var bb = el('button', 'stat stat-bd', '<span class="bd-i">' + badgeSvg('') + '</span>'); bb.setAttribute('aria-label', 'الأوسمة'); bb.setAttribute('aria-haspopup', 'dialog');
-    bb.addEventListener('click', function () { openRealBadgesFor(uid, c.n); });
-    st.appendChild(bb);
     inner2.appendChild(st); body.appendChild(inner2);
     if (c.bio) body.appendChild(el('p', 'upf-bio')).textContent = c.bio;
     var tabsWrap = el('div', 'upf-tabs');
@@ -15751,7 +15142,7 @@ window.addEventListener('pageshow', function (e) {
     window.__auth = { show: showAuth };
     $('lg-btn').addEventListener('click', function () { showAuth('login'); });
     $('lg-new').addEventListener('click', function () { pic = ''; $('au-pv').innerHTML = SILHOUETTE; ['au-em','au-pw','su-em','su-pw','au-code','au-nm','au-us'].forEach(function (i) { $(i).value = ''; }); window.__bdReset(); $('au-ag').checked = false; syncC(); syncP(); showAuth('new'); });
-    function showWelcome() { authResolved = true; AUTH_SETTLED = true; window.authUser = null; if (window.seedDemoBadgeGifts) window.seedDemoBadgeGifts(); $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
+    function showWelcome() { authResolved = true; AUTH_SETTLED = true; window.authUser = null; $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
     window.showWelcome = showWelcome;
     /* بوابة الدخول: أي إجراء يحتاج حساب يمر من هنا. لو فيه جلسة دخول ينفذ الإجراء فوراً، غير
        كذا يفتح شاشة الدخول ويحفظ الإجراء عشان يكمله تلقائياً بعد ما يسجل/يدخل. */
@@ -15797,7 +15188,6 @@ window.addEventListener('pageshow', function (e) {
           au.hidden = true; $('login').hidden = true;
           if (window.__pendingAuthCb) { var _pAuthCb = window.__pendingAuthCb; window.__pendingAuthCb = null; try { _pAuthCb(); } catch (e) {} }
           loadMyBlocks(); loadMySettings(); loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
-          loadPendingBadges(); setupRealtimeBadges(); loadMyRealBadges();
           loadRealGroups(); setupRealtimeGroupMessages();
           loadRealChannels(); setupRealtimeChannelPosts();
           loadMyNotifications(); setupRealtimeNotifications();
@@ -16154,8 +15544,7 @@ window.addEventListener('pageshow', function (e) {
     inner.appendChild(arow); body.appendChild(inner);
     var mini = el('div', 'pact upf-mini'); paintAct(mini, p, true); arow.appendChild(mini);
     if (d.priv) {
-      body.appendChild(badgeStrip(d, p[0]));
-      body.appendChild(el('div', 'upf-lock', LOCK_ICO + '<b>حساب خاص</b><p>صاحب الحساب قفله، ما أحد يقدر يدخل على منشوراته أو مشتركينه. الأوسمة تبقى ظاهرة للجميع.</p>'));
+      body.appendChild(el('div', 'upf-lock', LOCK_ICO + '<b>حساب خاص</b><p>صاحب الحساب قفله، ما أحد يقدر يدخل على منشوراته أو مشتركينه.</p>'));
       body.scrollTop = 0; return;
     }
     body.appendChild(el('p', 'upf-bio')).textContent = d.bio;
@@ -16168,9 +15557,6 @@ window.addEventListener('pageshow', function (e) {
       });
       st.appendChild(b);
     });
-    var bb = el('button', 'stat stat-bd', '<span class="bd-i">' + badgeSvg('') + '</span>'); bb.setAttribute('aria-label', 'الأوسمة'); bb.setAttribute('aria-haspopup', 'dialog');
-    bb.addEventListener('click', function () { openBadgesFor(d, p[0]); });
-    st.appendChild(bb);
     inner2.appendChild(st); body.appendChild(inner2);
     body.appendChild(profileTabs(boardWithPins(userBoards(p, d.seed), function () {}, false), userShorts(p, d.seed), p));
     body.scrollTop = 0;
@@ -16229,16 +15615,13 @@ window.addEventListener('pageshow', function (e) {
       var q = x.h ? personByHandle(x.h) : null, row = el('button', 'n-row' + (x.un ? ' un' : ''));
       if (x.ch) q = null;
       var av = el('span', 'n-av'), tx = el('span', 'n-tx'), tm = el('span', 'n-tm');
-      var bg = x.t === 'badge' ? BGIFT[x.gid] : null;
-      if (bg) av.appendChild(el('span', 'n-sys n-bd', badgeSvg(bg.st === 'declined' ? 'off' : 'on', bg.b.g, bg.b.img)));
-      else if (x.ch) { av.innerHTML = avatarHtml(x.ch); av.appendChild(el('span', 'n-gl', NG[x.t] || '')); }
+      if (x.ch) { av.innerHTML = avatarHtml(x.ch); av.appendChild(el('span', 'n-gl', NG[x.t] || '')); }
       else if (x.t === 'sys') av.appendChild(el('span', 'n-sys', NSYS)); else { av.innerHTML = personAvatar(q[2]); av.appendChild(el('span', 'n-gl', NG[x.t])); }
-      var b = el('b'); b.textContent = bg ? 'وسام جديد' : x.ch ? x.ch.n : x.t === 'sys' ? x.ttl : q[0];
+      var b = el('b'); b.textContent = x.ch ? x.ch.n : x.t === 'sys' ? x.ttl : q[0];
       var pp = el('p');
-      pp.textContent = bg ? (bg.st === 'pending' ? 'حصلت على وسام «' + bg.b.n + '» من ' + bg.from.n : bg.st === 'accepted' ? 'قبلت وسام «' + bg.b.n + '» من ' + bg.from.n : 'رفضت وسام «' + bg.b.n + '» من ' + bg.from.n) : x.t === 'post' ? 'نزّل منشور جديد' : x.t === 'live' ? 'فتح بث مباشر الآن' : x.text;
+      pp.textContent = x.t === 'post' ? 'نزّل منشور جديد' : x.t === 'live' ? 'فتح بث مباشر الآن' : x.text;
       tx.appendChild(b);
       if (x.t === 'live') tx.appendChild(el('span', 'n-live', '<i></i>لايف'));
-      if (bg && bg.st === 'pending') tx.appendChild(el('span', 'n-pend', 'بانتظار ردك'));
       tx.appendChild(pp);
       if (x.t === 'near') { var nr = el('span', 'n-nr', NG.near); nr.appendChild(document.createTextNode('زاجل قريب · يبعد ' + x.d)); tx.appendChild(nr); }
       tm.textContent = frjTime(x.min);
@@ -16247,7 +15630,6 @@ window.addEventListener('pageshow', function (e) {
         x.un = false; ahwBadge(); updateBadges();
         if (x.real && x.ntId && sb) sb.from('notifications').update({ read: true }).eq('id', x.ntId).then(function () {});
         if (x.go) { closeMsgs(); try { x.go(); } catch (e) {} return; }
-        if (bg) { notesRender(); openBgq(x.gid); return; }
         if (x.t === 'live') { notesRender(); if (x.h && lvVisible(x.h)) { closeMsgs(); openLive(x.h, false); } else toast('انتهى البث'); return; }
         if (q) { closeMsgs(); openUpf(q[1]); } else notesRender();
       });
@@ -16764,80 +16146,6 @@ window.addEventListener('pageshow', function (e) {
     setTimeout(next, 20000);
   })();
 
-  /* ---------- أوسمة واردة: رسالة نظام + قبول/رفض ---------- */
-  var crtEl = $('crt');
-  function openCrt(g, to) {
-    var body = $('crt-body'), T = g.b, done = g.st === 'done';
-    body.innerHTML = '<div class="crt-card"><i class="crt-c"></i><i class="crt-c"></i><i class="crt-c"></i><i class="crt-c"></i><p class="crt-k">شهادة وسام</p><div class="crt-hero"></div><h2 class="crt-nm"></h2><p class="crt-to">تُمنح هذه الشهادة إلى</p><p class="crt-rc"></p><p class="crt-tx"></p><div class="crt-dv"><i></i></div><div class="crt-ft"><div><small>من</small><b><span class="crt-av"></span><span class="crt-fr"></span></b></div><div><small>تاريخ الإرسال</small><b><span class="crt-dt"></span></b></div></div><span class="crt-st"></span><span class="crt-no"></span></div>';
-    var q = function (c) { return body.querySelector(c); };
-    q('.crt-hero').innerHTML = badgeSvg(done ? 'on' : 'off', T.g, T.img);
-    q('.crt-nm').textContent = T.n; q('.crt-rc').textContent = to;
-    q('.crt-tx').textContent = g.cert || CERT_DEF;
-    q('.crt-fr').textContent = g.from; q('.crt-dt').textContent = fmtDate(g.date);
-    var av = q('.crt-av');
-    var fp = POOL.filter(function (x) { return x[0] === g.from; })[0];
-    av.innerHTML = g.img ? '<img alt="" loading="lazy" src="' + g.img + '">' : fp ? personAvatar(fp[2]) : g.from === (state.name || 'أنت') ? avatarHtml({ me: true }) : SILHOUETTE;
-    var fb = q('.crt-ft > div'); fb.classList.remove('lnk');
-    if (fp || g.co) {
-      fb.classList.add('lnk'); fb.setAttribute('role', 'button'); fb.tabIndex = 0;
-      fb.onclick = function () {
-        if (fp) { crtEl.hidden = true; if (!panel.hidden) closePanel(); if (!bgqEl.hidden) bgqEl.hidden = true; closeMsgs(); openUpf(fp[1]); }
-        else openMngRaw(function (sheet, close) {
-          sheet.appendChild(el('h3')).textContent = g.from;
-          sheet.appendChild(para('حساب شركة مانحة للأوسمة على المنصة'));
-          sheet.appendChild(para('منحت وسام «' + T.n + '» بتاريخ ' + fmtDate(g.date) + '.'));
-          var bt = el('div', 'mng-btns'), ok = el('button', 'pri'); ok.type = 'button'; ok.textContent = 'تمام'; ok.addEventListener('click', close); bt.appendChild(ok); sheet.appendChild(bt);
-        });
-      };
-    } else fb.onclick = null;
-    var st = q('.crt-st'); st.textContent = done ? 'مقبول · هدية' : 'غير مكتمل · بانتظار القبول'; if (!done) st.classList.add('no');
-    q('.crt-no').textContent = g.no || '';
-    crtEl.style.transform = ''; crtEl.hidden = false; body.scrollTop = 0;
-  }
-  $('crt-back').addEventListener('click', function () { crtEl.hidden = true; });
-  var BGIFT = [], bgqEl = $('bgq');
-  function logoUri(svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
-  function incomingGift(from, b, note, min, person) {
-    var id = BGIFT.length, g = { id: id, from: from, b: b, note: note, st: 'pending', min: min };
-    BGIFT.push(g);
-    var c = person ? ensureChat(person) : { n: from.n, co: true, img: from.img, u: 0, t: 'الآن', m: [] };
-    var att = { k: 'badge', title: b.n, seed: 0, by: null, badge: b, gid: id };
-    c.m.push(['in', note, nowText(), att]); c.last = 'وسام · ' + b.n; c.t = nowText(); c.u = (c.u | 0) + 1;
-    if (!person) CHATS.splice(1, 0, c);
-    if (min) NOTES.push({ t: 'badge', k: 'sys', gid: id, min: min, un: true });
-    else ntFire({ t: 'badge', gid: id, ttl: 'وسام جديد', text: 'حصلت على وسام «' + b.n + '» من ' + from.n, go: function () { openBgq(id); } });
-    return g;
-  }
-  function openBgq(id) {
-    var g = BGIFT[id]; if (!g) return;
-    var body = $('bgq-body'), act = $('bgq-act'); body.innerHTML = ''; act.innerHTML = '';
-    var hero = el('div', 'bgq-hero', badgeSvg(g.st === 'declined' ? 'off' : 'on', g.b.g, g.b.img)); body.appendChild(hero);
-    body.appendChild(el('p', 'bgq-kick')).textContent = 'حصلت على وسام';
-    body.appendChild(el('h2', 'bgq-name')).textContent = g.b.n;
-    var fr = el('div', 'bgq-from', '<span class="bgq-av"></span><b></b>' + (g.from.co ? '<span class="bgq-co">حساب شركة</span>' : ''));
-    fr.querySelector('.bgq-av').innerHTML = g.from.img ? '<img alt="" loading="lazy" src="' + g.from.img + '">' : personAvatar(g.from.ai);
-    fr.querySelector('b').textContent = 'من ' + g.from.n;
-    if (g.from.ver) fr.querySelector('b').appendChild(vbEl());
-    body.appendChild(fr);
-    if (g.note) { var m = el('div', 'bgq-msg', '<small>رسالة مع الوسام</small><p></p>'); m.querySelector('p').textContent = g.note; body.appendChild(m); }
-    function paint() {
-      act.innerHTML = '';
-      var old = body.querySelector('.bgq-st'); if (old) old.remove();
-      if (g.st === 'pending') {
-        var y = el('button', 'bgq-yes'); y.textContent = 'قبول'; var n = el('button', 'bgq-no'); n.textContent = 'رفض';
-        y.addEventListener('click', function () { g.st = 'accepted'; (GIFTS.me = GIFTS.me || []).unshift({ b: { n: g.b.n, g: g.b.g, img: g.b.img }, from: g.from.n, co: g.from.co, note: g.note, cert: g.cert || '', date: Date.now(), st: 'done', fresh: true, no: serial() }); notesRender(); paint(); toast('أضيف الوسام إلى أوسمتك'); });
-        n.addEventListener('click', function () { g.st = 'declined'; notesRender(); paint(); hero.innerHTML = badgeSvg('off', g.b.g, g.b.img); toast('رفضت الوسام'); });
-        act.appendChild(y); act.appendChild(n);
-      } else {
-        body.appendChild(el('div', 'bgq-st ' + (g.st === 'accepted' ? 'ok' : 'no'), g.st === 'accepted' ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>تم قبول الوسام وصار في أوسمتك' : '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>رفضت هذا الوسام'));
-      }
-    }
-    paint();
-    bgqEl.style.transform = ''; bgqEl.hidden = false; body.scrollTop = 0;
-    NOTES.forEach(function (x) { if (x.gid === id) x.un = false; }); ahwBadge(); updateBadges();
-  }
-  $('bgq-back').addEventListener('click', function () { bgqEl.hidden = true; });
-
   /* ---------- الشورتات والفيديو والتعليقات ---------- */
   var DOVE_SM = '<svg viewBox="0 0 24 24" aria-hidden="true">' + DOVE_HEAD + '</svg>';
   function cnts(it) {
@@ -16940,7 +16248,7 @@ window.addEventListener('pageshow', function (e) {
     var f = $('shs-form'); f.hidden = !shsSel.length;
     $('shs-send').querySelector('span').textContent = shsSel.length > 1 ? 'إرسال (' + shsSel.length + ')' : 'إرسال';
   }
-  var ATT_LBL = { short: 'Short SYW', video: 'Video SYW', post: 'الرئيسية', zaj: 'زاجل مهاجر', badge: 'وسام' };
+  var ATT_LBL = { short: 'Short SYW', video: 'Video SYW', post: 'الرئيسية', zaj: 'زاجل مهاجر' };
   function mkAtt(it, kind) {
     return { k: kind, ref: it, seed: it.seed, title: it.title, by: it.by, ai: it.ai, dur: it.dur || '' };
   }
@@ -17403,8 +16711,6 @@ window.addEventListener('pageshow', function (e) {
   dragClose(shvEl, function () { return $('shv-list'); }, closeShv);
   dragClose(vdpEl, function () { return $('vdp-body'); }, closeVdp);
   dragClose(pvwEl, function () { return $('pvw-body'); }, closePvw);
-  $('o-bd').innerHTML = badgeSvg('');
-  $('p-gs').querySelector('.gs-k').innerHTML = badgeSvg('gs-g', 'star') + badgeSvg('on gs-o', 'star');
   /* ---------- الزواجل القريبة: حقيقية بالكامل — موقع حقيقي (اختياري، بإذن المستخدم) + تبادل ظهور ---------- */
   var nbp = $('nbp'), nbK = 'all', nbBusy = false, nbGen = 0, nbShown = 0;
   var nbReal = [], nbMyFollowing = {}, nbLoaded = false;
@@ -17597,22 +16903,6 @@ window.addEventListener('pageshow', function (e) {
   $('syw-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { e.stopPropagation(); sywSet(b.getAttribute('data-t')); } });
   $('syw-sr').addEventListener('click', function () { sywSet('explore'); $('q').focus({ preventScroll: true }); });
   sywSet('shorts');
-  dragClose(crtEl, function () { return $('crt-body'); }, function () { crtEl.hidden = true; });
-  dragClose(bgqEl, function () { return $('bgq-body'); }, function () { bgqEl.hidden = true; });
-  /* هدايا الأوسمة التجريبية (Nova Sport / Emma Carter / Lumen Labs) وهمية بالكامل — حسابات خيالية ما لها مقابل حقيقي
-     بقاعدة البيانات، فتنزرع بس في وضع المعاينة (ما فيه جلسة حقيقية). الحساب الحقيقي يشوف بدالها هدايا الأوسمة
-     الحقيقية المتبادلة فعلاً بين المستخدمين (giftRealBadge/loadPendingBadges/setupRealtimeBadges). */
-  var __demoGiftsSeeded = false;
-  function seedDemoBadgeGifts() {
-    if (__demoGiftsSeeded) return; __demoGiftsSeeded = true;
-    var nova = logoUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#141416"/><circle cx="50" cy="50" r="30" fill="none" stroke="#fff" stroke-width="7"/><path d="M26 66L74 34" stroke="#C8651F" stroke-width="9" stroke-linecap="round"/></svg>');
-    var lumen = logoUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#F4F1EC"/><path d="M20 70a30 30 0 0 1 60 0" fill="none" stroke="#141416" stroke-width="7" stroke-linecap="round"/><path d="M32 70a18 18 0 0 1 36 0" fill="none" stroke="#C8651F" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="70" r="6" fill="#141416"/></svg>');
-    incomingGift({ n: 'Nova Sport', co: true, ver: true, img: nova }, { n: 'شريك نوفا', g: '', img: nova }, 'شكراً لتفاعلك مع علامتنا طول السنة. هذا الوسام تقدير منا لك.', 6).cert = 'شريك نوفا الرسمي، تقديراً لحضورك وتفاعلك مع علامة Nova Sport على مدار العام.';
-    incomingGift({ n: 'Emma Carter', ver: true, ai: 1 }, { n: 'وسام الإلهام', g: 'hex' }, 'إبداعك في القصص يلهمنا. تستاهل!', 48, personByHandle('emma.carter')).cert = 'تُمنح لصاحب الإلهام الذي يجعل القصص أجمل كل يوم.';
-    incomingGift({ n: 'Lumen Labs', co: true, ver: true, img: lumen }, { n: 'سفير لومن', g: '', img: lumen }, '', 190);
-    updateBadges(); ahwBadge();
-  }
-  window.seedDemoBadgeGifts = seedDemoBadgeGifts;
 
   var stripBtns = [].slice.call(document.querySelectorAll('.strip button'));
   stripBtns.forEach(function (b) {
