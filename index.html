@@ -4970,7 +4970,6 @@ window.addEventListener('pageshow', function (e) {
   }
   function total(src) { src = src || state; return (src.likes | 0) + (src.comments | 0) + (src.shares | 0); }
   var AVTR_DBG_SHOWN = 0;
-  var SHVDBG_SHOWN = 0;
   function setAvatar(el, src) {
     if (src) {
       var im = new Image(); im.alt = '';
@@ -11176,7 +11175,7 @@ window.addEventListener('pageshow', function (e) {
          (جرّبنا قبل renderAll(true) كامل هنا، بس هذا كان يسبب مشكلة ثانية: اختفاء فيديو أول شورت، لأنه يبني
          قائمة Short SYW من الصفر بعناصر جديدة بينما العارض المفتوح يضل شايف العناصر القديمة. رجعنا لتحديث
          أخف: نعيد رسم أيقونات أي عنصر مفتوح حالياً بس، بدون ما نلمس قائمة العناصر نفسها أو الفيديو.) */
-      try { if (typeof shvItems !== 'undefined') shvItems.forEach(function (x, k) { shvPaintInfo(k); shvPaint(k); }); } catch (e) {}
+      try { if (typeof shvItems !== 'undefined') shvItems.forEach(function (x, k) { if (x && x.mine) shvPaintInfo(k); shvPaint(k); }); } catch (e) {}
       loadMyRepostedShorts(uid, function (reps) {
         if (gen !== ACCT_GEN || !window.authUser || window.authUser.id !== uid || !reps.length) return;
         reps.forEach(function (s, k) {
@@ -11184,7 +11183,7 @@ window.addEventListener('pageshow', function (e) {
         });
         MY_SH.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
         try { renderMyShorts(); } catch (e) {}
-        try { if (typeof shvItems !== 'undefined') shvItems.forEach(function (x, k) { shvPaintInfo(k); shvPaint(k); }); } catch (e) {}
+        try { if (typeof shvItems !== 'undefined') shvItems.forEach(function (x, k) { if (x && x.mine) shvPaintInfo(k); shvPaint(k); }); } catch (e) {}
       });
     });
   }
@@ -16524,7 +16523,10 @@ window.addEventListener('pageshow', function (e) {
      الفيديو أو أي شي ثاني — عشان ما نكرر نفس مشكلة اختفاء الفيديو اللي صارت قبل من إعادة البناء الكامل. */
   function shvPaintInfo(ix) {
     var node = $('shv-list').children[ix]; if (!node) return;
-    var it = shvItems[ix]; if (!it || !it.by) return;
+    var it = shvItems[ix];
+    /* احتياط: ما نرسم اسم فاضي فوق اسم كان صحيح أصلاً. لو بيانات العنصر الحالية ناقصة (مثلاً وصل رد شبكة
+       ثاني فيه اسم فاضي)، نفضّل نخلي اللي موجود بالشاشة زي ما هو على ما نمسحه بفراغ. */
+    if (!it || !it.by || !it.by[0]) return;
     var b = node.querySelector('b');
     if (b) {
       b.textContent = it.by[0];
@@ -16554,14 +16556,6 @@ window.addEventListener('pageshow', function (e) {
       n.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) n.querySelector('b').appendChild(vbEl());
       n.querySelector('small').textContent = '@' + it.by[1];
       if (it.mine) setAvatar(n.querySelector('.shv-av'), state.avatar); else if (it.avatarUrl) setAvatar(n.querySelector('.shv-av'), it.avatarUrl);
-      /* تشخيص مؤقت: عشان نعرف بالضبط ليش الاسم/الصورة يختفون بشورتات معيّنة (مو الأول) — نبلّغ مرة أو
-         مرتين بس بمعلومات العنصر الفعلية (الاسم، الـid، هل هو شورتي) بدل ما نخمن بدون دليل. */
-      if (ix > 0 && SHVDBG_SHOWN < 4) {
-        SHVDBG_SHOWN++;
-        setTimeout(function (ixx, itt) {
-          toast('تشخيص شورت #' + ixx + ': اسم="' + (itt.by && itt.by[0] || '') + '" يوزر="' + (itt.by && itt.by[1] || '') + '" mine=' + !!itt.mine + ' id=' + (itt.id || 'لا يوجد'));
-        }.bind(null, ix, it), 900 + ix * 1400);
-      }
       if (!it.mine && it.by[1] !== state.user) {
         /* قبل: زر "..." كان بصندوق منفصل (.shv-more) موضعه محسوب بالعين (bottom:8px) لحاله، بعيد عن عمود
            الأيقونات (.shv-rail) اللي موضعه محسوب برقم ثاني (bottom:26px) — فكان يتداخل أو يبعد عن باقي
