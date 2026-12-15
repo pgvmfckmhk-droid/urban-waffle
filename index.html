@@ -3768,6 +3768,11 @@ body.sp-off #v-spot { display: none !important; }
 
 /* القصة: حلقة على الصورة الشخصية وعنصر قصتك في عالمك */
 .avatar.has-q { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--orange); cursor: pointer; }
+/* [قصتي] حلقة القصة بكل مكان: برتقالي = قصة جديدة، رمادي = شفتها */
+[data-ring].rg-new { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--orange) !important; }
+[data-ring].rg-seen { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px #8D8D94 !important; }
+.shv-av[data-ring].rg-new { box-shadow: 0 0 0 2px rgba(0,0,0,.55), 0 0 0 4.5px var(--orange) !important; }
+.shv-av[data-ring].rg-seen { box-shadow: 0 0 0 2px rgba(0,0,0,.55), 0 0 0 4.5px #8D8D94 !important; }
 .wmine .wring { background: none; box-shadow: inset 0 0 0 2px var(--line, #C9C9CF); }
 .wmine.has .wring { background: conic-gradient(var(--orange), #E58F4B, var(--orange), #E58F4B, var(--orange)); box-shadow: none; }
 .wmine .wav { display: grid; place-items: center; }
@@ -5835,7 +5840,9 @@ window.addEventListener('pageshow', function (e) {
     else sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر إنهاء البث الحقيقي: ' + r.error.message); });
   }
   /* ---------- الحكاية الحقيقية (قصة 24 ساعة) ---------- */
-  function syncRealStory(kind, dataUrl, audience) {
+  /* [قصتي/حكايتي] slot: 'ring' = قصتي (الحلقة على صورتك، 24 ساعة)، 'cover' = حكايتي (على غلاف ملفك). مفصولتين تماماً. */
+  function syncRealStory(kind, dataUrl, audience, slot) {
+    slot = slot === 'ring' ? 'ring' : 'cover';
     if (!sb || !window.authUser || !dataUrl) { if (!dataUrl) toast('تعذر رفع الحكاية: ما فيه ملف'); return; }
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) { if (kind === 'video' && blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
       var ext = kind === 'video' ? 'mp4' : 'jpg';
@@ -5843,17 +5850,19 @@ window.addEventListener('pageshow', function (e) {
       return mediaStore().upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الحكاية: ' + up.error.message); return; }
         var pub = mediaStore().getPublicUrl(path);
-        return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, created_at: new Date().toISOString(), audience: audience === 'followers' ? 'followers' : 'all' }).then(function (r) {
-          if (r.error) toast('تعذر نشر الحكاية: ' + r.error.message);
-          else { toast('✓ انضافت الحكاية للسيرفر'); syncMyStoriesFromServer(); }
+        return sb.from('stories').insert({ user_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl, created_at: new Date().toISOString(), audience: audience === 'followers' ? 'followers' : 'all', slot: slot }).then(function (r) {
+          if (r.error) toast('تعذر نشر ' + (slot === 'ring' ? 'القصة' : 'الحكاية') + ': ' + r.error.message);
+          else if (slot === 'ring') syncMyRingFromServer(); else syncMyStoriesFromServer();
         });
       });
     }).catch(function () { toast('تعذر رفع الحكاية'); });
   }
-  function loadRealStoriesFor(userId, cb) {
+  function loadRealStoriesFor(userId, cb, slot) {
     if (!sb || !userId) { cb([]); return; }
     var cutoff = Date.now() - 24 * 3600 * 1000;
-    sb.from('stories').select('id,kind,media_url,created_at,audience').eq('user_id', userId).order('created_at', { ascending: true }).then(function (r) {
+    var qy = sb.from('stories').select('id,kind,media_url,created_at,audience').eq('user_id', userId);
+    if (slot) qy = qy.eq('slot', slot);
+    qy.order('created_at', { ascending: true }).then(function (r) {
       if (r.error) { toast('تعذر جلب الحكاية: ' + r.error.message); cb([]); return; }
       cb((r.data || []).filter(function (row) { var t = Date.parse(row.created_at); return isNaN(t) || t > cutoff; }).map(function (row) { return { id: row.id, type: row.kind === 'video' ? 'video' : 'image', url: row.media_url, t: Date.parse(row.created_at), audience: row.audience || 'all' }; }));
     }).catch(function (er) { toast('تعذر جلب الحكاية'); cb([]); });
@@ -5862,8 +5871,50 @@ window.addEventListener('pageshow', function (e) {
     if (!sb || !window.authUser) return;
     loadRealStoriesFor(window.authUser.id, function (stories) {
       myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: s.audience === 'followers' ? 'some' : 'all', groups: s.audience === 'followers' ? ['المتابعين فقط'] : [] }, realAud: s.audience, t: s.t }; });
+    }, 'cover');
+  }
+  /* قصتي (الحلقة) من السيرفر: عشان صاحب القصة يشوف قصته ويضغط عليها من أي جهاز وبعد أي تحديث للصفحة */
+  function syncMyRingFromServer() {
+    if (!sb || !window.authUser) return;
+    var uid = window.authUser.id;
+    loadRealStoriesFor(uid, function (stories) {
+      if (!window.authUser || window.authUser.id !== uid) return;
+      myQ = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, t: s.t, realAud: s.audience, aud: { mode: s.audience === 'followers' ? 'some' : 'all', groups: s.audience === 'followers' ? ['المتابعين فقط'] : [], ids: [] } }; });
+      try { paintQ(); } catch (e) {}
+      try { ringPaint(); } catch (e) {}
+    }, 'ring');
+  }
+  /* ---------- حلقة القصة على صورة أي شخص بكل مكان: برتقالي = فيه قصة ما شفتها، رمادي = شفتها ---------- */
+  var RING = {}, RING_AT = {}, ringQ = {}, ringT = 0;
+  function ringFetch() {
+    ringT = 0; var ids = Object.keys(ringQ); ringQ = {};
+    if (!ids.length || !sb || !window.authUser) return;
+    var since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    sb.from('stories').select('id,user_id').eq('slot', 'ring').gt('created_at', since).in('user_id', ids).then(function (r) {
+      var by = {}, sids = [];
+      ((r && r.data) || []).forEach(function (x) { (by[x.user_id] = by[x.user_id] || []).push(x.id); sids.push(x.id); });
+      function done(seen) {
+        ids.forEach(function (u) { RING_AT[u] = Date.now(); var l = by[u]; RING[u] = !l ? '' : (l.every(function (i) { return seen[i]; }) ? 'seen' : 'new'); });
+        ringPaint();
+      }
+      if (!sids.length) { done({}); return; }
+      sb.from('story_views').select('story_id').eq('viewer_id', window.authUser.id).in('story_id', sids).then(function (r2) {
+        var seen = {}; ((r2 && r2.data) || []).forEach(function (x) { seen[x.story_id] = 1; }); done(seen);
+      }, function () { done({}); });
+    }, function () {});
+  }
+  function ringWant(u) { if (!u || ringQ[u]) return; ringQ[u] = 1; if (!ringT) ringT = setTimeout(ringFetch, 250); }
+  function ringRefresh(u) { RING_AT[u] = 0; ringWant(u); }
+  function ringPaint() {
+    var me = window.authUser && window.authUser.id, now = Date.now();
+    [].forEach.call(document.querySelectorAll('[data-ring]'), function (el) {
+      var u = el.getAttribute('data-ring'), st;
+      if (me && u === me) st = myQ.length ? 'new' : '';
+      else { st = RING[u]; if (st === undefined || now - (RING_AT[u] || 0) > 60000) ringWant(u); }
+      el.classList.toggle('rg-new', st === 'new'); el.classList.toggle('rg-seen', st === 'seen');
     });
   }
+  window.__ringPaint = ringPaint;
   function deleteRealStory(id, cb) { deleteOwned('story', id, cb, 'الحكاية'); }
   function setRealStoryAudience(id, audience, cb) {
     if (!sb || !window.authUser || !id) { if (cb) cb(false); return; }
@@ -5893,9 +5944,9 @@ window.addEventListener('pageshow', function (e) {
       if (cb) cb();
     }).catch(function () { if (gen === WSTORY_GEN) WORLD_STORIES = []; if (cb) cb(); });
   }
-  function markStorySeen(storyId) {
+  function markStorySeen(storyId, ownerId) {
     if (!sb || !window.authUser || !storyId) return;
-    sb.from('story_views').upsert({ story_id: storyId, viewer_id: window.authUser.id }, { onConflict: 'story_id,viewer_id' }).then(function () {}).catch(function () {});
+    sb.from('story_views').upsert({ story_id: storyId, viewer_id: window.authUser.id }, { onConflict: 'story_id,viewer_id' }).then(function () { if (ownerId) ringRefresh(ownerId); }).catch(function () {});
   }
   function loadRealFollowList(uid, mode, cb) {
     if (!sb || !uid) { cb([]); return; }
@@ -5920,7 +5971,7 @@ window.addEventListener('pageshow', function (e) {
     if (!rows.length) { var e = el('li', 'usr-empty'); e.textContent = emptyTxt; return e; }
     rows.forEach(function (p) {
       var li = el('li', 'person');
-      var av = el('div', 'pav'); av.innerHTML = avatarHtml(p);
+      var av = el('div', 'pav'); av.innerHTML = avatarHtml(p); if (p.id) av.setAttribute('data-ring', p.id);
       var tx = el('div', 'pn');
       var n = el('span', 'pname'); n.textContent = p.n; if (p.verified) n.appendChild(vbEl());
       var h = el('span', 'phandle'); h.textContent = '@' + p.h;
@@ -6041,7 +6092,7 @@ window.addEventListener('pageshow', function (e) {
     $('s-time').textContent = q.real ? (q.items[qs] ? agoText(q.items[qs].t) : '') : q.q ? (myQ[qs] ? agoText(myQ[qs].t) + ' · ' + audText(myQ[qs].aud || { mode: 'all', ids: [] }) : '') : q.me ? (qs < myStories.length ? 'الآن · ' + audText(myStories[qs].aud || { mode: 'all', ids: [] }) : 'الآن') : q.key ? agoText(FPOST[q.i]) + (wAud(q.i) === 'some' ? ' · مجموعة محددة وأنت منها' : '') : 'قبل ' + (1 + ((q.i * 3 + qs) % 11)) + ' س';
     if (q.real) {
       media.innerHTML = '';
-      if (q.items[qs]) { media.appendChild(mediaEl(q.items[qs], false)); markStorySeen(q.items[qs].id); }
+      if (q.items[qs]) { media.appendChild(mediaEl(q.items[qs], false)); markStorySeen(q.items[qs].id, q.otherId); }
     } else if (q.q) {
       media.innerHTML = '';
       if (myQ[qs]) media.appendChild(mediaEl(myQ[qs], false));
@@ -6104,7 +6155,7 @@ window.addEventListener('pageshow', function (e) {
         myStories = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, aud: { mode: s.audience === 'followers' ? 'some' : 'all', groups: s.audience === 'followers' ? ['المتابعين فقط'] : [] }, realAud: s.audience, t: s.t }; });
         if (!myStories.length) return;
         openStory([{ me: true, name: 'حكايتك', seed: 1001 }], 0);
-      });
+      }, 'cover');
       return;
     }
     if (!myStories.length) return;
@@ -6116,7 +6167,7 @@ window.addEventListener('pageshow', function (e) {
   });
   $('s-close').addEventListener('click', closeStory);
   [$('s-av'), document.querySelector('.story-head .smeta')].forEach(function (n) {
-    n.addEventListener('click', function () { var q = queue[qa]; if (q && q.handle) { closeStory(); openUpf(q.handle); } });
+    n.addEventListener('click', function () { var q = queue[qa]; if (q && q.real && q.otherId && sb) { closeStory(); openRealProfileById(q.otherId); return; } if (q && q.handle) { closeStory(); openUpf(q.handle); } });
   });
 
   var hit = $('story-hit'), downT = 0, downX = 0;
@@ -6256,7 +6307,7 @@ window.addEventListener('pageshow', function (e) {
     $('avatar').addEventListener('click', function () { if (myQ.length) openStory(queueFromMine(), 0); else paintQ(); });
     $('avatar').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && myQ.length) { e.preventDefault(); openStory(queueFromMine(), 0); } });
     loadWorldStories(function () { paintQ(); });
-    setInterval(function () { pruneQ(); loadWorldStories(function () { if (worldSig() !== wSig) paintQ(); if (!storyEl.hidden && queue[qa] && queue[qa].q && !myQ.length) closeStory(); }); }, 15000);
+    setInterval(function () { pruneQ(); try { syncMyRingFromServer(); } catch (e) {} loadWorldStories(function () { if (worldSig() !== wSig) paintQ(); if (!storyEl.hidden && queue[qa] && queue[qa].q && !myQ.length) closeStory(); }); }, 15000);
   }
   buildWorld();
 
@@ -7958,7 +8009,7 @@ window.addEventListener('pageshow', function (e) {
     shown.sort(function (a, b) { var pa = a.pin ? 1 : 0, pb = b.pin ? 1 : 0; if (pa !== pb) return pb - pa; if (pa) return (b.pinAt || 0) - (a.pinAt || 0); return (b.ts || 0) - (a.ts || 0); });
     shown.forEach(function (c) {
       var li = document.createElement('li');
-      var b = el('button', 'm-row' + (c.u > 0 ? ' unread' : ''), '<span class="m-av' + (c.seed ? ' sq' : '') + '">' + avatarHtml(c) + '</span>' +
+      var b = el('button', 'm-row' + (c.u > 0 ? ' unread' : ''), '<span class="m-av' + (c.seed ? ' sq' : '') + '"' + (c.real && c.otherId && !c.seed && !c.g ? ' data-ring="' + String(c.otherId).replace(/"/g, '') + '"' : '') + '>' + avatarHtml(c) + '</span>' +
         '<span class="m-mid"><span class="m-name"></span><span class="m-last"></span></span>' +
         '<span class="m-meta"><span class="m-time"></span><span class="m-end">' + (c.seed ? '' : '<span class="m-pigw"><i class="m-pig" aria-hidden="true"></i><span class="m-zn" hidden></span></span><i class="m-sep"></i>') + '<span class="m-badge"></span></span></span>');
       b.querySelector('.m-name').textContent = c.n;
@@ -8239,8 +8290,8 @@ window.addEventListener('pageshow', function (e) {
     $('t-av').className = 't-av' + (isCh ? ' sq' : '') + (c.real && REAL_LIVE[c.otherId] ? ' lv-on' : '');
     $('t-av').innerHTML = avatarHtml(c);
     if (c.real && c.otherId && sb) {
-      (function (uid, tav) { loadRealStoriesFor(uid, function (stories) { if (stories.length && openItem === c && tav.isConnected) tav.classList.add('has-story'); }); })(c.otherId, $('t-av'));
-    }
+      $('t-av').setAttribute('data-ring', c.otherId);
+    } else $('t-av').removeAttribute('data-ring');
     $('t-name').textContent = ''; var tnm = el('span', 'tn'); tnm.textContent = c.n; $('t-name').appendChild(tnm);
     var sk2 = stkEl(c); if (sk2) $('t-name').appendChild(sk2);
     var tw = document.querySelector('.t-who'), ph = null;
@@ -10440,7 +10491,7 @@ window.addEventListener('pageshow', function (e) {
         var aud = audMake(A);
         if (opt.done) { close(); opt.done(aud); return; }
         myStories.push({ type: media.type, url: media.url, aud: aud });
-        if (sb && window.authUser) syncRealStory(media.type, media.url, A.mode === 'all' ? 'all' : 'followers');
+        if (sb && window.authUser) syncRealStory(media.type, media.url, A.mode === 'all' ? 'all' : 'followers', 'cover');
         close(); toast('انضافت لحكايتك · ' + audText(aud));
       }, 480);
     });
@@ -10449,13 +10500,14 @@ window.addEventListener('pageshow', function (e) {
   function addStory() {
     var aud = audMake(AUD.st);
     myStories.push({ type: cur.type, url: cur.url, aud: aud, mus: preMus ? JSON.parse(JSON.stringify(preMus)) : null });
+    if (sb && window.authUser) syncRealStory(cur.type, cur.url, aud && aud.mode === 'all' ? 'all' : 'followers', 'cover');
     finish('انضافت لحكايتك · ' + audText(aud));
   }
   function addQ() {
     cur.q = true;
     var aud = audMake(AUD.q);
     myQ.push({ type: cur.type, url: cur.url, t: Date.now(), aud: aud, mus: preMus ? JSON.parse(JSON.stringify(preMus)) : null });
-    if (sb && window.authUser) syncRealStory(cur.type, cur.url);
+    if (sb && window.authUser) syncRealStory(cur.type, cur.url, aud && aud.mode === 'all' ? 'all' : 'followers', 'ring');
     paintQ();
     finish('انضافت لقصتك · ' + audText(aud));
   }
@@ -13800,8 +13852,8 @@ window.addEventListener('pageshow', function (e) {
       if (!myQ.length) return;
       var qi = qs, wp = paused; paused = true;
       openMng({ title: 'إعدادات القصة', removeLabel: 'حذف هذه القصة',
-        audience: { noun: 'قصتي', get: function () { return (myQ[qi] && myQ[qi].aud) || { mode: 'all', ids: [] }; }, set: function (a) { if (myQ[qi]) myQ[qi].aud = a; showSlide(false); } },
-        remove: function () { myQ.splice(qi, 1); paintQ(); if (!myQ.length) { closeStory(); return; } if (qs >= myQ.length) qs = myQ.length - 1; showSlide(true); },
+        audience: { noun: 'قصتي', get: function () { return (myQ[qi] && myQ[qi].aud) || { mode: 'all', ids: [] }; }, set: function (a) { if (myQ[qi]) { myQ[qi].aud = a; if (myQ[qi].id) setRealStoryAudience(myQ[qi].id, a && a.mode === 'all' ? 'all' : 'followers'); } showSlide(false); } },
+        remove: function () { var gone = myQ.splice(qi, 1)[0]; if (gone && gone.id) deleteRealStory(gone.id, function () {}); paintQ(); if (!myQ.length) { closeStory(); return; } if (qs >= myQ.length) qs = myQ.length - 1; showSlide(true); },
         onClose: function () { paused = wp; lastT = 0; } });
       return;
     }
@@ -14068,23 +14120,36 @@ window.addEventListener('pageshow', function (e) {
       lline.appendChild(lhit); cv.appendChild(lline);
     }
     if (sb && uid) {
-      loadRealStoriesFor(uid, function (stories) {
-        if (!stories.length || !cv.isConnected) return;
+      /* [قصتي] الحلقة على صورة البروفايل = قصته (برتقالي لو ما شفتها، رمادي لو شفتها)، والضغط عليها يفتح قصته */
+      avWrap.setAttribute('data-ring', uid);
+      loadRealStoriesFor(uid, function (ring) {
+        if (!ring.length || !cv.isConnected) return;
+        avWrap.style.cursor = 'pointer';
+        avWrap.addEventListener('click', function (e) {
+          if (avWrap.classList.contains('lv-on') && lvDotHit(avWrap, e)) return;
+          e.stopPropagation(); e.preventDefault();
+          loadRealStoriesFor(uid, function (fresh) {
+            if (!fresh.length) return;
+            openStory([{ real: true, otherId: uid, name: c.n, handle: c.h, avatarUrl: c.avatarUrl, verified: !!c.verified, items: fresh }], 0);
+          }, 'ring');
+        });
+        try { ringPaint(); } catch (e) {}
+      }, 'ring');
+      /* [حكايتي] زر "حكاية" على الغلاف = حكايته بس، مفصولة عن قصته */
+      loadRealStoriesFor(uid, function (cover) {
+        if (!cover.length || !cv.isConnected) return;
         function openIt(e) {
           e.stopPropagation(); e.preventDefault();
           loadRealStoriesFor(uid, function (fresh) {
             if (!fresh.length) return;
             openStory([{ real: true, otherId: uid, name: c.n, handle: c.h, avatarUrl: c.avatarUrl, verified: !!c.verified, items: fresh }], 0);
-          });
+          }, 'cover');
         }
-        avWrap.classList.add('has-story');
-        avWrap.style.cursor = 'pointer';
-        avWrap.addEventListener('click', function (e) { if (avWrap.classList.contains('lv-on') && lvDotHit(avWrap, e)) return; openIt(e); });
         var chipBtn = el('button', 'cover-hit', '<span class="story-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>حكاية</span>');
         chipBtn.type = 'button'; chipBtn.setAttribute('aria-label', 'عرض الحكاية');
         chipBtn.addEventListener('click', openIt);
         cv.appendChild(chipBtn);
-      });
+      }, 'cover');
     }
     inner.appendChild(arow); body.appendChild(inner);
     var mini = el('div', 'pact upf-mini');
@@ -15017,7 +15082,7 @@ window.addEventListener('pageshow', function (e) {
           setupPushNotifications();
           if (sb && window.authUser) { sb.from('live_status').delete().eq('user_id', window.authUser.id).then(function () {}); sb.from('live_viewers').delete().eq('host_id', window.authUser.id).then(function () {}); sb.from('live_viewers').delete().eq('viewer_id', window.authUser.id).then(function () {}); }
           loadRealLiveSet(); setupRealtimeLive();
-          syncMyStoriesFromServer();
+          syncMyStoriesFromServer(); syncMyRingFromServer();
           loadWorldStories(function () { try { paintQ(); } catch (e) {} });
           syncMyPostsFromServer();
           loadGlobalFeedPosts(function () { try { renderFeed(true); } catch (e) {} });
@@ -16114,7 +16179,7 @@ window.addEventListener('pageshow', function (e) {
       /* قبل: كنا نحط رسمة ملونة وهمية (storyArt) خلفية قبل ما الفيديو يحمّل، فيبين للمستخدم إنه فيه "صفحة"
          ثانية وهمية قبل الفيديو الحقيقي. حذفناها، الخلفية الحين لون غامق بسيط لحد ما الفيديو الحقيقي يبان. */
       n.innerHTML = '<span class="art"></span><span class="shv-pulse"><i class="ai ai-like"></i></span><span class="shv-pz" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="shv-pg" aria-label="مدة المقطع"><i></i></span>' +
-        '<div class="shv-info"><div class="shv-au"><button class="shv-a" type="button"><span class="shv-av">' + personAvatar(it.ai) + '</span><span class="shv-nm"><b></b><small></small></span></button></div>' +
+        '<div class="shv-info"><div class="shv-au"><button class="shv-a" type="button"><span class="shv-av"' + ((it.uid || it.authorId) ? ' data-ring="' + String(it.uid || it.authorId).replace(/"/g, '') + '"' : (it.mine && window.authUser ? ' data-ring="' + window.authUser.id + '"' : '')) + '>' + personAvatar(it.ai) + '</span><span class="shv-nm"><b></b><small></small></span></button></div>' +
         '<p class="shv-t"></p><span class="shv-v">' + DOVE_SM + '<span></span></span></div><div class="shv-rail">' + railHtml(it) + '</div>';
       n.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) n.querySelector('b').appendChild(vbEl());
       n.querySelector('small').textContent = '@' + it.by[1];
@@ -16562,7 +16627,7 @@ window.addEventListener('pageshow', function (e) {
     paintActs(); body.appendChild(acts);
     if (it.id) { var svb = el('button', 'vdp-sv', PI.add + '<span>حفظ في قائمة تشغيل</span>'); svb.type = 'button'; svb.addEventListener('click', function () { plSheet(it); }); body.appendChild(svb); }
     body.appendChild(dsc);
-    var q = personByHandle(it.by[1]), au = el('div', 'vdp-au', '<button class="vdp-a" type="button"><span class="vdp-av">' + (it.real && it.avatarUrl ? avatarHtml({ real: true, avatarUrl: it.avatarUrl }) : personAvatar(it.ai)) + '</span><span class="vdp-nm"><b></b><small></small></span></button><button class="pbtn vdp-bell" type="button"></button><button class="pbtn" type="button"></button>');
+    var q = personByHandle(it.by[1]), au = el('div', 'vdp-au', '<button class="vdp-a" type="button"><span class="vdp-av"' + (it.uid ? ' data-ring="' + String(it.uid).replace(/"/g, '') + '"' : '') + '>' + (it.real && it.avatarUrl ? avatarHtml({ real: true, avatarUrl: it.avatarUrl }) : personAvatar(it.ai)) + '</span><span class="vdp-nm"><b></b><small></small></span></button><button class="pbtn vdp-bell" type="button"></button><button class="pbtn" type="button"></button>');
     au.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) au.querySelector('b').appendChild(vbEl());
     if (it.real && it.uid && sb) {
       au.querySelector('small').textContent = '٠ منضم';
@@ -16894,7 +16959,7 @@ window.addEventListener('pageshow', function (e) {
         push({ k: L.k });
       });
     }
-    function schedule() { if (!rafId) rafId = requestAnimationFrame(function () { sync(); try { window.__shvGuard(); } catch (e) {} }); }
+    function schedule() { if (!rafId) rafId = requestAnimationFrame(function () { sync(); try { window.__shvGuard(); } catch (e) {} try { window.__ringPaint(); } catch (e) {} }); }
     try { history.replaceState({ yw: 0 }, ''); } catch (e) {}
     new MutationObserver(schedule).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'aria-current'] });
     window.addEventListener('popstate', function () {
