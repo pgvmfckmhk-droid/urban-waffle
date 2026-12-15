@@ -6673,8 +6673,12 @@ window.addEventListener('pageshow', function (e) {
   function renderAll(keepScroll) {
     /* السايدبار/الاستكشاف الحقيقي يكلّف طلبات شبكة حقيقية الآن، فما نسويها إلا إذا كان المستخدم فعلاً فاتح تبويب "عالمك"
        حتى لو انجر استدعاء renderAll من مكان ثاني بالتطبيق (نشر منشور، تسجيل دخول، حذف...). غير هذا نعلّمها "محتاجة تحديث"
-       وتتحدث تلقائياً أول ما يفتح التبويب فعلاً (شوف setActive). */
-    if (typeof currentPage !== 'undefined' && currentPage && currentPage !== 'info') { SYW_DIRTY = true; return; }
+       وتتحدث تلقائياً أول ما يفتح التبويب فعلاً (شوف setActive).
+       استثناء واحد: أول مرة على الإطلاق (SYW_INIT_DONE لسا false) لازم نجهّز المحتوى الحقيقي بغض النظر عن
+       الصفحة الحالية — قبل كان الموقع يفتح افتراضياً على "عالمك" نفسها فهذا الشرط ما كان يأثر، بس الحين
+       الموقع يفتح على "أنا" فأول استدعاء ممكن يجي و currentPage يساوي 'me'، ولو رجعناه بدون ما نهيّئ
+       المحتوى بيضل فاضي للأبد حتى لو المستخدم فتح "Short SYW" بعدين (لأن SYW_INIT_DONE يضل false). */
+    if (SYW_INIT_DONE && typeof currentPage !== 'undefined' && currentPage && currentPage !== 'info') { SYW_DIRTY = true; return; }
     SYW_DIRTY = false; SYW_INIT_DONE = true;
     XGRID_GEN++; XSEEN_IDS = {}; XSEEN_SHORTS_ROW = {}; XSEEN_VIDEOS_ROW = {}; XQ_FETCHING = false;
     var raw = $('q').value;
