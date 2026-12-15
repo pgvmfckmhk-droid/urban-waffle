@@ -17407,6 +17407,30 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   function velaUnshift() { ['v-follow', 'vela-host-wrap'].forEach(function (id) { var e = document.getElementById(id); if (e && (e.scrollTop || e.scrollLeft)) { e.scrollTop = 0; e.scrollLeft = 0; } }); }
   /* لمسة على الشارت نفسه = ما فيه قائمة مفتوحة، فنرجّع أي زحلقة باقية */
   if (host) host.addEventListener('pointerdown', function (e) { if (e.target && e.target.tagName === 'CANVAS') velaUnshift(); }, true);
+  /* [إصلاح] قوائم أدوات Vela (الإطار الزمني، المؤشرات، الرسم...) كانت تنفتح أطول من مساحة الشارت على الآيفون،
+     فينقص جزءها تحت شريطنا، والمتصفح يزحلق الصفحة عشان يبينها فتطل "قائمتي" فوقها. الحين أي قائمة تطلع
+     أطول من الشارت نرفعها بالضبط لين تطلع كاملة فوق شريطنا، وبدون أي زحلقة. */
+  function velaFitSheets() {
+    var wrap = document.getElementById('vela-host-wrap');
+    if (!wrap || !host || !document.body.classList.contains('trading-mode')) return;
+    var fol = document.getElementById('v-follow') || host;
+    var wb = wrap.getBoundingClientRect().bottom, els = fol.querySelectorAll('*'), moved = false;
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i]; if (el.tagName === 'CANVAS' || (el.closest && el.closest('#vela-drawer, #vela-search'))) continue;
+      var cs = getComputedStyle(el); if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      var r = el.getBoundingClientRect(); if (r.height < 40 || r.width < 40) continue;
+      var over = r.bottom - wb; if (over <= 1) continue;
+      var cur = parseFloat(String(el.style.translate || '').split(' ')[1]) || 0;
+      el.style.translate = '0 ' + Math.round(cur - over) + 'px'; moved = true;
+    }
+    if (moved) velaUnshift();
+  }
+  window.__velaFitSheets = velaFitSheets;
+  document.addEventListener('pointerup', function () {
+    if (!document.body.classList.contains('trading-mode')) return;
+    [40, 140, 300, 550, 900].forEach(function (ms) { setTimeout(function () { velaFitSheets(); velaUnshift(); }, ms); });
+  }, true);
   function toggleDrawer() { setDrawer(!(drawer && drawer.classList.contains('open'))); }
   setDrawer(false);
   if (tbMenu) tbMenu.addEventListener('click', toggleDrawer);
