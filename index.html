@@ -11165,11 +11165,11 @@ window.addEventListener('pageshow', function (e) {
          الوهمي تشوفها غير موجودة وتولّد أرقام وهمية ضخمة (آلاف الإعجابات) بدل الصفر الحقيقي. */
       rows.forEach(function (s, k) { MY_SH.push({ mine: true, real: true, id: s.id, ai: 0, by: mineBy(), title: s.title, seed: 5000 + k * 7, url: s.url, view_count: s.view_count || 0, meta: fmtBig(s.view_count || 0) + ' مشاهدة', c: { like: 0, cm: 0, rp: 0, sh: 0 }, liked: false, t: s.t }); });
       try { renderMyShorts(); } catch (e) {}
-      /* أول شورت بقائمة "Short SYW" المدمجة (عارض ملء الشاشة) غالباً يكون شورتك انت نفسك (شورتاتك تتحط أول
-         القائمة قبل شورتات باقي المستخدمين). لو العارض كان مفتوح أصلاً قبل ما شورتاتك الحقيقية توصل من
-         السيرفر (نفس سباق تسجيل الدخول)، يضل هذا العنصر الأول واقف على بيانات قديمة/فاضية. نعيد بناء قائمة
-         Short SYW (curShorts) بالبيانات الجديدة ونحدّث أي عارض مفتوح حالياً، نفس آلية تحديث المتابعين. */
-      try { renderAll(true); } catch (e) {}
+      /* أول شورت بقائمة "Short SYW" المدمجة (عارض ملء الشاشة) غالباً يكون شورتك انت نفسك. لو العارض كان
+         مفتوح أصلاً قبل ما شورتاتك الحقيقية توصل من السيرفر، يضل هذا العنصر واقف على بيانات قديمة/فاضية.
+         (جرّبنا قبل renderAll(true) كامل هنا، بس هذا كان يسبب مشكلة ثانية: اختفاء فيديو أول شورت، لأنه يبني
+         قائمة Short SYW من الصفر بعناصر جديدة بينما العارض المفتوح يضل شايف العناصر القديمة. رجعنا لتحديث
+         أخف: نعيد رسم أيقونات أي عنصر مفتوح حالياً بس، بدون ما نلمس قائمة العناصر نفسها أو الفيديو.) */
       try { if (typeof shvItems !== 'undefined') shvItems.forEach(function (x, k) { shvPaint(k); }); } catch (e) {}
       loadMyRepostedShorts(uid, function (reps) {
         if (gen !== ACCT_GEN || !window.authUser || window.authUser.id !== uid || !reps.length) return;
@@ -11178,7 +11178,6 @@ window.addEventListener('pageshow', function (e) {
         });
         MY_SH.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
         try { renderMyShorts(); } catch (e) {}
-        try { renderAll(true); } catch (e) {}
         try { if (typeof shvItems !== 'undefined') shvItems.forEach(function (x, k) { shvPaint(k); }); } catch (e) {}
       });
     });
