@@ -3020,7 +3020,16 @@ body.mvo .shc, body.mvo .shs { z-index: 97; }
    الواجهة لطبقة رسم مستقلة فوقه، فتظهر دايماً بكل الشورتات. */
 .shv-it .art { z-index: 0; }
 .shv-it .art video.shv-vid { z-index: 0; }
-.shv-info, .shv-rail, .shv-more { -webkit-transform: translateZ(0); transform: translateZ(0); will-change: transform; }
+.shv-it.cur .shv-info, .shv-it.cur .shv-rail, .shv-it.cur .shv-more { -webkit-transform: translateZ(0); transform: translateZ(0); }
+/* [جديد] شريط مدة المقطع + أيقونة التوقيف */
+.shv-pg { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: 16px; direction: ltr; touch-action: none; cursor: pointer; -webkit-transform: translateZ(0); transform: translateZ(0); }
+.shv-pg::before, .shv-pg i { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; transition: height .12s; }
+.shv-pg::before { background: rgba(255,255,255,.22); }
+.shv-pg i { background: rgba(255,255,255,.9); transform: scaleX(0); transform-origin: left center; }
+.shv-pg.drag::before, .shv-pg.drag i { height: 5px; }
+.shv-pz { position: absolute; z-index: 4; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px 0 0 -34px; border-radius: 50%; background: rgba(0,0,0,.38); display: grid; place-items: center; opacity: 0; transition: opacity .15s; pointer-events: none; -webkit-transform: translateZ(0); transform: translateZ(0); }
+.shv-pz svg { width: 30px; height: 30px; fill: #fff; margin-left: 4px; }
+.shv-it.pz .shv-pz { opacity: 1; }
 .upf-tabs .strip { margin-top: 14px; }
 .shv-rb { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .shv-rb svg { filter: drop-shadow(0 1px 4px rgba(0,0,0,.55)); }
@@ -16104,7 +16113,7 @@ window.addEventListener('pageshow', function (e) {
       var n = el('div', 'shv-it');
       /* قبل: كنا نحط رسمة ملونة وهمية (storyArt) خلفية قبل ما الفيديو يحمّل، فيبين للمستخدم إنه فيه "صفحة"
          ثانية وهمية قبل الفيديو الحقيقي. حذفناها، الخلفية الحين لون غامق بسيط لحد ما الفيديو الحقيقي يبان. */
-      n.innerHTML = '<span class="art"></span><span class="shv-pulse"><i class="ai ai-like"></i></span>' +
+      n.innerHTML = '<span class="art"></span><span class="shv-pulse"><i class="ai ai-like"></i></span><span class="shv-pz" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="shv-pg" aria-label="مدة المقطع"><i></i></span>' +
         '<div class="shv-info"><div class="shv-au"><button class="shv-a" type="button"><span class="shv-av">' + personAvatar(it.ai) + '</span><span class="shv-nm"><b></b><small></small></span></button></div>' +
         '<p class="shv-t"></p><span class="shv-v">' + DOVE_SM + '<span></span></span></div><div class="shv-rail">' + railHtml(it) + '</div>';
       n.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) n.querySelector('b').appendChild(vbEl());
@@ -16118,7 +16127,7 @@ window.addEventListener('pageshow', function (e) {
         n.querySelector('.shv-rail').appendChild(moBtn({ kind: 'شورت', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['s' + it.seed] = 1; n.remove(); try { renderAll(true); } catch (e) {} }, afterBlock: closeShv }, 'rpt-mo shv-mo'));
       }
       if (it.url) {
-        var vv = document.createElement('video'); vv.preload = 'metadata'; vv.src = it.url; vv.loop = true; vv.playsInline = true; vv.setAttribute('playsinline', ''); vv.className = 'shv-vid';
+        var vv = document.createElement('video'); vv.preload = 'none'; vv.src = it.url; vv.addEventListener('play', shvPgStart); vv.loop = true; vv.playsInline = true; vv.setAttribute('playsinline', ''); vv.className = 'shv-vid';
         /* نمنع أي واجهة تحكم أصلية من المتصفح/النظام (AirPlay، تحميل، تشغيل عن بُعد) تظهر فوق الفيديو —
            ممكن تبين كنقطة/أيقونة صغيرة غريبة فوق الفيديو مالها علاقة بتصميمنا. */
         vv.controls = false; vv.setAttribute('controlsList', 'nodownload noremoteplayback nofullscreen'); vv.setAttribute('disableRemotePlayback', ''); vv.setAttribute('x-webkit-airplay', 'deny'); vv.disableRemotePlayback = true;
@@ -16144,11 +16153,28 @@ window.addEventListener('pageshow', function (e) {
       try { shvSync(); } catch (e) {}
     }, { once: true, capture: true });
   }
+  /* [جديد] الشورت يشتغل بس إذا عارضه ظاهر فعلاً قدامك: مو بصفحة ثانية، ولا تحت شاشة ثانية (رسائل، بروفايل...)،
+     ولا موقّف بضغطتك. غير كذا يوقف فوراً ويطفي صوته. */
+  var SHV_COVERS = ['msgs', 'upf', 'vdp', 'story', 'lv', 'cam', 'st', 'usr', 'pf', 'pre', 'zaj', 'tpv', 'mview', 'nbp', 'pvw', 'rpg', 'tx', 'cmp'];
+  function shvCanPlay() {
+    if (shvEl.hidden || document.hidden) return false;
+    if (shvEl.classList.contains('emb') && (currentPage !== 'info' || sywTab !== 'shorts')) return false;
+    for (var k = 0; k < SHV_COVERS.length; k++) { var c = document.getElementById(SHV_COVERS[k]); if (c && !c.hidden) return false; }
+    if (document.body.classList.contains('mvo')) return false;
+    return true;
+  }
+  var shvLastOk = null;
+  document.addEventListener('visibilitychange', function () { try { window.__shvGuard(); } catch (e) {} });
+  window.__shvGuard = function () { var ok = shvCanPlay(); if (ok !== shvLastOk) { shvLastOk = ok; try { shvSync(); } catch (e) {} } };
   function shvSync() {
-    var cu = shvIdx();
+    var cu = shvIdx(), ok = shvCanPlay(); shvLastOk = ok;
     [].forEach.call($('shv-list').querySelectorAll('.shv-it'), function (n, i) {
+      n.classList.toggle('cur', i === cu);
       var v = n.querySelector('video'); if (!v) return;
-      if (i === cu && !shvEl.hidden) {
+      if (i !== cu) { v._up = false; n.classList.remove('pz'); }
+      try { var want = (i === cu || i === cu + 1) ? 'auto' : (i === cu - 1 ? 'metadata' : 'none'); if (v.preload !== want) v.preload = want; } catch (e) {}
+      if (i !== cu || !ok) { v.muted = true; }
+      if (i === cu && ok && !v._up) {
         /* قبل: كنا نحاول التشغيل بصوت فوراً (v.muted=false) كأول محاولة، وبس لو فشلت نرجع نجرب صامت.
            المشكلة: أول شورت يفتح على الصفحة (قبل أي لمسة من المستخدم أبداً) غالباً يرفضه المتصفح بصوت —
            سياسة التشغيل التلقائي بالمتصفحات تمنع الصوت التلقائي بدون أي تفاعل سابق من المستخدم بالصفحة،
@@ -16248,8 +16274,10 @@ window.addEventListener('pageshow', function (e) {
       else openShs(it, 'short');
       return;
     }
+    if (e.target.closest('.shv-pg')) return;
     var now = Date.now();
     if (now - shvTap < 320) {
+      clearTimeout(shvTapT);
       if (!it.liked) {
         if (it.id && !(sb && window.authUser)) { window.requireAuth(); shvTap = 0; return; }
         it.liked = true; shvPaint(ix);
@@ -16257,8 +16285,46 @@ window.addEventListener('pageshow', function (e) {
       }
       var pl = node.querySelector('.shv-pulse'); pl.classList.remove('go'); void pl.offsetWidth; pl.classList.add('go');
       shvTap = 0;
-    } else shvTap = now;
+    } else {
+      shvTap = now;
+      /* [جديد] ضغطة وحدة: توقيف/تشغيل (ننتظر شوي نتأكد إنها مو ضغطتين = إعجاب) */
+      clearTimeout(shvTapT);
+      shvTapT = setTimeout(function () {
+        var v = node.querySelector('video'); if (!v) return;
+        if (v.paused) { v._up = false; node.classList.remove('pz'); shvSync(); }
+        else { v._up = true; v.pause(); node.classList.add('pz'); }
+      }, 300);
+    }
   });
+  var shvTapT = 0;
+  /* [جديد] شريط مدة المقطع تحت (مثل تيك توك): يمشي مع المقطع، وتقدر تسحبه أو تضغط عليه للتقديم والترجيع */
+  var shvPgRaf = 0;
+  function shvPgStart() { if (!shvPgRaf) shvPgRaf = requestAnimationFrame(shvPgTick); }
+  function shvPgTick() {
+    shvPgRaf = 0; if (shvEl.hidden) return;
+    var node = $('shv-list').children[shvIdx()], v = node && node.querySelector('video');
+    if (!v) return;
+    var bar = node.querySelector('.shv-pg i');
+    if (bar && v.duration && isFinite(v.duration)) bar.style.transform = 'scaleX(' + Math.min(1, v.currentTime / v.duration) + ')';
+    if (!v.paused) shvPgRaf = requestAnimationFrame(shvPgTick);
+  }
+  (function () {
+    var drag = null;
+    function seek(e) {
+      var r = drag.bar.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)));
+      if (drag.v.duration && isFinite(drag.v.duration)) { drag.v.currentTime = x * drag.v.duration; drag.bar.querySelector('i').style.transform = 'scaleX(' + x + ')'; }
+    }
+    $('shv-list').addEventListener('pointerdown', function (e) {
+      var bar = e.target.closest('.shv-pg'); if (!bar) return;
+      var v = bar.parentNode.querySelector('video'); if (!v) return;
+      e.preventDefault(); e.stopPropagation();
+      drag = { bar: bar, v: v }; bar.classList.add('drag'); try { bar.setPointerCapture(e.pointerId); } catch (x) {}
+      seek(e);
+    });
+    $('shv-list').addEventListener('pointermove', function (e) { if (drag) { e.preventDefault(); seek(e); } });
+    function end() { if (drag) { drag.bar.classList.remove('drag'); drag = null; shvPgStart(); } }
+    $('shv-list').addEventListener('pointerup', end); $('shv-list').addEventListener('pointercancel', end);
+  })();
 
   var shcEl = $('shc'), shcIt = null, shcDone = null;
   function cmRow(m, nm, avFn, onAv, onLike, onReply, sub, rt) {
@@ -16828,7 +16894,7 @@ window.addEventListener('pageshow', function (e) {
         push({ k: L.k });
       });
     }
-    function schedule() { if (!rafId) rafId = requestAnimationFrame(sync); }
+    function schedule() { if (!rafId) rafId = requestAnimationFrame(function () { sync(); try { window.__shvGuard(); } catch (e) {} }); }
     try { history.replaceState({ yw: 0 }, ''); } catch (e) {}
     new MutationObserver(schedule).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'aria-current'] });
     window.addEventListener('popstate', function () {
