@@ -9642,6 +9642,32 @@ window.addEventListener('pageshow', function (e) {
     [0, 150, 400, 900].forEach(function (ms) { setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, ms); });
   }
   window.__velaFull = velaFull;
+  /* [إصلاح] في عالمك (الشارت و"قائمتي") السحب ما يحرّك الصفحة كلها: نسمح بالتمرير بس داخل قائمة فعلاً تتمرر
+     (مثل "قائمتي" نفسها)، ولما توصل لآخرها ما تسحب الصفحة وشريطنا معها. حركات الشارت نفسه نتركها لمكتبة Vela. */
+  (function () {
+    var fol = $('v-follow'); if (!fol) return; var y0 = 0;
+    fol.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; }, { passive: true });
+    fol.addEventListener('touchmove', function (e) {
+      if (!document.body.classList.contains('trading-mode') || !e.cancelable) return;
+      var dy = e.touches[0].clientY - y0, el = e.target;
+      var drawerOpen = $('vela-drawer') && $('vela-drawer').classList.contains('open');
+      if (!drawerOpen && el.closest && el.closest('#vela-host')) {
+        /* داخل الشارت: نسمح للقوائم اللي تتمرر، والباقي يتحكم فيه Vela */
+        while (el && el !== fol) { var c0 = getComputedStyle(el); if ((c0.overflowY === 'auto' || c0.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1) return; el = el.parentElement; }
+        return;
+      }
+      while (el && el !== fol) {
+        var cs = getComputedStyle(el);
+        if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1) {
+          if (dy > 0 && el.scrollTop > 0) return;
+          if (dy < 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) return;
+          break;
+        }
+        el = el.parentElement;
+      }
+      e.preventDefault();
+    }, { passive: false });
+  })();
   /* [إصلاح] سحب الإصبع على الشريط السفلي كان يحرّك الصفحة كلها (ويرفع الشريط). نمنع السحب عليه، والضغط على أزراره يشتغل عادي */
   ['vela-toolbar-fixed'].concat([].map.call(document.querySelectorAll('.tabbar'), function (t) { return t; })).forEach(function (x) {
     var e = typeof x === 'string' ? $(x) : x; if (!e) return;
