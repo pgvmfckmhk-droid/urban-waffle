@@ -5197,6 +5197,7 @@ window.addEventListener('pageshow', function (e) {
       $('p-title').textContent = 'التفاعلات';
       $('p-sub').textContent = fmtBig(total()) + ' تفاعل';
       body.appendChild(interCards());
+      try { if (typeof refreshOwnStatsReal === 'function') refreshOwnStatsReal(); } catch (e) {}
     }
     body.scrollTop = 0;
     panelFocus = document.activeElement;
@@ -6685,12 +6686,9 @@ window.addEventListener('pageshow', function (e) {
     sywView.classList.toggle('has-q', !!query);
     var row = $('srow'), list = $('vlist'), grid = $('xgrid');
     row.innerHTML = ''; list.innerHTML = ''; grid.innerHTML = '';
-    /* تجربة بطلب صاحب الموقع: كنا نحط شورتاتك انت أول قائمة "Short SYW" (قبل شورتات استكشاف)، وهذا بالضبط
-       مكان العنصر اللي ظهرت فيه كل مشاكل الاسم/الصورة/الفيديو المتكررة. نشيلها من الأول تماماً (مب بس نرتبها)
-       ونخليها تنضاف بالآخر، بعد ما تجي شورتات استكشاف، عشان أول عنصر بالقائمة يصير من نفس المصدر (استكشاف)
-       مثل كل الباقي — نتأكد هل المشكلة كانت مرتبطة تحديداً بكون أول عنصر يجي من مصدر بيانات مختلف. */
-    var mineShorts = MY_SH.filter(function (x) { return x.real; });
-    curShorts = [];
+    var shorts = MY_SH.filter(function (x) { return x.real; });
+    curShorts = shorts;
+    shorts.forEach(function (it, ix) { row.appendChild(shortCard(it, ix)); });
     if (!query) myVideos.forEach(function (mv) { list.appendChild(myVideoCard(mv)); });
     postsN = 0;
     appendPosts();
@@ -6706,8 +6704,6 @@ window.addEventListener('pageshow', function (e) {
       fetchExploreRows('short', query ? 60 : 8, function (items) {
         if (sGen !== XGRID_GEN) return;
         items.filter(function (x) { return !itBlocked(x, 's'); }).filter(matches).forEach(function (it) { if (it.id && XSEEN_SHORTS_ROW[it.id]) return; if (it.id) XSEEN_SHORTS_ROW[it.id] = true; curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
-        /* شورتاتك انت تنضاف هنا، بالآخر — بعد شورتات الاستكشاف، مب قبلها (شوف التعليق فوق). */
-        mineShorts.forEach(function (it) { curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
         finishEmpty();
       }, query ? raw : null);
       fetchExploreRows('video', query ? 30 : 10, function (items) {
@@ -6718,7 +6714,6 @@ window.addEventListener('pageshow', function (e) {
     } else {
       var shortsFB = collect(mkShort, 8, query ? 120 : 8).filter(function (x) { return !itBlocked(x, 's'); });
       shortsFB.forEach(function (it) { curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
-      mineShorts.forEach(function (it) { curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
       var videosFB = vcatFeed(query ? 12 : 10).filter(function (x) { return !itBlocked(x, 'v'); });
       videosFB.forEach(function (it) { list.appendChild(videoCard(it)); });
     }
