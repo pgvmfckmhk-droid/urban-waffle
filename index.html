@@ -16319,7 +16319,15 @@ window.addEventListener('pageshow', function (e) {
     for (var k = 0; k < n; k++) out.push({ ai: (seed * 3 + k * 7) % AUTHORS.length, t: CM_T[(seed + k * 5) % CM_T.length], min: 2 + k * 11 + (seed % 7), likes: (seed * (k + 2)) % 240, liked: false });
     return out;
   }
-  function openAuthor(handle) { closeShs(); closeShv(); closeVdp(); closeShc(); closePvw(); if (!msgsEl.hidden) closeMsgs(); openUpf(handle); }
+  function openAuthor(handle, uid) {
+    closeShs(); closeShv(); closeVdp(); closeShc(); closePvw(); if (!msgsEl.hidden) closeMsgs();
+    /* openUpf/personByHandle نظام قديم (تجريبي) كان يفترض إن كل حساب موجود داخل قائمة POOL وهمية محلية —
+       هذي القائمة فاضية دايماً الحين (ما فيها حسابات حقيقية)، يعني personByHandle ترجع null على طول لأي
+       حساب حقيقي، و openUpf ما تسوي شي (تطلع بدون ما تفتح أي بروفايل). لو عندنا uid حقيقي (حساب من قاعدة
+       البيانات)، نفتح البروفايل الحقيقي مباشرة بدل الاعتماد على القائمة الوهمية الميتة. */
+    if (uid && sb) { openRealProfileById(uid); return; }
+    openUpf(handle);
+  }
   var pvwEl = $('pvw'), pvwAtt = null, pvwPaint = null;
   function openPvw(a) {
     var body = $('pvw-body'); body.innerHTML = '';
@@ -16537,12 +16545,27 @@ window.addEventListener('pageshow', function (e) {
     shvSync();
     if (!emb) $('shv-back').focus({ preventScroll: true });
   }
+  var shvRetryBound = false;
+  function shvRetryOnTouch() {
+    if (shvRetryBound) return; shvRetryBound = true;
+    document.addEventListener('pointerdown', function once() {
+      document.removeEventListener('pointerdown', once, true);
+      shvRetryBound = false;
+      try { shvSync(); } catch (e) {}
+    }, { once: true, capture: true });
+  }
   function shvSync() {
     var cu = shvIdx();
     [].forEach.call($('shv-list').querySelectorAll('.shv-it'), function (n, i) {
       var v = n.querySelector('video'); if (!v) return;
       if (i === cu && !shvEl.hidden) {
-        v.muted = false; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { v.muted = true; var q = v.play(); if (q && q.catch) q.catch(function () {}); });
+        v.muted = false; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {
+          v.muted = true; var q = v.play();
+          /* بعض المتصفحات (خصوصاً أول ما تفتح الصفحة بدون أي لمسة من المستخدم أبداً) ترفض حتى التشغيل
+             الصامت. لو صار كذا، ننتظر أول لمسة حقيقية بالصفحة ونعيد المحاولة وقتها — نفس الفكرة المستخدمة
+             أصلاً لفتح الصوت، عشان أول مقطع ما يضل واقف على شاشة سوداء إلى الأبد. */
+          if (q && q.catch) q.catch(function () { shvRetryOnTouch(); });
+        });
         var it = shvItems[i];
         if (it && it.id != null && sb && !it._viewed) {
           it._viewed = true; it.view_count = (it.view_count || 0) + 1; it.meta = fmtBig(it.view_count) + ' مشاهدة';
@@ -16582,7 +16605,7 @@ window.addEventListener('pageshow', function (e) {
     var node = e.target.closest('.shv-it'); if (!node) return;
     var ix = +node.getAttribute('data-ix'), it = shvItems[ix];
     var rb = e.target.closest('.shr-b'), au = e.target.closest('.shv-a'), ad = e.target.closest('.shr-add');
-    if (au) { if (it.mine) { closeShv(); var tm = document.querySelector('.tab[data-view="me"]'); if (tm) tm.click(); } else openAuthor(it.by[1]); return; }
+    if (au) { if (it.mine) { closeShv(); var tm = document.querySelector('.tab[data-view="me"]'); if (tm) tm.click(); } else openAuthor(it.by[1], it.uid); return; }
     if (ad) {
       if (it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
       /* لو الشورت حق مستخدم حقيقي (معرّفه uid موجود)، نتابعه فعلياً بقاعدة البيانات، مو بس بالبيانات التجريبية */
@@ -16877,7 +16900,7 @@ window.addEventListener('pageshow', function (e) {
     var q = personByHandle(it.by[1]), au = el('div', 'vdp-au', '<button class="vdp-a" type="button"><span class="vdp-av">' + personAvatar(it.ai) + '</span><span class="vdp-nm"><b></b><small></small></span></button><button class="pbtn vdp-bell" type="button"></button><button class="pbtn" type="button"></button>');
     au.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) au.querySelector('b').appendChild(vbEl());
     au.querySelector('small').textContent = fmtCount(2000 + (hashOf(it.by[1]) * 97) % 900000) + ' منضم';
-    au.querySelector('.vdp-a').addEventListener('click', function () { openAuthor(it.by[1]); });
+    au.querySelector('.vdp-a').addEventListener('click', function () { openAuthor(it.by[1], it.uid); });
     var bl = au.querySelector('.vdp-bell'), bq = q || [it.by[0], it.by[1], it.ai];
     function paintB(ring) {
       var on = !!NOTIF[bq[1]];
