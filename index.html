@@ -4972,15 +4972,20 @@ window.addEventListener('pageshow', function (e) {
   var AVTR_DBG_SHOWN = 0;
   function setAvatar(el, src) {
     if (src) {
-      el.innerHTML = '';
       var im = new Image(); im.alt = '';
+      /* قبل: كنا نمسح محتوى الدائرة (el.innerHTML = '') فوراً قبل ما الصورة الحقيقية تحمّل، فيضل مكان
+         الصورة فاضي تماماً (ولا حتى الشكل الملوّن الافتراضي) لين ما تنزل الصورة من الإنترنت. لو المستخدم
+         يتصفح بسرعة (يمرّر شورتات ورا بعض بسرعة مثلاً) ما تكمل الصورة تحميلها أبداً قبل ما ينتقل، فتضل
+         الدائرة فاضية طول الوقت. الحين: نخلي اللي كان موجود (الشكل الافتراضي) زي ما هو لين الصورة الحقيقية
+         تخلص تحميل فعلاً، وبعدين نبدلها. */
+      im.onload = function () { el.innerHTML = ''; el.appendChild(im); };
       /* تشخيص مؤقت: لو رابط الصورة موجود بس فشل تحميله فعلياً (رابط معطوب/403/404)، نبلّغ مرة أو مرتين بس
          عشان نعرف بالضبط وين المشكلة، بدل ما تطلع دائرة بيضاء فاضية بصمت بدون أي تفسير. */
       im.onerror = function () {
         if (AVTR_DBG_SHOWN++ < 3) toast('تشخيص: فشل تحميل صورة (' + String(src).slice(0, 90) + ')');
         el.innerHTML = SILHOUETTE;
       };
-      im.src = src; el.appendChild(im);
+      im.src = src;
     }
     else el.innerHTML = SILHOUETTE;
   }
