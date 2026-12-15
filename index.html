@@ -4181,7 +4181,7 @@ body.sp-off #v-spot { display: none !important; }
             <div class="vela-wl-head"><span>الرمز</span><span>الأخير</span><span>التغير</span><span>% التغير</span></div>
             <div id="vela-wl-rows"></div>
           </div>
-          <p class="vela-note" id="vela-note">BTCUSDT وETHUSDT حية فعلياً من Binance بدون أي مفتاح. باقي الرموز (فوركس/معادن/مؤشرات) لسا تجريبية لين يتوفر مزوّد بيانات حقيقي لها</p>
+          <p class="vela-note" id="vela-note">أسعار حقيقية ومجانية: الكريبتو حية من Binance · الذهب والفضة من Twelve Data · الأسهم والمؤشرات والعملات من Yahoo Finance (تتحدّث كل 30 ثانية، وقد تتأخر شوي عن السوق). ضغطة مطوّلة على أي رمز تحذفه.</p>
         </div>
       </div>
       <div class="vela-search" id="vela-search">
@@ -17286,17 +17286,44 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   }
 
   /* ---------- 2) قائمة المراقبة — نفس ترتيب وأعمدة TradingView؛ BTCUSDT وETHUSDT حية فعلياً من Binance، والباقي تجريبي لين يتوفر مزوّد بيانات حقيقي لها ---------- */
+  /* [أسعار حقيقية مجانية] كريبتو = Binance مباشرة. ذهب/فضة = Twelve Data. أسهم/مؤشرات/عملات = Yahoo Finance.
+     الأخيرتين عن طريق دالة market-quotes في Supabase (تحفظ الأسعار مؤقتاً عشان نبقى ضمن الخطط المجانية). */
+  var MKT_URL = 'https://xwgjyhjegpuwukzufnjg.supabase.co/functions/v1/market-quotes';
   var WL = [
-    { sym: 'XAUUSD', label: 'XAUUSD', real: false, dp: 3 },
-    { sym: 'EURUSD', label: 'EURUSD', real: false, dp: 5 },
-    { sym: 'GBPUSD', label: 'GBPUSD', real: false, dp: 5 },
-    { sym: 'BTCUSDT', label: 'BTCUSDT', real: true, dp: 2 },
-    { sym: 'XAGUSD', label: 'XAGUSD', real: false, dp: 3 },
-    { sym: 'NAS100USD', label: 'NAS100USD', real: false, dp: 1 },
-    { sym: 'DXY', label: 'DXY', real: false, dp: 5 },
-    { sym: 'US30USD', label: 'US30USD', real: false, dp: 1 },
-    { sym: 'USDJPY', label: 'USDJPY', real: false, dp: 3 },
-    { sym: 'ETHUSDT', label: 'ETHUSDT', real: true, dp: 2 }
+    { sym: 'XAUUSD', label: 'XAUUSD', sub: 'ذهب', kind: 'mkt', real: true, dp: 2 },
+    { sym: 'XAGUSD', label: 'XAGUSD', sub: 'فضة', kind: 'mkt', real: true, dp: 3 },
+    { sym: '2222.SR', label: 'أرامكو', sub: '2222 · تداول', kind: 'mkt', real: true, dp: 2 },
+    { sym: '^TASI.SR', label: 'تاسي', sub: 'مؤشر السوق السعودي', kind: 'mkt', real: true, dp: 2 },
+    { sym: 'BTCUSDT', label: 'BTCUSDT', sub: 'بيتكوين', kind: 'crypto', real: true, dp: 2 },
+    { sym: 'ETHUSDT', label: 'ETHUSDT', sub: 'إيثريوم', kind: 'crypto', real: true, dp: 2 },
+    { sym: 'EURUSD', label: 'EURUSD', sub: 'يورو / دولار', kind: 'mkt', real: true, dp: 5 },
+    { sym: 'GBPUSD', label: 'GBPUSD', sub: 'جنيه / دولار', kind: 'mkt', real: true, dp: 5 },
+    { sym: 'USDJPY', label: 'USDJPY', sub: 'دولار / ين', kind: 'mkt', real: true, dp: 3 },
+    { sym: 'NAS100USD', label: 'NAS100', sub: 'ناسداك 100', kind: 'mkt', real: true, dp: 1 },
+    { sym: 'US30USD', label: 'US30', sub: 'داو جونز', kind: 'mkt', real: true, dp: 1 },
+    { sym: 'DXY', label: 'DXY', sub: 'مؤشر الدولار', kind: 'mkt', real: true, dp: 3 }
+  ];
+  /* رموز جاهزة للبحث (أسهم، مؤشرات، عملات، سلع) */
+  var MKT_CATALOG = [
+    { sym: '2222.SR', label: 'أرامكو', sub: '2222 · تداول', cat: 'stocks' },
+    { sym: '1120.SR', label: 'الراجحي', sub: '1120 · تداول', cat: 'stocks' },
+    { sym: '2010.SR', label: 'سابك', sub: '2010 · تداول', cat: 'stocks' },
+    { sym: '7010.SR', label: 'STC', sub: '7010 · تداول', cat: 'stocks' },
+    { sym: '1180.SR', label: 'الأهلي', sub: '1180 · تداول', cat: 'stocks' },
+    { sym: '2082.SR', label: 'أكوا باور', sub: '2082 · تداول', cat: 'stocks' },
+    { sym: '^TASI.SR', label: 'تاسي', sub: 'مؤشر السوق السعودي', cat: 'stocks' },
+    { sym: 'AAPL', label: 'AAPL', sub: 'Apple', cat: 'stocks' }, { sym: 'MSFT', label: 'MSFT', sub: 'Microsoft', cat: 'stocks' },
+    { sym: 'NVDA', label: 'NVDA', sub: 'NVIDIA', cat: 'stocks' }, { sym: 'TSLA', label: 'TSLA', sub: 'Tesla', cat: 'stocks' },
+    { sym: 'AMZN', label: 'AMZN', sub: 'Amazon', cat: 'stocks' }, { sym: 'GOOGL', label: 'GOOGL', sub: 'Google', cat: 'stocks' },
+    { sym: 'META', label: 'META', sub: 'Meta', cat: 'stocks' },
+    { sym: 'NAS100USD', label: 'NAS100', sub: 'ناسداك 100', cat: 'stocks' }, { sym: 'US30USD', label: 'US30', sub: 'داو جونز', cat: 'stocks' },
+    { sym: 'SPX500USD', label: 'SPX500', sub: 'S&P 500', cat: 'stocks' },
+    { sym: 'XAUUSD', label: 'XAUUSD', sub: 'ذهب', cat: 'forex' }, { sym: 'XAGUSD', label: 'XAGUSD', sub: 'فضة', cat: 'forex' },
+    { sym: 'USOIL', label: 'USOIL', sub: 'نفط خام', cat: 'forex' }, { sym: 'UKOIL', label: 'UKOIL', sub: 'نفط برنت', cat: 'forex' },
+    { sym: 'EURUSD', label: 'EURUSD', sub: 'يورو / دولار', cat: 'forex' }, { sym: 'GBPUSD', label: 'GBPUSD', sub: 'جنيه / دولار', cat: 'forex' },
+    { sym: 'USDJPY', label: 'USDJPY', sub: 'دولار / ين', cat: 'forex' }, { sym: 'USDSAR', label: 'USDSAR', sub: 'دولار / ريال', cat: 'forex' },
+    { sym: 'AUDUSD', label: 'AUDUSD', sub: 'أسترالي / دولار', cat: 'forex' }, { sym: 'USDCAD', label: 'USDCAD', sub: 'دولار / كندي', cat: 'forex' },
+    { sym: 'USDCHF', label: 'USDCHF', sub: 'دولار / فرنك', cat: 'forex' }, { sym: 'DXY', label: 'DXY', sub: 'مؤشر الدولار', cat: 'forex' }
   ];
   var wlState = {}, obSym = 'BTCUSDT';
 
@@ -17312,10 +17339,18 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
      تنحفظ بجهازك. "قائمتي" هي القائمة الأساسية وفيها الرموز اللي كانت عندك. */
   var WL_BASE = {}; WL.forEach(function (r) { WL_BASE[r.sym] = r; });
   var WL_LISTS_KEY = 'yw_watchlists_v1', WLS = null;
-  function wlMeta(sym) { return WL_BASE[sym] || { sym: sym, label: sym, real: true, dp: null }; }
+  var MKT_BY = {}; MKT_CATALOG.forEach(function (c) { MKT_BY[c.sym] = c; });
+  function wlMeta(sym) {
+    if (WL_BASE[sym]) return WL_BASE[sym];
+    var k = (WLS && WLS.kinds && WLS.kinds[sym]) || (MKT_BY[sym] ? 'mkt' : 'crypto');
+    var c = MKT_BY[sym] || {};
+    return { sym: sym, label: c.label || sym, sub: c.sub || '', kind: k, real: true, dp: null };
+  }
   function wlSave() { try { localStorage.setItem(WL_LISTS_KEY, JSON.stringify(WLS)); } catch (e) {} }
   try { WLS = JSON.parse(localStorage.getItem(WL_LISTS_KEY) || 'null'); } catch (e) { WLS = null; }
   if (!WLS || !WLS.lists || !WLS.lists.length) WLS = { active: 'main', lists: [{ id: 'main', name: 'قائمتي', syms: WL.map(function (r) { return r.sym; }) }] };
+  if (!WLS.kinds) WLS.kinds = {};
+  try { if (!localStorage.getItem('yw_wl_mig_mkt1')) { var m0 = WLS.lists[0]; ['2222.SR', '^TASI.SR'].forEach(function (x) { if (m0.syms.indexOf(x) === -1) m0.syms.unshift(x); }); localStorage.setItem('yw_wl_mig_mkt1', '1'); try { localStorage.setItem(WL_LISTS_KEY, JSON.stringify(WLS)); } catch (e) {} } } catch (e) {}
   function curList() { for (var i = 0; i < WLS.lists.length; i++) if (WLS.lists[i].id === WLS.active) return WLS.lists[i]; WLS.active = WLS.lists[0].id; return WLS.lists[0]; }
   function wlLoadActive() {
     WL = curList().syms.map(wlMeta);
@@ -17342,7 +17377,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
       var div = document.createElement('div');
       div.className = 'vela-wl-row' + (row.sym === obSym ? ' active' : '');
       div.innerHTML =
-        '<span><span class="vela-wl-sym">' + row.label + '</span>' + (row.real ? '' : '<span class="vela-wl-sim">(تجريبي)</span>') + '</span>' +
+        '<span><span class="vela-wl-sym">' + row.label + '</span>' + (row.sub ? '<span class="vela-wl-sim">' + row.sub + '</span>' : '') + '</span>' +
         '<span class="vela-wl-px">' + (st.price != null ? velaFmt(st.price, dp) : '…') + '</span>' +
         '<span class="vela-wl-abs ' + (up ? 'up' : 'down') + '">' + (st.abs != null ? ((up ? '+' : '') + velaFmt(st.abs, dp)) : '') + '</span>' +
         '<span class="vela-wl-chg ' + (up ? 'up' : 'down') + '">' + (st.pct != null ? ((up ? '+' : '') + st.pct.toFixed(2) + '%') : '') + '</span>';
@@ -17355,7 +17390,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
         div.addEventListener('click', function (e) { if (fired) { e.stopImmediatePropagation(); fired = false; } }, true);
       })();
       div.addEventListener('click', function () {
-        if (!row.real) { velaToast('هذا الرمز تجريبي، ما له بيانات حقيقية بعد'); return; }
+        if (row.kind === 'mkt') { velaToast(row.label + ': السعر حي ✓ · الشارت متاح للكريبتو حالياً'); return; }
         obSym = row.sym;
         renderWatchlist();
         /* نفتح الرمز على الشارت لو مكتبة Vela تدعم تبديل الرمز */
@@ -17370,7 +17405,8 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   var wlSocket = null;
   function connectWatchlistSocket() {
     try { if (wlSocket) wlSocket.close(); } catch (e) {}
-    var realSyms = WL.filter(function (r) { return r.real; }).map(function (r) { return r.sym.toLowerCase() + '@ticker'; });
+    var realSyms = WL.filter(function (r) { return r.kind === 'crypto'; }).map(function (r) { return r.sym.toLowerCase() + '@ticker'; });
+    fetchMkt();
     if (!realSyms.length) return;
     try {
       wlSocket = new WebSocket('wss://stream.binance.com:9443/stream?streams=' + realSyms.join('/'));
@@ -17384,10 +17420,24 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
       };
     } catch (e) {}
   }
+  /* أسعار الأسواق (غير الكريبتو) كل 30 ثانية */
+  var mktBusy = false;
+  function fetchMkt() {
+    var syms = WL.filter(function (r) { return r.kind === 'mkt'; }).map(function (r) { return r.sym; });
+    if (!syms.length || mktBusy) return;
+    mktBusy = true;
+    fetch(MKT_URL + '?symbols=' + encodeURIComponent(syms.join(','))).then(function (r) { return r.json(); }).then(function (j) {
+      mktBusy = false; var q = (j && j.quotes) || {};
+      Object.keys(q).forEach(function (k) { wlState[k] = { price: q[k].price, abs: q[k].abs, pct: q[k].pct }; });
+      renderWatchlist();
+    }).catch(function () { mktBusy = false; });
+  }
+  setInterval(function () { if (!document.hidden && document.body.classList.contains('trading-mode')) fetchMkt(); }, 30000);
   connectWatchlistSocket();
 
   /* إضافة رمز كريبتو حقيقي من Binance لقائمة المراقبة — يُحفظ بالمتصفح ويرجع لك كل زيارة */
-  function addToWatchlist(sym) {
+  function addToWatchlist(sym, kind) {
+    if (kind) WLS.kinds[sym] = kind;
     if (WL.some(function (r) { return r.sym === sym; })) { velaToast(sym + ' موجود بقائمتك أصلاً'); return; }
     WL.push(wlMeta(sym)); curList().syms.push(sym); wlSave();
     try {
@@ -17406,23 +17456,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     velaToast('انحذف ' + sym);
   }
 
-  /* محاكاة واضحة ومعلّمة "(تجريبي)" لكل رمز ما عندنا له مزوّد بيانات حقيقي بعد (فوركس/معادن/مؤشرات) */
-  var simBase = {
-    XAUUSD: 3724.465, EURUSD: 1.08162, GBPUSD: 1.29529, XAGUSD: 43.931,
-    NAS100USD: 26053.6, DXY: 105.22329, US30USD: 49116.6, USDJPY: 161.215
-  };
-  var simSeed = { XAUUSD: 7, EURUSD: 11, GBPUSD: 13, XAGUSD: 17, NAS100USD: 19, DXY: 23, US30USD: 29, USDJPY: 31 };
-  function simTick(sym) {
-    simSeed[sym] = (simSeed[sym] * 1103515245 + 12345) & 0x7fffffff;
-    var r = simSeed[sym] / 0x7fffffff;
-    var prev = (wlState[sym] && wlState[sym].price) || simBase[sym];
-    var price = prev + (r - 0.5) * simBase[sym] * 0.001;
-    wlState[sym] = { price: price, abs: price - simBase[sym], pct: (price - simBase[sym]) / simBase[sym] * 100 };
-  }
-  setInterval(function () {
-    Object.keys(simBase).forEach(simTick);
-    renderWatchlist();
-  }, 4000);
+  /* [حذف] الأسعار المحاكاة (التجريبية) انشالت: كل الأسعار حقيقية الحين */
 
   /* [حذف] دفتر الأوامر انشال من الموقع بالكامل (كان يجي مباشرة من Binance، ما له أي شي بقاعدة البيانات) */
 
@@ -17568,7 +17602,33 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
 
   function renderSearch() {
     if (!searchResults) return;
-    if (searchCat === 'forex' || searchCat === 'stocks') {
+    if (searchCat !== 'crypto') {
+      var q0 = (searchInput && searchInput.value || '').trim().toUpperCase();
+      var cats = searchCat === 'all' ? ['stocks', 'forex'] : [searchCat];
+      var mk = MKT_CATALOG.filter(function (c) { return cats.indexOf(c.cat) !== -1 && (!q0 || c.sym.indexOf(q0) !== -1 || c.label.toUpperCase().indexOf(q0) !== -1 || (c.sub || '').toUpperCase().indexOf(q0) !== -1); });
+      var frag = document.createDocumentFragment();
+      function mrow(sym, label, sub, badge) {
+        var row = document.createElement('div'); row.className = 'vela-search-row';
+        row.innerHTML = '<span class="vela-search-row-main"><span class="vela-search-badge"></span><span class="vela-search-names"><span class="vela-search-sym"></span><span class="vela-search-pair"></span></span></span>';
+        row.querySelector('.vela-search-badge').textContent = badge; row.querySelector('.vela-search-sym').textContent = label; row.querySelector('.vela-search-pair').textContent = sub || sym;
+        row.addEventListener('click', function () { addToWatchlist(sym, 'mkt'); closeSearch(); });
+        frag.appendChild(row);
+      }
+      mk.slice(0, 40).forEach(function (c) { mrow(c.sym, c.label, c.sub, c.cat === 'stocks' ? 'أسهم' : 'أسواق'); });
+      /* أي سهم ثاني بكتابة رمزه: رقم سهم سعودي (مثل 1150) أو رمز أمريكي (مثل NFLX) */
+      if (q0 && /^[A-Z0-9.^=\-]{1,12}$/.test(q0) && !MKT_BY[q0] && (searchCat !== 'all' || /^\d{4}$/.test(q0) || q0.length <= 5)) {
+        var ys = /^\d{4}$/.test(q0) ? q0 + '.SR' : q0;
+        mrow(ys, '+ إضافة ' + ys, /^\d{4}$/.test(q0) ? 'سهم سعودي' : 'سهم / رمز من Yahoo Finance', 'إضافة');
+      }
+      if (searchCat !== 'all') {
+        searchResults.innerHTML = '';
+        if (!frag.childNodes.length) searchResults.innerHTML = '<p class="vela-search-empty">اكتب رمز السهم، مثلاً 1150 أو NFLX</p>';
+        else searchResults.appendChild(frag);
+        return;
+      }
+      window.__velaMktFrag = frag;
+    }
+    if (false) {
       searchResults.innerHTML = '<p class="vela-search-empty">ما عندنا مزوّد بيانات حقيقي لهذا التصنيف بعد — نضيفه أول ما يتوفر مفتاح API حقيقي له</p>';
       return;
     }
@@ -17592,6 +17652,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
       return;
     }
     searchResults.innerHTML = '';
+    if (window.__velaMktFrag) { searchResults.appendChild(window.__velaMktFrag); window.__velaMktFrag = null; }
     list.forEach(function (s) {
       var row = document.createElement('div');
       row.className = 'vela-search-row';
@@ -17600,7 +17661,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
         '<span class="vela-search-names"><span class="vela-search-sym">' + s.symbol + '</span>' +
         '<span class="vela-search-pair">' + s.base + ' / ' + s.quote + '</span></span></span>';
       row.addEventListener('click', function () {
-        addToWatchlist(s.symbol);
+        addToWatchlist(s.symbol, 'crypto');
         closeSearch();
       });
       searchResults.appendChild(row);
