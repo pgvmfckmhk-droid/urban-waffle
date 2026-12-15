@@ -6253,6 +6253,12 @@ window.addEventListener('pageshow', function (e) {
   }
   /* ---------- استكشاف حقيقي: منشورات/شورتات/فيديوهات حقيقية من كل المستخدمين ---------- */
   function hashSeed(s) { var h = 0; s = String(s); for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h) % 97 + 1; }
+  /* نفس الشورت/الفيديو/المنشور الحقيقي يوصل أكثر من مرة من أكثر من طلب شبكة (شبكة استكشف، صف Short SYW،
+     قائمة الفيديوهات...)، وكان كل طلب يسوي له كائن JS جديد لحاله. يعني تشغيله بمكان (يزيد عدد المشاهدة،
+     يسوي لايك) ما كان ينعكس على نسخته بمكان ثاني من نفس الموقع — هذا سبب "عدد المشاهدة ثابت بالاستكشاف"
+     حتى لو تحدّث بـ Short SYW. نخزن كائن واحد مشترك لكل id حقيقي ونرجعه نفسه من أي مكان يطلبه، عشان أي
+     تحديث (مشاهدة، إعجاب) يبان بكل مكان يطلع فيه نفس العنصر فوراً. */
+  var REAL_ITEM_CACHE = {};
   function mapExploreRow(row, idx) {
     var k = row.kind === 'short' ? 'reel' : (row.kind === 'video' ? 'video' : 'post');
     var isVid = row.kind !== 'post' || row.media_kind === 'video';
@@ -6264,7 +6270,20 @@ window.addEventListener('pageshow', function (e) {
        (ثابت) كل ما تحدّث الصفحة لأنه مبني على ترتيب العنصر مو على عشوائية تتغير. */
     var n = idx || 0;
     var big = n % 13 === 5, tall = !big && n % 7 === 2, alt = big && Math.floor(n / 13) % 2 === 1, multi = n % 4 === 0;
-    return {
+    var key = row.kind + ':' + row.id, old = REAL_ITEM_CACHE[key];
+    if (old) {
+      /* نحدّث بس الحقول اللي ممكن تتغير من السيرفر، ونحافظ على أي حالة محلية سبق نتابعها بهذا الكائن نفسه
+         (مشاهدة سبق نعدّها، لايك ضغطه المستخدم بهذي الجلسة...) عشان ما نرجعها للصفر أو نلغي تحديث محلي أحدث. */
+      old.title = row.title || old.title; old.url = row.media_url || old.url;
+      old.by = [row.author_name || row.author_username || 'مستخدم', row.author_username || '', 0];
+      old.avatarUrl = row.author_avatar || old.avatarUrl; old.verified = !!row.author_verified;
+      old.age = ageText(Math.min(999, days + 1));
+      if (!old._viewed) { old.view_count = row.view_count || 0; old.meta = fmtCount(old.view_count) + ' مشاهدة'; }
+      if (!old._likeTouched) old.c.like = row.like_count || 0;
+      old.c.cm = row.comment_count || 0;
+      return old;
+    }
+    var it = {
       real: true, id: row.id, uid: row.user_id, realKind: row.kind, kind: k, mine: false,
       url: row.media_url || null, vtype: isVid ? 'video' : null,
       title: row.title || '', seed: hs,
@@ -6274,6 +6293,8 @@ window.addEventListener('pageshow', function (e) {
       big: big, tall: tall, alt: alt, multi: multi,
       c: { like: row.like_count || 0, cm: row.comment_count || 0, rp: 0, sh: 0 }, liked: false, rp: false
     };
+    REAL_ITEM_CACHE[key] = it;
+    return it;
   }
   var REAL_X_OFF = { all: 0, post: 0, short: 0, video: 0 }, REAL_X_DONE = { all: false, post: false, short: false, video: false };
   var EXPLORE_ERR_SHOWN = false;
@@ -8080,7 +8101,15 @@ window.addEventListener('pageshow', function (e) {
       rowHold(b, c);
       b.addEventListener('click', function (e) {
         if (e.target.closest && e.target.closest('.m-pigw')) { if (c.k) openZaj(c); return; }
-        if (c.real) { loadConvMessages(c, function () { openThread(c); }); return; }
+        if (c.real) {
+          /* كان يفتح المحادثة بس بعد ما يخلص تحميل الرسائل الحقيقية (أربع طلبات شبكة متتالية أحياناً) —
+             يعني أول ضغطة ما يصير فيها أي شي يبان على الشاشة لثانيتين، فيحس المستخدم إنها ما استلمت
+             الضغطة ويضغط مرة ثانية. نفتح شاشة المحادثة فوراً من أول ضغطة (حتى لو فاضية أو برسائل قديمة
+             مؤقتاً)، وبعدين نحدّثها بالرسائل الحقيقية أول ما توصل. */
+          openThread(c);
+          loadConvMessages(c, function () { if (openItem === c) openThread(c); });
+          return;
+        }
         openThread(c);
       });
       li.appendChild(b);
@@ -14704,6 +14733,10 @@ window.addEventListener('pageshow', function (e) {
           if (!pr || pr.error || !pr.data || !window.authUser || window.authUser.id !== gen) return;
           pr.data.forEach(function (p) { if (p.username) FOL[p.username] = true; });
           try { renderAll(true); } catch (e) {}
+          /* renderAll() يحدّث بس صف/شبكة "عالمك"، مو عارض الشورت ملء الشاشة إذا كان مفتوح أصلاً من قبل ما توصل
+             قائمة المتابعين الحقيقية — فيضل زر "إضافة" ظاهر أو مختفي غلط على شورتات مفتوحة قبل لحظة وصول
+             البيانات. نعيد رسم كل عنصر مفتوح حالياً بنفس اللحظة. */
+          try { if (typeof shvItems !== 'undefined') shvItems.forEach(function (x, k) { shvPaint(k); }); } catch (e) {}
         }).catch(function () {});
       }).catch(function () {});
     } catch (e) {}
@@ -14940,7 +14973,7 @@ window.addEventListener('pageshow', function (e) {
     ACCT_GEN++;
     /* نفس تصفير المتابعين/المحظورين/العناصر المخفية اللي نسويه عند تبديل حساب بدون خروج، عشان ما يصير
        تسريب حالة (مين متابع، مين محظور، شو مخفي) من حساب لحساب ثاني بنفس الجهاز. */
-    FOL = {}; BLK = []; HID_SET = {};
+    FOL = {}; BLK = []; HID_SET = {}; REAL_ITEM_CACHE = {};
     myPosts = []; myFeed = []; MY_SH.length = 0; myVideos.length = 0;
     try { renderMyTiles(); } catch (e) {}
     try { renderMyShorts(); } catch (e) {}
@@ -15266,7 +15299,7 @@ window.addEventListener('pageshow', function (e) {
            حساب ثاني لين تجيك بيانات حسابك الجديد من السيرفر (ولو تأخرت لحظة، أو فشل تحميلها، تضل بيانات
            الحساب الأول ظاهرة). نصفّر كل بيانات الحساب المحلية فوراً، زي بالضبط ما نسوي بتسجيل الخروج. */
         for (var __k in defaults) state[__k] = defaults[__k];
-        FOL = {}; BLK = []; HID_SET = {};
+        FOL = {}; BLK = []; HID_SET = {}; REAL_ITEM_CACHE = {};
         try { render(); } catch (e) {}
         try { renderMyTiles(); } catch (e) {}
         try { renderMyShorts(); } catch (e) {}
@@ -15843,8 +15876,14 @@ window.addEventListener('pageshow', function (e) {
   }
   function ntFire(o) {
     if (o.key && !sets[o.key]) return;
-    var n = { t: o.t, k: 'bell', h: o.h, ch: o.ch, ttl: o.ttl, text: o.text, min: 0, un: true, go: o.go, gid: o.gid, d: o.d };
-    NOTES.push(n); ahwBadge(); if (!$('m-notes').hidden) notesRender();
+    /* رسائل الدردشة العادية (t:'msg') إلها شارة غير مقروء خاصة فيها على أيقونة "البريد الزاجل" نفسها
+       (c.u++‎/updateBadges) — فما نكررها كمان بقائمة إشعارات "أحوال الزاجل" المنفصلة، لأنها مو إشعار عام
+       زي متابعة/إعجاب/تعليق، هي أصلاً داخل المحادثة نفسها. نسوي لها فقط التنبيه اللحظي (الصوت + النافذة
+       المنبثقة + إشعار النظام لو التطبيق بالخلفية)، بدون ما تتسجل بقائمة أحوال الزاجل. */
+    if (o.t !== 'msg') {
+      var n = { t: o.t, k: 'bell', h: o.h, ch: o.ch, ttl: o.ttl, text: o.text, min: 0, un: true, go: o.go, gid: o.gid, d: o.d };
+      NOTES.push(n); ahwBadge(); if (!$('m-notes').hidden) notesRender();
+    }
     if (o.dot) ntDot(o.dot, true);
     var ttl = o.ch ? o.ch.n : o.h && personByHandle(o.h) ? personByHandle(o.h)[0] : o.ttl || 'Your World';
     var inVid = typeof VP !== 'undefined' && VP.fs;
