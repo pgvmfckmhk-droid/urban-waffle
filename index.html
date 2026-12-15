@@ -2053,7 +2053,9 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-ob-row.bid .vela-ob-depth { background: var(--vela-up); }
 .vela-note { margin: 4px 2px 0; font-size: 12px; color: var(--muted); text-align: center; }
 /* [إصلاح] "قائمتي": ما تتزحلق يمين/يسار (كانت تنزاح ويطلع فراغ)، والأعمدة موزعة على عرض الصفحة بالتساوي */
-.vela-drawer-body { overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; }
+.vela-drawer-body { overflow-x: hidden; overflow-x: clip; overscroll-behavior: contain; touch-action: pan-y; display: block !important; padding-left: 14px !important; padding-right: 14px !important; }
+.vela-drawer-body > * { width: auto !important; max-width: none; margin-left: 0 !important; margin-right: 0 !important; }
+.vela-ob-row { overflow: hidden; }
 .vela-panel, .vela-wl-row, .vela-wl-head, .vela-ob-row { min-width: 0; max-width: 100%; }
 .vela-wl-head, .vela-wl-row { grid-template-columns: 1.35fr 1fr 1fr 0.9fr; column-gap: 4px; }
 .vela-wl-head span:not(:first-child), .vela-wl-px, .vela-wl-abs, .vela-wl-chg { text-align: center; }
@@ -17419,6 +17421,9 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     /* [إصلاح] فتح "قائمتي" كان يزحلق صفحة عالمك لفوق ويضل كذا بعد ما تسكّرها (يختفي رأس الشارت). نرجّعها عند الإغلاق */
     if (!open) { velaUnshift(); setTimeout(velaUnshift, 300); }
     var db = drawer && drawer.querySelector('.vela-drawer-body'); if (db) db.scrollLeft = 0;
+    /* [إصلاح] "قائمتي" كانت تنزاح يمين أكثر كل ما ترجع لها. نثبتها على البداية طول ما هي مفتوحة */
+    clearInterval(window.__velaDbT);
+    if (open && db) window.__velaDbT = setInterval(function () { if (!drawer.classList.contains('open')) { clearInterval(window.__velaDbT); return; } if (db.scrollLeft) db.scrollLeft = 0; if (drawer.scrollLeft) drawer.scrollLeft = 0; }, 400);
   }
   function velaUnshift() { ['v-follow', 'vela-host-wrap'].forEach(function (id) { var e = document.getElementById(id); if (e && (e.scrollTop || e.scrollLeft)) { e.scrollTop = 0; e.scrollLeft = 0; } }); }
   /* لمسة على الشارت نفسه = ما فيه قائمة مفتوحة، فنرجّع أي زحلقة باقية */
@@ -17436,6 +17441,8 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
       var cs = getComputedStyle(el); if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       var r = el.getBoundingClientRect(); if (r.height < 40 || r.width < 40) continue;
+      var wt = wrap.getBoundingClientRect().top, wh = wb - wt;
+      if (r.height > wh + 2 && r.bottom > wb + 1) { el.style.maxHeight = Math.floor(wh) + 'px'; el.style.overflowY = 'auto'; r = el.getBoundingClientRect(); }
       var over = r.bottom - wb; if (over <= 1) continue;
       var cur = parseFloat(String(el.style.translate || '').split(' ')[1]) || 0;
       el.style.translate = '0 ' + Math.round(cur - over) + 'px'; moved = true;
