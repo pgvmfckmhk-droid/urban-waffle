@@ -1986,6 +1986,15 @@ body.trading-mode #v-info, body.trading-mode #v-home { visibility: hidden; }
   --vela-accent: var(--orange) !important;
 }
 .vela-host { background: var(--bg) !important; }
+/* [جديد] زر ملء الشاشة للشارت (مربع صغير بالزاوية فوق مثل منصات التداول) */
+.vela-fs { position: absolute; z-index: 6; top: 8px; right: 70px; width: 30px; height: 30px; padding: 0; border: 1px solid var(--hair); border-radius: 8px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--fg); display: grid; place-items: center; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.vela-fs svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vela-fs .vfs-out { display: none; }
+body.vela-full .vela-fs .vfs-in { display: none; }
+body.vela-full .vela-fs .vfs-out { display: inline; }
+body.vela-full #v-follow { bottom: 0 !important; z-index: 60; padding-top: env(safe-area-inset-top, 0px); }
+body.vela-full #v-follow > *:not(.vela-host-wrap) { display: none !important; }
+body.vela-full .vela-toolbar-fixed, body.vela-full .tabbar { display: none !important; }
 /* احتياط: أي عنصر شريط أدوات/رسم تحطه مكتبة Vela نفسها جوا هذا الصندوق بالذات نجبره يبين،
    حتى لو كان فيه تعارض ألوان أو شفافية يخليه مختفي بدون ما نلاحظ. هذا ما يأثر على أي شي
    ثاني بالموقع لأنه محصور فقط جوا #vela-host اللي ما نحط فيه إحنا أي عنصر من تصميمنا. */
@@ -4135,6 +4144,7 @@ body.sp-off #v-spot { display: none !important; }
       </div>
       <div class="vela-host-wrap" id="vela-host-wrap">
         <div class="vela-host" id="vela-host"></div>
+        <button class="vela-fs" id="vela-fs" type="button" aria-label="الشارت ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="vfs-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="vfs-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
       </div>
       <div class="vela-drawer" id="vela-drawer">
         <div class="vela-drawer-head">
@@ -9512,7 +9522,7 @@ window.addEventListener('pageshow', function (e) {
      اسم العنصر بالظبط، وما يلمس شريطنا أو عناصرنا أبداً (مستثناة صراحة). */
   function liftStrayFixedOverlays() {
     var tb = document.getElementById('vela-toolbar-fixed');
-    if (!tb || !document.body.classList.contains('trading-mode')) return;
+    if (!tb || !document.body.classList.contains('trading-mode') || document.body.classList.contains('vela-full')) return;
     var tbH = tb.getBoundingClientRect().height;
     if (tbH <= 0) return;
     var lift = tbH;
@@ -9624,7 +9634,19 @@ window.addEventListener('pageshow', function (e) {
     currentPage = 'follow';
   }
   /* نقفل عالمك: نخفيها ونطفي وضع المنصة، ونسكّر أي درج أو بحث فاتح فيها حتى ما يضل عالق. */
+  /* [جديد] ملء الشاشة للشارت: يخفي شريطنا وكل شي ثاني، والشارت ياخذ الشاشة كلها */
+  function velaFull(on) {
+    on = on === undefined ? !document.body.classList.contains('vela-full') : !!on;
+    document.body.classList.toggle('vela-full', on);
+    var b = $('vela-fs'); if (b) b.setAttribute('aria-label', on ? 'خروج من ملء الشاشة' : 'الشارت ملء الشاشة');
+    if (on) { [].forEach.call(document.body.querySelectorAll('*'), function (x) { if (x.style && x.style.translate) x.style.translate = ''; }); }
+    else { try { scheduleStrayOverlayLifts(); } catch (e) {} }
+    [0, 150, 400, 900].forEach(function (ms) { setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, ms); });
+  }
+  window.__velaFull = velaFull;
+  $('vela-fs').addEventListener('click', function (e) { e.stopPropagation(); velaFull(); });
   function closeFollow() {
+    if (document.body.classList.contains('vela-full')) velaFull(false);
     followEl.classList.remove('follow-open');
     document.body.classList.remove('trading-mode');
     window.removeEventListener('resize', setVelaToolbarHeightVar);
@@ -16946,7 +16968,8 @@ window.addEventListener('pageshow', function (e) {
       { k: 'nbp', open: function () { return vis('nbp'); }, back: btn('nbp-back') },
       { k: 'panel', open: function () { return vis('panel'); }, back: function () { closePanel(); } },
       { k: 'sheet', open: function () { return vis('sheet'); }, back: function () { closeSheet(); } },
-      { k: 'mng', open: function () { return vis('mng'); }, back: function () { closeMng(); } }
+      { k: 'mng', open: function () { return vis('mng'); }, back: function () { closeMng(); } },
+      { k: 'velafull', open: function () { return document.body.classList.contains('vela-full'); }, back: function () { velaFull(false); } }
     ];
     var BY = {}; LAYERS.forEach(function (L) { BY[L.k] = L; });
     var stack = [], ignore = 0, busy = false, lastPage = currentPage, rafId = 0, tabT = 0, tabSeen = null;
@@ -17116,14 +17139,37 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
      الرسومات...) ونرجعها بعد كل إعادة بناء - حتى تبديل الثيم ما يفقد شغل المستخدم. */
   /* [ألوان] ثيم Vela الداكن بنفس ألوان موقعنا بدل لونه الأزرق الرمادي (#151619). المكتبة تقبل كائن ثيم بدل 'dark'. */
   var VELA_DARK = { background: '#0B0B0C', textColor: '#b2b5be', gridColor: '#18181B', borderColor: '#232327', upColor: '#089981', downColor: '#F23645', fontFamily: 'system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif' };
-  var VELA_OLD = { '#151619': VELA_DARK.background, '#20222c': VELA_DARK.gridColor, '#2a2b30': VELA_DARK.borderColor };
-  /* الحالة المحفوظة (persist) ممكن تحمل ألوان Vela القديمة، فنبدلها بألواننا */
+  var VELA_LIGHT = { background: '#FFFFFF', textColor: '#1e293b', gridColor: '#EDEDF0', borderColor: '#E2E2E6', upColor: '#089981', downColor: '#F23645', fontFamily: VELA_DARK.fontFamily };
+  /* [ألوان] Vela يحفظ ألوان الشارت مع إعداداتك (persist)، فلما تبدّل داكن/فاتح كان يرجع بالألوان القديمة المحفوظة.
+     الحين نبدّل أي لون خلفية/شبكة/حدود/نص من الثيم الثاني (أو ألوان Vela الأصلية) بألوان الثيم الحالي. */
   function velaRecolor() {
-    var ws = window.__velaWorkspace; if (!ws || !velaIsDark() || typeof ws.getState !== 'function' || typeof ws.applyState !== 'function') return;
+    var ws = window.__velaWorkspace; if (!ws || typeof ws.getState !== 'function' || typeof ws.applyState !== 'function') return;
+    var dark = velaIsDark(), T = dark ? VELA_DARK : VELA_LIGHT, map = {};
+    if (dark) { ['#151619', '#FFFFFF', '#ffffff'].forEach(function (k) { map[k] = T.background; }); ['#20222c', '#EDEDF0', '#cccccc'].forEach(function (k) { map[k] = T.gridColor; }); ['#2a2b30', '#E2E2E6', '#d4dae3'].forEach(function (k) { map[k] = T.borderColor; }); map['#1e293b'] = T.textColor; }
+    else { ['#151619', '#0B0B0C'].forEach(function (k) { map[k] = T.background; }); ['#20222c', '#18181B'].forEach(function (k) { map[k] = T.gridColor; }); ['#2a2b30', '#232327'].forEach(function (k) { map[k] = T.borderColor; }); map['#b2b5be'] = T.textColor; }
     try {
-      var st = JSON.stringify(ws.getState()), out = st;
-      Object.keys(VELA_OLD).forEach(function (k) { out = out.split(k).join(VELA_OLD[k]).split(k.toUpperCase()).join(VELA_OLD[k]); });
-      if (out !== st) ws.applyState(JSON.parse(out));
+      var stObj = ws.getState(), changed = false;
+      /* نبدّل بس الحقول اللي اسمها لون خلفية/شبكة/حدود/نص، عشان ما نخرّب ألوان رسوماتك */
+      (function walk(o) {
+        if (!o || typeof o !== 'object') return;
+        Object.keys(o).forEach(function (k) {
+          var v = o[k];
+          if (typeof v === 'string' && /background|bg|grid|border|text|scale|axis|pane/i.test(k)) {
+            var hit = null; Object.keys(map).forEach(function (c) { if (v.toLowerCase() === c.toLowerCase()) hit = map[c]; });
+            if (hit && hit !== v) { o[k] = hit; changed = true; }
+          } else if (v && typeof v === 'object') walk(v);
+        });
+      })(stObj);
+      if (!changed) {
+        /* احتياط: ألوان الثيم الداكن (مالها استخدام بالرسومات) نبدلها مباشرة */
+        var raw = JSON.stringify(stObj), out = raw;
+        (dark ? [] : ['#151619', '#0B0B0C', '#20222c', '#18181B', '#2a2b30', '#232327']).concat(dark ? ['#151619', '#20222c', '#2a2b30'] : []).forEach(function (c) {
+          var to = map[c] || map[c.toUpperCase()] || map[c.toLowerCase()]; if (!to) return;
+          out = out.split('"' + c + '"').join('"' + to + '"').split('"' + c.toLowerCase() + '"').join('"' + to + '"').split('"' + c.toUpperCase() + '"').join('"' + to + '"');
+        });
+        if (out !== raw) { stObj = JSON.parse(out); changed = true; }
+      }
+      if (changed) ws.applyState(stObj);
     } catch (e) {}
   }
   function velaBuild(savedState) {
@@ -17135,7 +17181,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
       drawings: true,
       symbol: 'BTCUSDT',
       timeframe: '5',
-      theme: velaIsDark() ? VELA_DARK : 'light',
+      theme: velaIsDark() ? VELA_DARK : VELA_LIGHT,
       locale: 'ar',
       live: true,
       providers: { binance: function () { return new BinanceProviderCtor(); } },
@@ -17143,7 +17189,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     };
     try { window.__velaWorkspace = new VelaWorkspaceCtor(host, opts); }
     catch (e) { host.innerHTML = ''; opts.theme = velaIsDark() ? 'dark' : 'light'; window.__velaWorkspace = new VelaWorkspaceCtor(host, opts); }
-    setTimeout(velaRecolor, 400); setTimeout(velaRecolor, 1500);
+    setTimeout(velaRecolor, 400); setTimeout(velaRecolor, 1500); setTimeout(velaRecolor, 3500);
     if (savedState && window.__velaWorkspace && typeof window.__velaWorkspace.applyState === 'function') {
       try { window.__velaWorkspace.applyState(savedState); } catch (e) {}
     }
