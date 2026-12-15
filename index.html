@@ -5736,13 +5736,6 @@ window.addEventListener('pageshow', function (e) {
       if (cb) cb(true);
     });
   }
-  /* زائر بدون تسجيل دخول: نجيب له منشورات الرئيسية الحقيقية من الكل (نفس خوارزمية الترتيب)
-     عشان يتصفح محتوى حقيقي فوراً، بدون ما نطلب منه تسجيل دخول. يحتاج قاعدة بيانات تسمح
-     بقراءة الجداول دي للزوار (RLS) - لو ما فيها صلاحية بترجع فاضية بهدوء بدون ما تكسر الموقع. */
-  window.enterGuestMode = function () {
-    if (window.__guestLoaded) return; window.__guestLoaded = true;
-    try { loadGlobalFeedPosts(function () { try { renderFeed(true); } catch (e) {} }); } catch (e) {}
-  };
   /* ---------- حالة البث الحقيقية: مين شغّال لايف الآن (حضور فقط، بدون فيديو حقيقي) ---------- */
   var REAL_LIVE = {};
   function paintRealLiveAll() { try { renderItems(); } catch (e) {} try { if (typeof updateBadges === 'function') {} } catch (e) {} try { var top = upfStack[upfStack.length - 1]; if (top && top.real && !upfEl.hidden) upfRender(); } catch (e) {} }
@@ -8555,7 +8548,7 @@ window.addEventListener('pageshow', function (e) {
   })();
   function ncPeople() {
     var seen = {}, out = [];
-    CHATS.forEach(function (c) { if (c.me || c.g || c.seed) return; out.push({ n: c.n, h: c.h || '', ai: c.ai || 0, chat: c, real: c.real, id: c.otherId }); seen[c.n] = 1; });
+    CHATS.forEach(function (c) { if (c.me || c.g || c.seed) return; out.push({ n: c.n, h: c.h || '', ai: c.ai || 0, avatarUrl: c.avatarUrl || '', chat: c, real: c.real, id: c.otherId }); seen[c.n] = 1; });
     REAL_PEOPLE.forEach(function (p) { if (!seen[p.n]) { out.push(p); seen[p.n] = 1; } });
     return out;
   }
@@ -9139,7 +9132,7 @@ window.addEventListener('pageshow', function (e) {
         all.forEach(function (x) {
           if (t && norm(x.n).indexOf(t) === -1 && norm(x.h).indexOf(t) === -1) return;
           if (n++ > 40) return;
-          var b = el('button', 'nc-r', '<span class="nc-av">' + (x.real ? SILHOUETTE : personAvatar(x.ai)) + '</span><span class="nc-t"><b></b><small></small></span>'); b.type = 'button';
+          var b = el('button', 'nc-r', '<span class="nc-av">' + (x.real ? avatarHtml({ real: true, avatarUrl: x.avatarUrl }) : personAvatar(x.ai)) + '</span><span class="nc-t"><b></b><small></small></span>'); b.type = 'button';
           b.querySelector('b').textContent = x.n; b.querySelector('small').textContent = x.h ? '@' + x.h : '';
           b.addEventListener('click', function () { close(); ncStart(x); });
           ls.appendChild(b);
@@ -9717,7 +9710,7 @@ window.addEventListener('pageshow', function (e) {
     $('v-' + id).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest', inline: 'start' });
     setActive(id);
   }
-  /* نفتح الموقع على شورت SYW مباشرة (زي تيك توك)، مو على "أنا"، عشان الزائر يشوف محتوى فوراً. */
+  /* نفتح الموقع على شورت SYW مباشرة (زي تيك توك)، مو على "أنا". */
   function homePage() { if (currentPage === 'follow') return; var m = $('v-' + currentPage); if (m) pager.scrollLeft = pager.scrollLeft + (m.getBoundingClientRect().left - pager.getBoundingClientRect().left); }
   homePage(); setTimeout(homePage, 60); window.addEventListener('load', homePage); window.addEventListener('resize', homePage);
   setActive(currentPage);
@@ -9738,9 +9731,8 @@ window.addEventListener('pageshow', function (e) {
   tabs.forEach(function (t) {
     t.addEventListener('click', function () {
       var id = t.getAttribute('data-view');
-      /* صفحتا "أنا" و"عالمك" محتواهم شخصي (ملفك، رسائلك، قصص اللي تتابعهم) فيضلوا يحتاجون
-         تسجيل دخول حتى بوضع الزائر - كل شي ثاني (الشورت والرئيسية) مفتوح بدون تسجيل. */
-      if ((id === 'me' || id === 'follow') && !(sb && window.authUser)) {
+      /* كل تبويبات التطبيق تحتاج تسجيل دخول، ما فيه تصفح بدون حساب. */
+      if (!(sb && window.authUser)) {
         window.requireAuth(function () { show(id); });
         return;
       }
@@ -15348,7 +15340,6 @@ window.addEventListener('pageshow', function (e) {
           try { render(); renderAll(true); } catch (e) {}
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
-          window.isGuest = false;
           au.hidden = true; $('login').hidden = true;
           if (window.__pendingAuthCb) { var _pAuthCb = window.__pendingAuthCb; window.__pendingAuthCb = null; try { _pAuthCb(); } catch (e) {} }
           loadMyBlocks(); loadMyFollows(); loadMySettings(); loadRealPeople(); loadRealChats(); setupRealtimeMessages(); setupRealtimeDoves();
@@ -16925,21 +16916,16 @@ window.addEventListener('pageshow', function (e) {
       acts.innerHTML = '';
       act('like', 'like', fmtK(c.like + (it.liked ? 1 : 0)), it.liked, 'إعجاب');
       act('cm', 'comment', fmtK(c.cm), false, 'التعليقات');
-      act('rp', 'repost', fmtK(c.rp + (it.rp ? 1 : 0)), it.rp, 'إعادة نشر');
       act('sh', 'share', fmtK(c.sh), false, 'مشاركة');
       var fb = el('button', 'vdp-act vdp-bm' + (favHas('video', it.seed) ? ' on' : ''), BM_ICO); fb.setAttribute('aria-label', 'المفضلة');
       fb.addEventListener('click', function () { favToggle('video', it.seed, { ai: it.ai, by: it.by, title: it.title, seed: it.seed, meta: it.meta, age: it.age, dur: it.dur }); paintActs(); });
       acts.appendChild(fb);
     }
     function actClick(a) {
-      if ((a === 'like' || a === 'rp') && it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
+      if (a === 'like' && it.id && !(sb && window.authUser)) { window.requireAuth(); return; }
       if (a === 'like') {
         if (it.id && sb && window.authUser) { it._likeTouched = true; var nl = !it.liked; it.liked = nl; paintActs(); realToggleLike('video', it.id, nl, function (n, liked) { it.c.like = n; it.liked = liked; paintActs(); }); }
         else { it.liked = !it.liked; paintActs(); }
-      }
-      else if (a === 'rp') {
-        if (it.id && sb && window.authUser) { it._rpTouched = true; var nr = !it.rp; it.rp = nr; paintActs(); realToggleRepost('video', it.id, nr, function (n, mine) { it.c.rp = n; it.rp = mine; paintActs(); if (mine) toast('أُعيد نشره في حسابك'); }); }
-        else { it.rp = !it.rp; paintActs(); if (it.rp) toast('أُعيد نشره في حسابك'); }
       }
       else if (a === 'cm') openShc(it, paintActs, 'video');
       else openShs(it, 'video');
@@ -16948,9 +16934,16 @@ window.addEventListener('pageshow', function (e) {
     paintActs(); body.appendChild(acts);
     if (it.id) { var svb = el('button', 'vdp-sv', PI.add + '<span>حفظ في قائمة تشغيل</span>'); svb.type = 'button'; svb.addEventListener('click', function () { plSheet(it); }); body.appendChild(svb); }
     body.appendChild(dsc);
-    var q = personByHandle(it.by[1]), au = el('div', 'vdp-au', '<button class="vdp-a" type="button"><span class="vdp-av">' + personAvatar(it.ai) + '</span><span class="vdp-nm"><b></b><small></small></span></button><button class="pbtn vdp-bell" type="button"></button><button class="pbtn" type="button"></button>');
+    var q = personByHandle(it.by[1]), au = el('div', 'vdp-au', '<button class="vdp-a" type="button"><span class="vdp-av">' + (it.real && it.avatarUrl ? avatarHtml({ real: true, avatarUrl: it.avatarUrl }) : personAvatar(it.ai)) + '</span><span class="vdp-nm"><b></b><small></small></span></button><button class="pbtn vdp-bell" type="button"></button><button class="pbtn" type="button"></button>');
     au.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) au.querySelector('b').appendChild(vbEl());
-    au.querySelector('small').textContent = fmtCount(2000 + (hashOf(it.by[1]) * 97) % 900000) + ' منضم';
+    if (it.real && it.uid && sb) {
+      au.querySelector('small').textContent = '٠ منضم';
+      sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', it.uid).then(function (r) {
+        au.querySelector('small').textContent = fmtCount(r.count || 0) + ' منضم';
+      }).catch(function () {});
+    } else {
+      au.querySelector('small').textContent = fmtCount(2000 + (hashOf(it.by[1]) * 97) % 900000) + ' منضم';
+    }
     au.querySelector('.vdp-a').addEventListener('click', function () { openAuthor(it.by[1], it.uid); });
     var bl = au.querySelector('.vdp-bell'), bq = q || [it.by[0], it.by[1], it.ai];
     function paintB(ring) {
