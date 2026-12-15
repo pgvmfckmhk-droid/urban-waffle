@@ -16701,16 +16701,20 @@ window.addEventListener('pageshow', function (e) {
   $('nbp-body').addEventListener('touchstart', function (e) { nbY0 = $('nbp-body').scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
   $('nbp-body').addEventListener('touchend', function (e) { if (nbY0 !== null && e.changedTouches[0].clientY - nbY0 > 80 && !nbBusy) nbRefresh(); nbY0 = null; }, { passive: true });
   /* ---------- SYW: الشورت يشتغل أول شي + فيديوهات + استكشف ---------- */
-  var sywEmbN = -1;
-  function sywEmbed(force) {
-    if (!force && shvEl.classList.contains('emb') && !shvEl.hidden && shvItems === curShorts && sywEmbN === curShorts.length) return;
-    openShv(curShorts, 0, true); sywEmbN = curShorts.length;
+  /* [إصلاح] نعيد بناء عارض Short SYW بس إذا تغيّرت الشورتات فعلاً (ids مختلفة). قبل كان يعاد بناؤه كل ما
+     تتحدث القائمة حتى لو نفس الشورتات، فيرمش أول شورت وتختفي أزراره لحظات. */
+  var sywEmbIds = null;
+  function sywIds(a) { return a.map(function (x) { return x ? String(x.id || x.url || x.title || '') : ''; }).join('|'); }
+  function sywEmbed() {
+    var ids = sywIds(curShorts);
+    if (shvEl.classList.contains('emb') && !shvEl.hidden && ids === sywEmbIds && $('shv-list').children.length === curShorts.length) {
+      shvItems = curShorts; return;
+    }
+    openShv(curShorts, 0, true); sywEmbIds = ids;
   }
-  /* [إصلاح] الشورتات توصل من السيرفر بعد ما يفتح عارض Short SYW، فكان يضل أسود فاضي لين تغيّر التبويب وترجع.
-     الحين لما توصل الشورتات نحدّث العارض مباشرة، بس لو كان فاضي أو قديم (ما نقطع شورت تتفرج عليه). */
   function sywShortsArrived() {
     if (sywTab !== 'shorts' || (typeof currentPage !== 'undefined' && currentPage !== 'info')) return;
-    if (shvItems !== curShorts || sywEmbN <= 0) sywEmbed(true);
+    sywEmbed();
   }
   function sywThumb() {
     var sg = $('syw-seg'), a = sg.querySelector('[aria-selected="true"]'); if (!a) return;
