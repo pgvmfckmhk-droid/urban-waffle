@@ -14733,10 +14733,16 @@ window.addEventListener('pageshow', function (e) {
           if (!pr || pr.error || !pr.data || !window.authUser || window.authUser.id !== gen) return;
           pr.data.forEach(function (p) { if (p.username) FOL[p.username] = true; });
           try { renderAll(true); } catch (e) {}
-          /* renderAll() يحدّث بس صف/شبكة "عالمك"، مو عارض الشورت ملء الشاشة إذا كان مفتوح أصلاً من قبل ما توصل
-             قائمة المتابعين الحقيقية — فيضل زر "إضافة" ظاهر أو مختفي غلط على شورتات مفتوحة قبل لحظة وصول
-             البيانات. نعيد رسم كل عنصر مفتوح حالياً بنفس اللحظة. */
-          try { if (typeof shvItems !== 'undefined') shvItems.forEach(function (x, k) { shvPaint(k); }); } catch (e) {}
+          /* المشكلة: صفحة "عالمك" تفتح عارض الشورت ملء الشاشة أوتوماتيكياً أول ما التطبيق يفتح (قبل ما نعرف
+             مين نتابعه فعلياً من قاعدة البيانات)، فيُبنى أول شورت بأيقونة "إضافة" غلط قبل ما بيانات المتابعة
+             توصل. كنا نعيد رسم كل عنصر بالقائمة المفتوحة بشكل منفصل (shvPaint لكل واحد)، بس لو بين هذي
+             اللحظة ولحظة فتح العارض صار فتح/تحديث ثاني للقائمة (openShv) بنسخة مختلفة من shvItems، كان
+             التحديث المنفصل يصير يحدّث نسخة قديمة مو مطابقة للي معروض فعلياً، فيضل أول عنصر بالذات ظاهر غلط.
+             الحين نعيد فتح نفس العارض المعروض حالياً (بنفس مكان التمرير) من جديد بالكامل، فيتبني من الصفر
+             بأحدث بيانات متابعة — نفس الطريقة اللي تُبنى فيها كل الشورتات أصلاً، فما فيه احتمال يفوتنا عنصر. */
+          try {
+            if (shvEl.classList.contains('emb') && !shvEl.hidden && shvItems && shvItems.length) openShv(shvItems, shvIdx(), true);
+          } catch (e) {}
         }).catch(function () {});
       }).catch(function () {});
     } catch (e) {}
