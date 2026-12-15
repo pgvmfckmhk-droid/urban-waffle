@@ -4882,6 +4882,37 @@ body.sp-off #v-spot { display: none !important; }
   window.addEventListener('resize', setAppVh);
   window.addEventListener('orientationchange', function () { setTimeout(setAppVh, 50); setTimeout(setAppVh, 300); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', setAppVh);
+  /* اكتشفنا السبب الحقيقي للفراغ: في وضع "تطبيق" (مضاف للشاشة الرئيسية) تحديداً، عيب معروف في
+     آيفون (WebKit) يخلي ارتفاع الشاشة المقاس (سواء بـ CSS أو بالجافاسكربت) "يعلق" على رقم أصغر
+     من الحقيقي بعد أول مرة تفتح فيها لوحة المفاتيح (أي خانة كتابة: تسجيل الدخول، البحث، الإعدادات...)
+     - وما يرجع صح إلا لو أغلقت التطبيق تماماً من قائمة التطبيقات (force quit)، مو بس رجعت له. هذا
+     يفسر ليش الفراغ يرجع نفسه حتى بعد حذف الأيقونة ومسح بيانات سفاري: المشكلة مو بملف قديم محفوظ،
+     هي خلل حي بالمتصفح نفسه يصير من أول خانة كتابة تلمسها في كل جلسة فتح جديدة (مثل خانة كلمة السر
+     بالدخول). الحل: بعد ما تطلع من أي خانة كتابة، نجبر المتصفح يعيد حساب الارتفاع من الصفر - نطفي
+     إظهار الصندوق الرئيسي (.shell) لحظة وحدة بالجافاسكربت ثم نرجعه فوراً (هذا يجبر المتصفح يعيد
+     القياس من الصفر)، وبعدها نقرأ الارتفاع الصحيح الجديد. */
+  function healViewportAfterKeyboard() {
+    try {
+      var standalone = window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      if (!standalone) return;
+      var shell = document.querySelector('.shell');
+      if (!shell) return;
+      var prevDisplay = shell.style.display;
+      shell.style.display = 'none';
+      void shell.offsetHeight; /* نجبر إعادة حساب التخطيط هنا - بدون هذا السطر التبديل ما يأثر */
+      shell.style.display = prevDisplay || '';
+      setAppVh();
+      requestAnimationFrame(setAppVh);
+    } catch (e) {}
+  }
+  document.addEventListener('focusout', function (e) {
+    var t = e.target;
+    if (!t || !t.tagName) return;
+    var tag = t.tagName.toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !t.isContentEditable) return;
+    setTimeout(healViewportAfterKeyboard, 140);
+    setTimeout(healViewportAfterKeyboard, 500);
+  }, true);
 })();
 </script>
 <script>
