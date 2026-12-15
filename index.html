@@ -5104,8 +5104,8 @@ window.addEventListener('pageshow', function (e) {
   }
   render();
 
-  /* ---------- حسابات تجريبية ---------- */
-  var VERIFIED = ['emma.carter','fahd_alotaibi','sofia.rossi','khalid.d','reem.q','mia.laurent','yuki.tnk','elena.p','haifa.an','sultan_g'];
+  /* ---------- التوثيق ---------- */
+  var VERIFIED = []; /* [تنظيف] حذفنا 10 حسابات موثقة وهمية. التوثيق الحقيقي من عمود profiles.verified */
   function isVer(u) {
     return VERIFIED.indexOf(u) !== -1;
   }
@@ -5980,7 +5980,13 @@ window.addEventListener('pageshow', function (e) {
       return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
     };
   }
+  /* [تنظيف] storyArt كانت ترسم رسومات ملونة مكان الصور/الفيديوهات الناقصة فتبان كأنها محتوى حقيقي.
+     الحين ترجع خلفية سادة. الرسمة الزخرفية بقت بس لشاشة الترحيب (brandArt). */
   function storyArt(seed, cols, rows) {
+    cols = cols || 3; rows = rows || 5;
+    return '<svg viewBox="0 0 ' + cols * 30 + ' ' + rows * 30 + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="' + cols * 30 + '" height="' + rows * 30 + '" fill="var(--surface-2, #22252c)"/></svg>';
+  }
+  function brandArt(seed, cols, rows) {
     cols = cols || 3; rows = rows || 5;
     var r = rng(seed * 9973 + 17);
     var bgI = Math.floor(r() * 6);
@@ -6626,7 +6632,7 @@ window.addEventListener('pageshow', function (e) {
        الحين نجيب بقية المنشورات من استكشاف حقيقي فعلي، ولو خلصت المنشورات الحقيقية نوقف بدون أي حشو وهمي. */
     function more(cnt) {
       if (first) { sc.appendChild(xfCard(it, reps)); made++; first = false; }
-      if (!sb) { for (var q = 0; q < cnt; q++) { sc.appendChild(xfCard(mkPost(next++), reps)); made++; } return; }
+      if (!sb) return; /* [تنظيف] لا منشورات وهمية بدون اتصال */
       if (xpvFetching || xpvDone) return;
       xpvFetching = true;
       fetchExploreRows(null, cnt, function (items) {
@@ -6736,10 +6742,7 @@ window.addEventListener('pageshow', function (e) {
         updateXsent();
       });
       postsN += 24;
-    } else {
-      for (var k = 0; k < 24; k++) frag.appendChild(postTile(mkPost(postsN + k)));
-      postsN += 24;
-    }
+    } /* [تنظيف] حذفنا تعبئة الشبكة بمنشورات وهمية */
     grid.appendChild(frag);
   }
   function fillIfNeeded() {
@@ -7543,12 +7546,7 @@ window.addEventListener('pageshow', function (e) {
     if (c.me) return;
     c.sm = (c.sm || 0) + 1;
     checkLit(c);
-    if (c.real) return;
-    /* رد تجريبي: بعد ثانيتين يوصلك زاجلة منه (حسابات تجريبية بس) */
-    setTimeout(function () {
-      if ((c.zn || 0) >= 3 && c.k) return;
-      deliverDove(c, Math.random() < 0.5);
-    }, 2200);
+    /* [تنظيف] حذفنا الرد الوهمي التلقائي بالزاجل */
   }
   /* زاجلة واردة: تنضاف للمحادثة وللطير في القائمة، وتنفتح مرة وحدة من أي مكان */
   var DOVE_N = 0;
@@ -9993,9 +9991,8 @@ window.addEventListener('pageshow', function (e) {
       var g = c.getContext('2d'); if (facing === 'user') { g.translate(c.width, 0); g.scale(-1, 1); }
       g.drawImage(v, 0, 0); cb(c, c.width, c.height); return;
     }
-    var svg = storyArt(4000 + (++fakeN) * 37 + Math.floor(Math.random() * 900), 3, 5).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
-    var u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), im = new Image();
-    im.onload = function () { cb(im, 1080, 1920); URL.revokeObjectURL(u); }; im.onerror = function () { toast('تعذر الالتقاط'); }; im.src = u;
+    /* [تنظيف] بدون كاميرا حقيقية ما نلتقط صورة مزيّفة */
+    toast('الكاميرا غير متاحة، اسمح للموقع باستخدام الكاميرا');
   }
   function drawCover(g, src, sw, sh, x, y, w, h) {
     var r = Math.max(w / sw, h / sh), dw = sw * r, dh = sh * r; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); g.restore();
@@ -10234,13 +10231,6 @@ window.addEventListener('pageshow', function (e) {
     clearInterval(recTick); recTick = null;
     $('shut').classList.remove('rec'); $('rec-t').hidden = true; $('shut-prog').style.strokeDashoffset = '238.76';
     if (rec) { rec._drop = !!drop; try { rec.stop(); } catch (e) {} rec = null; }
-  }
-  /* لما ما فيه كاميرا حقيقية (معاينة / تجربة): الضغط على زر التصوير يلتقط لقطة تجريبية عشان تجرب الإرسال */
-  var fakeN = 0;
-  function fakeSnap() {
-    var svg = storyArt(4000 + (++fakeN) * 37 + Math.floor(Math.random() * 900), 3, 5).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
-    var url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    showPre({ type: 'photo', url: url, from: 'camera' });
   }
   function nativeCapture(kind) { $(kind === 'video' ? 'f-video' : 'f-photo').click(); }
   var shut = $('shut'), swallow = false;
@@ -10867,20 +10857,10 @@ window.addEventListener('pageshow', function (e) {
     return b;
   }
   var jrMode = 'board';
-  var JR_DEMO = [
-    { mus: { kind: 'syn', id: 'dawn' }, cap: 'صباح هادي قبل لا يزحم الشارع، وقهوة على طاولة الشرفة', a: 11, l: 1284, c: 96, d: 'قبل ٣ ساعات', m: 0, multi: true },
-    { mus: { kind: 'syn', id: 'city' }, cap: 'خطوط ودوائر.. نجرب نرسم المدينة بأشكال بسيطة', a: 23, l: 842, c: 41, d: 'أمس', m: 0 },
-    { mus: { kind: 'syn', id: 'sand' }, cap: 'من الرحلة، الأفق كله برتقالي', a: 37, l: 3920, c: 211, d: '٣ أيام', m: 0 },
-    { cap: 'وجبة بسيطة وألوان واضحة', a: 41, l: 470, c: 19, d: '٥ أيام', m: 0 },
-    { mus: { kind: 'syn', id: 'cloud' }, cap: 'توازن اللون والفراغ، أبسط شي يخلي الصورة تهدّي', a: 52, l: 615, c: 28, d: '٢٠ أكتوبر', m: 1 },
-    { mus: { kind: 'syn', id: 'neon' }, cap: 'من أرشيفي: أول تجربة لي مع التصميم الهندسي', a: 64, l: 2310, c: 130, d: '٩ أكتوبر', m: 1 },
-    { mus: { kind: 'syn', id: 'rain' }, cap: 'يوم ممطر وكوب شاهي', a: 71, l: 988, c: 52, d: '٦ أكتوبر', m: 1 },
-    { cap: 'زاوية مفضلة في البيت', a: 83, l: 360, c: 14, d: '٣ أكتوبر', m: 1 },
-    { mus: { kind: 'syn', id: 'oasis' }, cap: 'تأمل بسيط قبل بداية الأسبوع', a: 95, l: 1730, c: 77, d: '٢٩ سبتمبر', m: 1 }
-  ];
   var BCAPS = ['لقطة من الصباح الأول', 'ألوان المدينة بعد المطر', 'تصميم تجريبي بأشكال بسيطة', 'مشوار قصير وقهوة', 'ضوء الغروب على الطاولة', 'مجموعة من أعمالي الأخيرة', 'تفاصيل صغيرة تعجبني', 'رحلة نهاية الأسبوع', 'ركن هادئ للقراءة', 'تجربة ضوء وظل'];
   var UB = {};
   function userBoards(p, seed) {
+    return []; /* [تنظيف] لا منشورات مولّدة */
     if (UB[p[1]]) return UB[p[1]];
     var out = [];
     for (var k = 0; k < 9; k++) {
@@ -11904,20 +11884,11 @@ window.addEventListener('pageshow', function (e) {
   }
 
   /* ---------- صفحة Short SYW في الملف ---------- */
-  var shN = 0, SH_DEMO_T = ['ثلاث حركات تغيّر يومك', 'قهوة الصباح في دقيقة', 'خطوط وأشكال بحركة هادئة', 'من خلف الكاميرا', 'لقطة سريعة من الرحلة', 'ترتيب المكتب بلمسة بسيطة'];
+  var shN = 0;
   function mineBy() { return [state.name || 'اسمك', state.user || 'username', 0]; }
-  function shDemo() {
-    if (!MY_SH.demo) { MY_SH.demo = SH_DEMO_T.map(function (tt, k) { return { mine: true, ai: 0, by: mineBy(), title: tt, seed: 5200 + k * 37, meta: fmtCount(8000 + k * 41000 + (k * 7919) % 5000) + ' مشاهدة' }; }); }
-    MY_SH.demo.forEach(function (x) { x.by = mineBy(); });
-    return MY_SH.demo;
-  }
+  function shDemo() { return []; } /* [تنظيف] لا شورتات تجريبية */
   var USH = {};
-  function userShorts(p, seed) {
-    if (USH[p[1]]) return USH[p[1]];
-    var out = [];
-    for (var k = 0; k < 8; k++) out.push({ ai: p[2], by: [p[0], p[1], p[2]], title: pick(T_SHORT, seed + k * 3), seed: 6000 + seed * 11 + k * 29, meta: fmtCount(5000 + ((seed * 977 + k * 48611) % 900000)) + ' مشاهدة' });
-    return (USH[p[1]] = out);
-  }
+  function userShorts(p, seed) { return []; } /* [تنظيف] لا شورتات مولّدة */
   var shUpMode = 'short';
   var shUp = document.createElement('input'); shUp.type = 'file'; shUp.accept = 'video/*'; shUp.hidden = true; document.body.appendChild(shUp);
   shUp.addEventListener('change', function () {
@@ -12292,6 +12263,7 @@ window.addEventListener('pageshow', function (e) {
   /* منشورات كتابية لحسابات الآخرين: تظهر في عرض الدفتر وتنفتح مثل منشور الرئيسية */
   var UTX = {};
   function userTexts(p) {
+    return []; /* [تنظيف] لا منشورات كتابية مولّدة */
     if (UTX[p[1]]) return UTX[p[1]];
     var hs = hashOf(p[1]), out = [];
     for (var k = 0; k < 5; k++) {
@@ -15109,7 +15081,7 @@ window.addEventListener('pageshow', function (e) {
       if (f && n !== 'welcome') setTimeout(function () { try { f.focus(); } catch (e) {} }, 60);
     }
     function showAuth(m) {
-      mode = m; $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false;
+      mode = m; $('au-art').innerHTML = brandArt(8800, 4, 8); au.hidden = false;
       step(m === 'new' ? 'signup' : 'welcome');
     }
     function digits(v) { return String(v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\D/g, ''); }
@@ -15359,7 +15331,7 @@ window.addEventListener('pageshow', function (e) {
         ['9. التعديل', 'قد نعدّل هذه الشروط، وبنخبرك بالتغييرات المهمة.']
       ]],
       privacy: ['سياسة الخصوصية', [
-        ['مسودة', 'هذا نص مبدئي لتجربة Your World ويحتاج مراجعة محامٍ مختص قبل الإطلاق الفعلي. النسخة التجريبية الحالية لا ترسل بياناتك لأي سيرفر.'],
+        ['مسودة', 'هذا نص مبدئي ويحتاج مراجعة محامٍ مختص. بياناتك تُحفظ على خوادم مزوّد قاعدة البيانات (Supabase) وملفات الوسائط على خوادم التخزين الخاصة بالموقع.'],
         ['البيانات اللي نجمعها', 'الإيميل، والاسم، والمعرّف، وتاريخ الميلاد، وصورتك، وما تنشره أو ترسله داخل التطبيق.'],
         ['ليش نستخدمها', 'لتشغيل حسابك، وعرض محتواك لمن تختاره، وحمايتك من الإساءة والاحتيال، ومراجعة البلاغات.'],
         ['تاريخ الميلاد', 'نستخدمه للتأكد من العمر فقط، وما يظهر لأي مستخدم.'],
@@ -15385,7 +15357,7 @@ window.addEventListener('pageshow', function (e) {
     window.__auth = { show: showAuth };
     $('lg-btn').addEventListener('click', function () { showAuth('login'); });
     $('lg-new').addEventListener('click', function () { pic = ''; $('au-pv').innerHTML = SILHOUETTE; ['au-em','au-pw','su-em','su-pw','au-code','au-nm','au-us'].forEach(function (i) { $(i).value = ''; }); window.__bdReset(); $('au-ag').checked = false; syncC(); syncP(); showAuth('new'); });
-    function showWelcome() { authResolved = true; AUTH_SETTLED = true; window.authUser = null; $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; step('welcome'); }
+    function showWelcome() { authResolved = true; AUTH_SETTLED = true; window.authUser = null; $('au-art').innerHTML = brandArt(8800, 4, 8); au.hidden = false; step('welcome'); }
     window.showWelcome = showWelcome;
     /* بوابة الدخول: أي إجراء يحتاج حساب يمر من هنا. لو فيه جلسة دخول ينفذ الإجراء فوراً، غير
        كذا يفتح شاشة الدخول ويحفظ الإجراء عشان يكمله تلقائياً بعد ما يسجل/يدخل. */
@@ -15393,7 +15365,7 @@ window.addEventListener('pageshow', function (e) {
       if (sb && window.authUser) { if (cb) cb(); return true; }
       window.__pendingAuthCb = (typeof cb === 'function') ? cb : null;
       toast(msg || 'سجّل دخولك عشان تكمل هالخطوة');
-      $('au-art').innerHTML = storyArt(8800, 4, 8); step('welcome');
+      $('au-art').innerHTML = brandArt(8800, 4, 8); step('welcome');
       au.hidden = false; $('login').hidden = true;
       return false;
     };
@@ -15456,7 +15428,7 @@ window.addEventListener('pageshow', function (e) {
           refreshOwnStatsReal();
         } else {
           dbgShow('else-branch: no profile row -> step(profile)');
-          $('au-art').innerHTML = storyArt(8800, 4, 8);
+          $('au-art').innerHTML = brandArt(8800, 4, 8);
           mode = 'new'; au.hidden = false; $('login').hidden = true; step('profile');
         }
       }).catch(function (e) {
@@ -15477,7 +15449,7 @@ window.addEventListener('pageshow', function (e) {
         if (event === 'PASSWORD_RECOVERY') {
           inRecovery = true; authResolved = true; AUTH_SETTLED = true;
           $('np-e1').hidden = true; $('np-pw1').value = ''; $('np-pw2').value = '';
-          $('au-art').innerHTML = storyArt(8800, 4, 8); au.hidden = false; $('login').hidden = true; step('newpass');
+          $('au-art').innerHTML = brandArt(8800, 4, 8); au.hidden = false; $('login').hidden = true; step('newpass');
           return;
         }
         if (inRecovery) return;
@@ -16006,59 +15978,12 @@ window.addEventListener('pageshow', function (e) {
     try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted' && !sets.nDnd) new Notification(ttl, { body: o.text }); } catch (e) {}
   }
   function ntPick(a) { return a[Math.floor(Math.random() * a.length)]; }
-  function ntThread(c) { return function () { show('follow'); openMsgs(); openThread(c); }; }
-  var NT_MSG = ['وينك؟', 'شفت القصة اللي نزلتها؟', 'تمام، نتكلم بعدين', 'Call me when you can', 'ههههه صدق!', 'وصلتك الصور؟', 'See you tomorrow', 'أكيد، أنا معك'];
-  var NT_CM = ['جميل جداً', 'تحفة!', 'وين هذا المكان؟', 'Love this', 'أبدعت', 'Great shot'];
-  var NT_AD = ['فيه مهتم بإعلانك، تواصل معه', 'سأل عن سعر إعلانك', 'قدّم على وظيفتك شخص جديد', 'حفظ إعلانك في مفضلته'];
-  var NTEV = {
-    nZ: function () {
-      var cs = CHATS.filter(function (c) { return !c.me && !c.co && !c.g && !c.seed && !((c.zn || 0) >= 3 && c.k); }), c = ntPick(cs); if (!c) return false;
-      if (Math.random() < .4) {
-        var tx = ntPick(NT_MSG); deliverText(c, tx);
-        ntFire({ key: 'nZ', t: 'msg', ch: c, text: tx, go: ntThread(c), dot: 'follow' });
-        return;
-      }
-      var vid = Math.random() < .5;
-      deliverDove(c, vid);
-      ntFire({ key: 'nZ', t: 'zaj', ch: c, text: 'أرسل لك ' + (vid ? 'زاجلة فيديو' : 'زاجلة صورة'), go: ntThread(c), dot: 'follow' });
-    },
-    nStk: function () {
-      var cs = CHATS.filter(function (c) { return !c._nts && stkState(c) === 'dim'; }), c = ntPick(cs); if (!c) return false;
-      c._nts = 1;
-      ntFire({ key: 'nStk', t: 'stk', ch: c, text: 'ستريكك ' + c.streak + ' يوم ينتهي قريب · أرسل زاجلة', go: ntThread(c), dot: 'follow' });
-    },
-    nStory: function () {
-      var q = queueFromWorld(); if (!q.length) return false; var p = ntPick(q), idx = q.indexOf(p);
-      ntFire({ key: 'nStory', t: 'story', h: p.handle, text: 'نزّل قصة جديدة', go: function () { show('follow'); setTimeout(function () { var q2 = queueFromWorld(), pos = 0; q2.forEach(function (x, j) { if (x.i === p.i) pos = j; }); openStory(q2, pos); }, 350); }, dot: 'follow' });
-    },
-    nLike: function () {
-      var p = ntPick(POOL), cm = Math.random() < .4;
-      ntFire({ key: 'nLike', t: cm ? 'comment' : 'like', h: p[1], text: cm ? 'علّق: «' + ntPick(NT_CM) + '»' : 'أعجبه منشورك', go: function () { openUpf(p[1]); }, dot: 'me' });
-    },
-    nFollow: function () {
-      var p = ntPick(POOL);
-      ntFire({ key: 'nFollow', t: 'follow', h: p[1], text: 'بدأ يتابعك', go: function () { openUpf(p[1]); }, dot: 'me' });
-    },
-    nAds: function () {
-      ntFire({ key: 'nAds', t: 'sys', ttl: 'الشغل والإعلانات', text: ntPick(NT_AD), go: function () { show('spot'); }, dot: 'me' });
-    },
-    nVid: function () {
-      var p = ntPick(POOL);
-      ntFire({ key: 'nVid', t: 'vid', h: p[1], text: 'نزّل فيديو جديد في SYW', go: function () { show('info'); }, dot: 'info' });
-    }
-  };
+  /* [تنظيف] حذفنا مولّد الإشعارات الوهمية (رسائل/إعجابات/متابعات/إعلانات مزيّفة كل 22-48 ثانية).
+     الإشعارات الحقيقية توصل من قاعدة البيانات. زر "جرّب إشعار" يطلع إشعار تجربة واضح فقط. */
   function ntRun(force) {
-    /* nVid: فيديو حقيقي من متابَع حقيقي صار له إشعار حقيقي (تريغر notif_on_video_upload) يوصل عبر قناة الإشعارات الحقيقية.
-       nAds: يحتاج نظام إعلانات/وظائف حقيقي (ما زال وهمي) قبل ما يصير له مقابل حقيقي. */
-    var realAcct = !!(sb && window.authUser), fakeSocial = { nZ: 1, nStk: 1, nLike: 1, nFollow: 1, nVid: 1, nAds: 1 };
-    var keys = NTK.filter(function (k) { return sets[k] && !(realAcct && fakeSocial[k]); }); if (!keys.length) return;
-    for (var tries = 0; tries < 6; tries++) {
-      var k = ntPick(keys); if (keys.length > 1 && k === NTLAST) continue;
-      if (NTEV[k]() !== false) { NTLAST = k; return; }
-    }
+    if (!force) return;
+    ntFire({ key: 'test', t: 'sys', ttl: 'Your World', text: 'إشعار تجربة: الإشعارات شغّالة ✓', go: function () {}, dot: 'me' });
   }
-  (function ntLoop() { setTimeout(function () { ntRun(); ntLoop(); }, 22000 + Math.random() * 26000); })();
-  setTimeout(function () { ntRun(); }, 9000);
 
   /* ---------- البث المباشر: خط أحمر تحت الغلاف، جمهور محدد، وتعليقات ---------- */
   var LIVE = {}, myLive = null, lvCur = null, lvTm = 0, lvCmT = 0, lvSeed = 0;
@@ -16097,7 +16022,7 @@ window.addEventListener('pageshow', function (e) {
     LV_REAL_VIEW_SUB = sb.channel('lv-comments-' + uid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_comments', filter: 'host_id=eq.' + uid }, function (payload) { renderRealLiveComment(payload.new); }).subscribe();
     sb.from('live_comments').select('user_id,text,created_at').eq('host_id', uid).order('created_at', { ascending: true }).limit(20).then(function (r) { (r.data || []).forEach(renderRealLiveComment); });
   }
-  var LV_TXT = ['ما شاء الله', 'تحفة', 'وين هذا المكان؟', 'Love it', 'صوتك واضح', 'السلام عليكم', 'Hello from Riyadh', 'استمر', 'ممتاز', 'Great stream', 'الله يعطيك العافية', 'جميل جداً', 'Can you hear me?', 'أبدعت'];
+  var LV_TXT = [];
   function lvDotHit(av, e) { var r = av.getBoundingClientRect(), dx = e.clientX - (r.right - 1), dy = e.clientY - (r.top + 14); return dx * dx + dy * dy <= 18 * 18; }
   function lvIdx(h) { for (var i = 0; i < FOLLOWING.length; i++) if (FOLLOWING[i][1] === h) return i; return -1; }
   function lvVisible(h) { var L = LIVE[h]; if (!L) return false; var i = lvIdx(h); return i < 0 || wAud(i) !== 'hide'; }
@@ -16161,20 +16086,11 @@ window.addEventListener('pageshow', function (e) {
   }
   function lvTick() {
     if (!lvCur) return;
-    var L = lvCur.L, mine = lvCur.mine, sec = Math.floor((Date.now() - L.t0) / 1000);
-    if (mine) {
-      var tgt = L.aud && L.aud.mode === 'some' ? Math.max(1, L.aud.ids.length) : 24;
-      if (L.n < tgt && Math.random() < 0.6) { L.n++; var nm = ntPick(lvNames(L, true)); lvAdd(nm, 'انضم للبث', true); }
-      $('lv-t').textContent = fmtDur(sec);
-    } else L.n = Math.max(3, L.n + Math.round(Math.random() * 4 - 1.5));
-    $('lv-n').textContent = String(L.n);
+    var L = lvCur.L, sec = Math.floor((Date.now() - L.t0) / 1000);
+    /* [تنظيف] لا مشاهدين ولا تعليقات وهمية: العدد الحقيقي يجي من live_viewers */
+    if (lvCur.mine) { $('lv-t').textContent = fmtDur(sec); try { if (window.authUser) refreshRealViewerCount(window.authUser.id); } catch (e) {} }
   }
-  function lvSay() {
-    if (!lvCur) return;
-    var L = lvCur.L; if (lvCur.mine && L.n < 1) return;
-    lvAdd(ntPick(lvNames(L, lvCur.mine)), ntPick(LV_TXT), false);
-    if (Math.random() < 0.5) lvHeart();
-  }
+  function lvSay() {}
   function lvStopTimers() { clearInterval(lvTm); clearInterval(lvCmT); lvTm = lvCmT = 0; }
   (function () {
     $('lv-av').addEventListener('click', function () {
@@ -16208,14 +16124,12 @@ window.addEventListener('pageshow', function (e) {
     $('lv-n').textContent = String(L.n);
     if (mine) $('lv-t').textContent = fmtDur(Math.floor((Date.now() - L.t0) / 1000));
     $('lv').hidden = false;
-    if (!mine) { lvAdd(ntPick(lvNames(L)), ntPick(LV_TXT), false); lvAdd(ntPick(lvNames(L)), ntPick(LV_TXT), false); }
-    lvTm = setInterval(lvTick, 1000); lvCmT = setInterval(lvSay, 2300);
+    lvTm = setInterval(lvTick, 1000);
   }
   /* ---------- قسم البث في SYW ---------- */
   var lvFrom = '', lvSeeded = false, upfRetLive = null;
   function lvListRender() {
     var box = $('lvl'); if (!box) return;
-    if (!lvSeeded) { lvSeeded = true; var n = Object.keys(LIVE).length; for (var i = 0; i < POOL.length && n < 30; i++) { if (!LIVE[POOL[i][1]] && startLive(POOL[i][1])) n++; } }
     box.innerHTML = '';
     var L = []; if (myLive) L.push({ mine: true, L: myLive });
     Object.keys(LIVE).forEach(function (h) { if (lvVisible(h)) L.push({ h: h, L: LIVE[h] }); });
@@ -16387,21 +16301,7 @@ window.addEventListener('pageshow', function (e) {
     hit.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     hit.addEventListener('click', function (e) { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   })();
-  /* بث الناس: اثنين شغّالين من البداية، وغيرهم يبدأ ويخلص مع الوقت */
-  (function () {
-    function go(i) { var f = FOLLOWING[i]; if (!f || LIVE[f[1]] || wAud(i) === 'hide') return false; startLive(f[1]); return f; }
-    function endLater(h) { setTimeout(function () { endLive(h); }, 150000 + Math.random() * 150000); }
-    var a = go(1), b = go(4); if (a) endLater(a[1]); if (b) endLater(b[1]);
-    function next() {
-      var i = Math.floor(Math.random() * FOLLOWING.length), f = go(i);
-      if (f) {
-        endLater(f[1]);
-        ntFire({ t: 'live', h: f[1], text: 'بدأ بث مباشر', go: function () { openLive(f[1], false); } });
-      }
-    }
-    (function loop() { setTimeout(function () { next(); loop(); }, 60000 + Math.random() * 50000); })();
-    setTimeout(next, 20000);
-  })();
+  /* [تنظيف] حذفنا تشغيل بثوث وهمية لأشخاص غير موجودين. */
 
   /* ---------- الشورتات والفيديو والتعليقات ---------- */
   var DOVE_SM = '<svg viewBox="0 0 24 24" aria-hidden="true">' + DOVE_HEAD + '</svg>';
