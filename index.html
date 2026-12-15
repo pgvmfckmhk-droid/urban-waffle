@@ -9649,7 +9649,7 @@ window.addEventListener('pageshow', function (e) {
   (function () {
     if (!/vdebug/.test(location.hash)) return;
     var box = document.createElement('pre');
-    box.style.cssText = 'position:fixed;z-index:99999;left:4px;right:4px;top:60px;max-height:45vh;overflow:auto;margin:0;padding:6px;font:10px/1.35 monospace;color:#0f0;background:rgba(0,0,0,.85);direction:ltr;text-align:left;white-space:pre-wrap;pointer-events:auto';
+    box.style.cssText = 'position:fixed;z-index:99999;left:4px;right:4px;top:4px;max-height:38vh;overflow:auto;margin:0;padding:6px;font:10px/1.35 monospace;color:#0f0;background:rgba(0,0,0,.85);direction:ltr;text-align:left;white-space:pre-wrap;pointer-events:none';
     document.body.appendChild(box);
     var lines = [];
     function log(t) { lines.push(t); if (lines.length > 60) lines.shift(); box.textContent = lines.join('\n'); }
@@ -9659,7 +9659,15 @@ window.addEventListener('pageshow', function (e) {
     }
     log('vdebug on. vh=' + innerHeight + ' tb=' + Math.round(($('vela-toolbar-fixed') || document.body).getBoundingClientRect().height));
     new MutationObserver(function (ms) {
-      ms.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1 && n !== box && !box.contains(n)) { var c = n.className && n.className.baseVal === undefined ? String(n.className) : ''; if (/canvas/i.test(n.tagName)) return; log('+ ' + desc(n)); } }); });
+      ms.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) {
+        if (n.nodeType !== 1 || n === box || box.contains(n) || /canvas/i.test(n.tagName)) return;
+        if (n.closest && n.closest('#vela-drawer, #vela-wl-rows, #toast, .tabbar, #au')) return;
+        var cs = getComputedStyle(n), r = n.getBoundingClientRect();
+        if (cs.position === 'static' && r.height < 60) return;
+        if (r.width < 40 && r.height < 40) return;
+        var chain = [], a = n.parentElement; while (a && a !== document.body && chain.length < 6) { chain.push((a.id || String(a.className || a.tagName)).slice(0, 16) + (getComputedStyle(a).transform !== 'none' ? '[T]' : '')); a = a.parentElement; }
+        log('+ ' + desc(n) + ' <- ' + chain.join('<'));
+      }); });
     }).observe(document.body, { childList: true, subtree: true });
     document.addEventListener('pointerup', function () {
       setTimeout(function () {
