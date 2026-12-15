@@ -17095,7 +17095,12 @@ window.addEventListener('pageshow', function (e) {
          هنا أول مرة إذا ما اشتغلت بعد، عشان Short SYW يطلع فيه نفس محتوى استكشف من أول فتحة. */
       if (!SYW_INIT_DONE) renderAll();
       sywEmbed();
-    } else { if (shvEl.classList.contains('emb')) shvEl.hidden = true; sywView.scrollTop = 0; }
+    } else {
+      /* كنا نخفي عارض الشورت (hidden=true) بس، وهذا ما يوقف الفيديو المشغّل جواه — يضل شغّال وصوته
+         مسموع بالخلفية وانت بتبويب "فيديوهات"/"استكشف"/"Live" داخل نفس صفحة عالمك. لازم نوقفه فعلياً. */
+      if (shvEl.classList.contains('emb')) { shvEl.hidden = true; try { [].forEach.call(shvEl.querySelectorAll('.shv-vid'), function (v) { v.pause(); }); } catch (e) {} }
+      sywView.scrollTop = 0;
+    }
   }
   $('syw-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { e.stopPropagation(); sywSet(b.getAttribute('data-t')); } });
   $('syw-sr').addEventListener('click', function () { sywSet('explore'); $('q').focus({ preventScroll: true }); });
