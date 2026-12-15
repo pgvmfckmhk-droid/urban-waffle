@@ -16601,7 +16601,21 @@ window.addEventListener('pageshow', function (e) {
     [].forEach.call($('shv-list').querySelectorAll('.shv-it'), function (n, i) {
       var v = n.querySelector('video'); if (!v) return;
       if (i === cu && !shvEl.hidden) {
-        v.muted = false; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {
+        /* قبل: كنا نحاول التشغيل بصوت فوراً (v.muted=false) كأول محاولة، وبس لو فشلت نرجع نجرب صامت.
+           المشكلة: أول شورت يفتح على الصفحة (قبل أي لمسة من المستخدم أبداً) غالباً يرفضه المتصفح بصوت —
+           سياسة التشغيل التلقائي بالمتصفحات تمنع الصوت التلقائي بدون أي تفاعل سابق من المستخدم بالصفحة،
+           وهذا بالضبط حال أول شورت يفتح. كنا نعتمد على محاولة ثانية (catch) بعد الفشل، وهذا تأخير/تعقيد
+           إضافي ممكن يتعطل أحياناً ويخلي أول شورت يضل واقف بدون ما يشتغل أبداً. الحين: نبدأ دايماً صامت
+           (مضمون يشتغل بكل المتصفحات حتى بدون أي تفاعل)، وبعدها نحاول نفتح الصوت فوراً — لو فشل فتح الصوت
+           (برضو بسبب نفس السياسة)، يضل الفيديو شغّال بس صامت، وننتظر أول لمسة حقيقية لفتح الصوت وقتها. */
+        v.muted = true; var pr = v.play();
+        if (pr && pr.then) pr.then(function () {
+          try {
+            v.muted = false; var pr2 = v.play();
+            if (pr2 && pr2.catch) pr2.catch(function () { v.muted = true; shvRetryOnTouch(); });
+          } catch (e) { v.muted = true; }
+        });
+        if (pr && pr.catch) pr.catch(function () {
           v.muted = true; var q = v.play();
           /* بعض المتصفحات (خصوصاً أول ما تفتح الصفحة بدون أي لمسة من المستخدم أبداً) ترفض حتى التشغيل
              الصامت. لو صار كذا، ننتظر أول لمسة حقيقية بالصفحة ونعيد المحاولة وقتها — نفس الفكرة المستخدمة
