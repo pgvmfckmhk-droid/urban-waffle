@@ -9645,37 +9645,29 @@ window.addEventListener('pageshow', function (e) {
     [0, 150, 400, 900].forEach(function (ms) { setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, ms); });
   }
   window.__velaFull = velaFull;
-  /* [إصلاح] قوائم أدوات Vela (الإطار الزمني، المؤشرات، الرسم...) تحتاج المتصفح "يزحلق" صفحة عالمك شوي عشان تبان.
-     المشكلة كانت إن الزحلقة تضل بعد ما تسكّر القائمة، فتتداخل الصفحات. الحين نخليها وقت ما القائمة مفتوحة،
-     وأول ما تنسكّر (تختفي الطبقة المعتمة) نرجّع الصفحة مكانها. */
-  function velaSheetOpen() {
-    var host = $('vela-host'); if (!host) return false;
-    var hr = host.getBoundingClientRect(), all = host.querySelectorAll('*');
-    for (var i = 0; i < all.length; i++) {
-      var cs = getComputedStyle(all[i]); if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
-      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-      var r = all[i].getBoundingClientRect(); if (r.width < hr.width * 0.8 || r.height < hr.height * 0.6) continue;
-      var m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor || ''); if (!m) continue;
-      var parts = m[1].split(','), a = parts.length > 3 ? parseFloat(parts[3]) : 1;
-      if (a > 0.05 && a < 0.95 && parseFloat(cs.opacity || '1') > 0.05) return true;
-    }
-    return false;
-  }
-  var velaScrollT = 0;
-  function velaScrollCheck() {
-    clearTimeout(velaScrollT);
-    velaScrollT = setTimeout(function () {
-      var ids = ['v-follow', 'vela-host-wrap'], shifted = ids.some(function (id) { var e = $(id); return e && (e.scrollTop || e.scrollLeft); });
-      if (!shifted || velaSheetOpen()) return;
-      ids.forEach(function (id) { var e = $(id); if (e) { e.scrollTop = 0; e.scrollLeft = 0; } });
-    }, 350);
-  }
-  ['v-follow', 'vela-host-wrap'].forEach(function (id) { var e = $(id); if (e) e.addEventListener('scroll', velaScrollCheck, { passive: true }); });
+  /* [تشخيص مؤقت] افتح الموقع على yourworld.ing/#vdebug واضغط أي أداة من Vela: يطلع مربع صغير فيه وش صار
+     (أي عناصر انضافت، وأماكنها، وهل الصفحة تزحلقت) عشان نعرف بالضبط ليش القوائم ما تبان. ما يأثر على أحد بدون #vdebug */
   (function () {
-    var host = $('vela-host'); if (!host) return;
-    new MutationObserver(function () { var f = $('v-follow'), w = $('vela-host-wrap'); if ((f && f.scrollTop) || (w && w.scrollTop)) velaScrollCheck(); })
-      .observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
-    document.addEventListener('pointerup', function () { if (document.body.classList.contains('trading-mode')) velaScrollCheck(); }, true);
+    if (!/vdebug/.test(location.hash)) return;
+    var box = document.createElement('pre');
+    box.style.cssText = 'position:fixed;z-index:99999;left:4px;right:4px;top:60px;max-height:45vh;overflow:auto;margin:0;padding:6px;font:10px/1.35 monospace;color:#0f0;background:rgba(0,0,0,.85);direction:ltr;text-align:left;white-space:pre-wrap;pointer-events:auto';
+    document.body.appendChild(box);
+    var lines = [];
+    function log(t) { lines.push(t); if (lines.length > 60) lines.shift(); box.textContent = lines.join('\n'); }
+    function desc(el) {
+      var cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      return (el.tagName || '').toLowerCase() + '.' + String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className).slice(0, 40) + ' pos=' + cs.position + ' z=' + cs.zIndex + ' rect=' + Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' disp=' + cs.display + ' vis=' + cs.visibility + ' op=' + cs.opacity + ' tf=' + cs.transform.slice(0, 30) + ' parent=' + ((el.parentNode && el.parentNode.id) || (el.parentNode && el.parentNode.tagName) || '');
+    }
+    log('vdebug on. vh=' + innerHeight + ' tb=' + Math.round(($('vela-toolbar-fixed') || document.body).getBoundingClientRect().height));
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1 && n !== box && !box.contains(n)) { var c = n.className && n.className.baseVal === undefined ? String(n.className) : ''; if (/canvas/i.test(n.tagName)) return; log('+ ' + desc(n)); } }); });
+    }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('pointerup', function () {
+      setTimeout(function () {
+        var f = $('v-follow'), w = $('vela-host-wrap'), h = $('vela-host');
+        log('scroll follow=' + (f && f.scrollTop) + ' wrap=' + (w && w.scrollTop) + ' host=' + (h && h.scrollTop) + ' doc=' + (document.scrollingElement && document.scrollingElement.scrollTop) + ' drawer=' + getComputedStyle($('vela-drawer')).visibility);
+      }, 600);
+    }, true);
   })();
   $('vela-fs').addEventListener('click', function (e) { e.stopPropagation(); velaFull(); });
   function closeFollow() {
