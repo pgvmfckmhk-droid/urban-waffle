@@ -11802,10 +11802,14 @@ window.addEventListener('pageshow', function (e) {
     }
     list.forEach(function (it, i) {
       var t = el('button', 'sh-t'); t.type = 'button'; t.setAttribute('aria-label', it.title);
-      var art = el('span', 'sh-a', storyArt(it.seed, 3, 5));
+      /* كان يرسم دايماً شكل هندسي زخرفي (storyArt) كخلفية، وبعدين يحط الفيديو الحقيقي فوقه إذا موجود —
+         فلين ما يرسم المتصفح فريم الفيديو فعلياً (يأخذ لحظة)، يبين الشكل الزخرفي تحته، وكأنه محتوى وهمي
+         باقي. نفس الخلل اللي صلحناه بصف "Short SYW" الرئيسي، بس بمكان ثاني (شبكة الشورتات بالملف الشخصي).
+         نرسم الشكل الزخرفي بس لما ماكو فيديو حقيقي أصلاً، مو دايماً. */
+      var art = el('span', 'sh-a', it.url ? '' : storyArt(it.seed, 3, 5));
       if (it.url) {
-        /* preload="metadata" لوحده كثير مرات ما يكفي يرسم فريم فعلي من الفيديو (يضل يبين خلفية الشكل الهندسي
-           اللي وراه فاضي بدون صورة)، فنجبر المتصفح يحمّل فريم ويرسمه بدون ما يشغّل الفيديو فعلياً. */
+        /* preload="metadata" لوحده كثير مرات ما يكفي يرسم فريم فعلي من الفيديو (يضل يبين خلفية فاضية
+           لين يوصل الفريم)، فنجبر المتصفح يحمّل فريم ويرسمه بدون ما يشغّل الفيديو فعلياً. */
         var v = document.createElement('video'); v.src = it.url + '#t=0.1'; v.muted = true; v.preload = 'metadata'; v.playsInline = true; v.setAttribute('playsinline', '');
         v.addEventListener('loadeddata', function () { try { v.currentTime = 0.1; } catch (e) {} });
         art.appendChild(v);
@@ -14926,6 +14930,9 @@ window.addEventListener('pageshow', function (e) {
     try { localStorage.removeItem('yw-registered'); } catch (e) {}
     for (var k in defaults) state[k] = defaults[k];
     ACCT_GEN++;
+    /* نفس تصفير المتابعين/المحظورين/العناصر المخفية اللي نسويه عند تبديل حساب بدون خروج، عشان ما يصير
+       تسريب حالة (مين متابع، مين محظور، شو مخفي) من حساب لحساب ثاني بنفس الجهاز. */
+    FOL = {}; BLK = []; HID_SET = {};
     myPosts = []; myFeed = []; MY_SH.length = 0; myVideos.length = 0;
     try { renderMyTiles(); } catch (e) {}
     try { renderMyShorts(); } catch (e) {}
@@ -15246,6 +15253,13 @@ window.addEventListener('pageshow', function (e) {
            غير كذا لو فشل تحميل الحساب الجديد (ولو لمرة وحدة) تضل منشورات الحساب الأول ظاهرة عند الثاني.
            ونزيد ACCT_GEN عشان أي رد شبكة متأخر من طلب الحساب القديم (سباق توقيت) ينترفض ويتجاهل. */
         myPosts = []; myFeed = []; MY_SH.length = 0; myVideos.length = 0;
+        /* أهم خلل اكتشفناه: كان الاسم/الصورة الشخصية/الغلاف وكل بيانات الحساب القديم تضل محفوظة بالذاكرة
+           (state) ولا تتصفّر عند تبديل الحساب بنفس الجهاز بدون إعادة تحميل الصفحة، فيطلع لك غلاف أو اسم
+           حساب ثاني لين تجيك بيانات حسابك الجديد من السيرفر (ولو تأخرت لحظة، أو فشل تحميلها، تضل بيانات
+           الحساب الأول ظاهرة). نصفّر كل بيانات الحساب المحلية فوراً، زي بالضبط ما نسوي بتسجيل الخروج. */
+        for (var __k in defaults) state[__k] = defaults[__k];
+        FOL = {}; BLK = []; HID_SET = {};
+        try { render(); } catch (e) {}
         try { renderMyTiles(); } catch (e) {}
         try { renderMyShorts(); } catch (e) {}
         try { renderMyVideos(); } catch (e) {}
@@ -15256,11 +15270,12 @@ window.addEventListener('pageshow', function (e) {
           state.name = r.data.name || state.name;
           state.user = r.data.username || state.user;
           state.verified = !!r.data.verified;
-          /* لو الصورتين عندنا محلياً فاضيتين (أول دخول على جهاز جديد، أو تلف/امتلأ تخزين المتصفح)
-             نرجّعهم من قاعدة البيانات - هذا يصلّح اختفاء صورة الملف/الغلاف عند صاحب الحساب نفسه
-             حتى لو انحذف أو تعطّب المخزون المحلي، بدل ما يضلوا فاضيين للأبد. */
-          if (!state.avatar && r.data.avatar_url) state.avatar = r.data.avatar_url;
-          if (!state.cover && r.data.cover_url) state.cover = r.data.cover_url;
+          /* قاعدة البيانات هي المرجع الصحيح دايماً للصورة الشخصية والغلاف، مو التخزين المحلي. قبل كان الكود
+             ياخذ قيمة قاعدة البيانات بس إذا التخزين المحلي فاضي، وهذا بالذات كان يسبب تسريب صورة/غلاف حساب
+             على حساب ثاني بنفس الجهاز (يضل محفوظ بالذاكرة من حساب قبله ومايتحدث). نفضّل قيمة السيرفر دايماً
+             لما تكون موجودة، ونرجع للمحلي بس إذا ماكو شي بقاعدة البيانات أصلاً. */
+          state.avatar = r.data.avatar_url || state.avatar;
+          state.cover = r.data.cover_url || state.cover;
           try { render(); renderAll(true); } catch (e) {}
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
