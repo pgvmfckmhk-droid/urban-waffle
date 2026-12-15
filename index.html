@@ -6707,11 +6707,6 @@ window.addEventListener('pageshow', function (e) {
         if (sGen !== XGRID_GEN) return;
         items.filter(function (x) { return !itBlocked(x, 's'); }).filter(matches).forEach(function (it) { if (it.id && XSEEN_SHORTS_ROW[it.id]) return; if (it.id) XSEEN_SHORTS_ROW[it.id] = true; curShorts.push(it); row.appendChild(shortCard(it, curShorts.length - 1)); });
         finishEmpty();
-        /* لو كان عارض Short SYW المدمج اتعمل له embed قبل ما توصل الشورتات الحقيقية (مثلاً أول ما يفتح
-           المستخدم تبويب "عالمك" ولسا الطلب جاري)، نحدّثه الآن بعد ما وصلت، عشان ما يضل فاضي/أسود.
-           نستدعي openShv مباشرة (مو sywEmbed) لأن curShorts نفس الكائن (مرجع) اللي سبق تعمّد له embed،
-           فشرط sywEmbed (shvItems === curShorts) بيصير صحيح دايماً هنا ويمنع أي تحديث. */
-        if (sywTab === 'shorts' && shvEl.classList.contains('emb') && !shvEl.hidden) openShv(curShorts, 0, true);
       }, query ? raw : null);
       fetchExploreRows('video', query ? 30 : 10, function (items) {
         if (vGen !== XGRID_GEN) return;
