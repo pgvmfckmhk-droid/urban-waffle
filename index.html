@@ -388,6 +388,7 @@ button { -webkit-tap-highlight-color: transparent; }
   margin-top: 18px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  align-items: center;
 }
 .stat {
   position: relative;
@@ -403,7 +404,10 @@ button { -webkit-tap-highlight-color: transparent; }
   cursor: pointer;
 }
 .stat + .stat::before { content: none; display: none; }
-.stats { grid-template-columns: 1fr 1fr 1fr; }
+.stats { grid-template-columns: 1fr 1fr 1fr auto auto; }
+.stat-sep { width: 1px; height: 28px; background: var(--hair); margin: 0 4px; justify-self: center; }
+.stats .stat-mail { color: var(--fg); padding: 8px; }
+.stats .stat-mail .msgico { width: 20px; height: 20px; }
 .upf-st { grid-template-columns: 1fr 1fr 1fr; }
 .gs { position: relative; margin-inline-start: auto; margin-inline-end: -4px; width: 100px; height: 48px; flex: none; touch-action: none; }
 .gs[hidden] { display: none; }
@@ -868,7 +872,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .tile.mine img, .tile.mine video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .tile.mine .tb { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; width: 22px; height: 22px; color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.5)); }
 .vthumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.m-av img, .t-av img, .pkav img, .zaj-av img, .nc-av img, .vdp-av img, .vav img, .pav img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.m-av img, .t-av img, .pkav img, .zaj-av img, .nc-av img, .vdp-av img, .vav img, .pav img, .shv-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mng { position: absolute; inset: 0; z-index: 36; display: flex; align-items: flex-end; background: rgba(0,0,0,0.5); animation: zin 0.2s ease; }
 .mng[hidden] { display: none; }
 .mng-sheet { width: 100%; background: var(--surface); color: var(--fg); border-radius: 28px 28px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; display: grid; gap: 4px; }
@@ -2051,7 +2055,7 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .n-row.un { background: var(--surface-2); }
 .n-row.un::before { content: ""; position: absolute; inset-inline-start: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 3px; background: var(--orange); }
 .n-av { position: relative; width: 46px; height: 46px; border-radius: 16px; background: var(--surface-2); box-shadow: 0 0 0 1px var(--hair); }
-.n-av > svg, .n-av > .n-art { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 16px; overflow: hidden; display: block; }
+.n-av > svg, .n-av > .n-art, .n-av > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 16px; overflow: hidden; display: block; object-fit: cover; }
 .n-av > .n-art svg { width: 100%; height: 100%; display: block; }
 .n-gl { position: absolute; z-index: 1; inset-inline-end: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; background: var(--orange); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg); }
 .n-gl svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -4014,6 +4018,8 @@ body.sp-off #v-spot { display: none !important; }
           <button class="stat" data-panel="following" aria-haspopup="dialog"><span class="num" id="o-following">0</span><span class="lbl">مشترك</span></button>
           <button class="stat" data-panel="followers" aria-haspopup="dialog"><span class="num" id="o-followers">0</span><span class="lbl">مشتركين</span></button>
           <button class="stat" data-panel="inter" aria-haspopup="dialog"><span class="num" id="o-inter">0</span><span class="lbl">التفاعلات</span></button>
+          <span class="stat-sep" aria-hidden="true"></span>
+          <button class="vela-tb-btn stat-mail" id="msg-open" type="button" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span><span class="mbadge" id="msg-badge" hidden>0</span></button>
         </div>
         <p class="bio" id="o-bio"></p>
 
@@ -4198,7 +4204,6 @@ body.sp-off #v-spot { display: none !important; }
     <button class="vela-tb-btn" id="vela-tb-chart" type="button" aria-label="الرسم">
       <svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
     </button>
-    <button class="vela-tb-btn" id="msg-open" type="button" aria-label="البريد الزاجل"><span class="msgico" aria-hidden="true"></span><span class="mbadge" id="msg-badge" hidden>0</span></button>
     <button class="vela-tb-btn" id="vela-tb-menu" type="button" aria-label="القائمة">☰</button>
   </nav>
 
