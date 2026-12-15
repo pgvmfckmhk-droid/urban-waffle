@@ -5879,6 +5879,8 @@ window.addEventListener('pageshow', function (e) {
     var uid = window.authUser.id;
     loadRealStoriesFor(uid, function (stories) {
       if (!window.authUser || window.authUser.id !== uid) return;
+      try { $('avatar').setAttribute('data-ring', uid); } catch (e) {}
+      RING_AT[uid] = 0;
       myQ = stories.map(function (s) { return { id: s.id, type: s.type, url: s.url, t: s.t, realAud: s.audience, aud: { mode: s.audience === 'followers' ? 'some' : 'all', groups: s.audience === 'followers' ? ['المتابعين فقط'] : [], ids: [] } }; });
       try { paintQ(); } catch (e) {}
       try { ringPaint(); } catch (e) {}
@@ -5909,8 +5911,8 @@ window.addEventListener('pageshow', function (e) {
     var me = window.authUser && window.authUser.id, now = Date.now();
     [].forEach.call(document.querySelectorAll('[data-ring]'), function (el) {
       var u = el.getAttribute('data-ring'), st;
-      if (me && u === me) st = myQ.length ? 'new' : '';
-      else { st = RING[u]; if (st === undefined || now - (RING_AT[u] || 0) > 60000) ringWant(u); }
+      st = RING[u]; if (st === undefined || now - (RING_AT[u] || 0) > 60000) ringWant(u);
+      if (me && u === me && !myQ.length) st = '';
       el.classList.toggle('rg-new', st === 'new'); el.classList.toggle('rg-seen', st === 'seen');
     });
   }
@@ -6095,7 +6097,7 @@ window.addEventListener('pageshow', function (e) {
       if (q.items[qs]) { media.appendChild(mediaEl(q.items[qs], false)); markStorySeen(q.items[qs].id, q.otherId); }
     } else if (q.q) {
       media.innerHTML = '';
-      if (myQ[qs]) media.appendChild(mediaEl(myQ[qs], false));
+      if (myQ[qs]) { media.appendChild(mediaEl(myQ[qs], false)); if (myQ[qs].id && window.authUser) markStorySeen(myQ[qs].id, window.authUser.id); }
     } else if (q.me && qs < myStories.length) {
       media.innerHTML = '';
       media.appendChild(mediaEl(myStories[qs], false));
