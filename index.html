@@ -8237,7 +8237,7 @@ window.addEventListener('pageshow', function (e) {
     var tw = document.querySelector('.t-who'), ph = null;
     if (!isCh && !c.me && !c.g && !c.real) { ph = c.h || null; if (!ph) for (var pk = 0; pk < POOL.length; pk++) if (POOL[pk][0] === c.n) { ph = POOL[pk][1]; break; } if (ph && !personByHandle(ph)) ph = null; }
     tw.classList.toggle('lk', !!ph || (!!c.real && !isCh));
-    if (c.real && !isCh) tw.onclick = function () { openRealProfile(c); };
+    if (c.real && !isCh) tw.onclick = function () { openRealProfile(c, true); };
     else tw.onclick = ph ? function () { var h = ph; upfRet = c; closeMsgs(); closeAllSp(); openUpf(h); } : null;
     if (isCh) { tw.classList.add('lk'); tw.onclick = function () { openChInfo(c); }; tw.setAttribute('role', 'button'); tw.setAttribute('aria-label', 'معلومات القناة'); }
     if (c.g) { tw.classList.add('lk'); tw.onclick = function () { openGrpInfo(c); }; tw.setAttribute('role', 'button'); tw.setAttribute('aria-label', 'أعضاء المجموعة'); }
@@ -13980,11 +13980,14 @@ window.addEventListener('pageshow', function (e) {
     var s = el('section', 'st-sec'); s.appendChild(el('h3')).textContent = title;
     var c = el('div', 'st-card'); nodes.forEach(function (n) { c.appendChild(n); }); s.appendChild(c); return s;
   }
-  function openRealProfile(c) {
-    upfRet = c; closeMsgs(); closeAllSp();
+  /* [إصلاح] قبل: أي بروفايل ينفتح كان يحفظ نفسه كـ"مكان الرجوع"، فزر الرجوع بالبروفايل يفتح لك محادثة مع الشخص
+     بدل ما يرجعك مكانك. الحين يرجّعك للمحادثة بس إذا فعلاً فتحت البروفايل من داخل المحادثة. */
+  function openRealProfile(c, fromThread) {
+    upfRet = fromThread ? c : null; closeMsgs(); closeAllSp();
     if (!panel.hidden) closePanel();
     upfEl.style.bottom = document.querySelector('.tabbar').offsetHeight + 'px';
     upfStack.push({ real: c, mode: 'profile' });
+    if (upfRetShvNext) { upfRetShv = upfRetShvNext; upfRetShvNext = null; }
     upfEl.hidden = false; upfRender();
   }
   function openRealProfileById(uid) {
@@ -15378,12 +15381,14 @@ window.addEventListener('pageshow', function (e) {
     upfStack.push({ h: h, mode: 'profile' });
     upfEl.hidden = false; upfRender();
   }
-  var upfRet = null;
-  function closeUpf() { upfRet = null; upfRetLive = null; upfStack = []; upfEl.hidden = true; if (!usrEl.hidden) usrRender(); }
+  var upfRet = null, upfRetShv = null, upfRetShvNext = null;
+  function closeUpf() { upfRet = null; upfRetLive = null; upfRetShv = null; upfStack = []; upfEl.hidden = true; if (!usrEl.hidden) usrRender(); }
   $('upf-back').addEventListener('click', function () {
     upfStack.pop();
     if (upfStack.length) { upfRender(); return; }
-    var r = upfRet, rl = upfRetLive; closeUpf();
+    var r = upfRet, rl = upfRetLive, rs = upfRetShv; closeUpf();
+    /* [جديد] لو جيت للبروفايل من شورت، الرجوع يرجّعك لنفس الشورت */
+    if (rs && !r && !rl) { openShv(rs.items, rs.idx); return; }
     if (r) { pinPass = true; openMsgs(); openThread(r); }
     else if (rl) { var _ok = rl.mine ? !!myLive : !!LIVE[rl.h]; if (_ok) openLive(rl.mine ? null : rl.h, !!rl.mine); else toast('انتهى البث'); }
   });
@@ -15881,13 +15886,14 @@ window.addEventListener('pageshow', function (e) {
     return out;
   }
   function openAuthor(handle, uid) {
+    var _rs = (!shvEl.hidden && !shvEl.classList.contains('emb') && shvItems.length) ? { items: shvItems, idx: shvIdx() } : null;
     closeShs(); closeShv(); closeVdp(); closeShc(); closePvw(); if (!msgsEl.hidden) closeMsgs();
     /* openUpf/personByHandle نظام قديم (تجريبي) كان يفترض إن كل حساب موجود داخل قائمة POOL وهمية محلية —
        هذي القائمة فاضية دايماً الحين (ما فيها حسابات حقيقية)، يعني personByHandle ترجع null على طول لأي
        حساب حقيقي، و openUpf ما تسوي شي (تطلع بدون ما تفتح أي بروفايل). لو عندنا uid حقيقي (حساب من قاعدة
        البيانات)، نفتح البروفايل الحقيقي مباشرة بدل الاعتماد على القائمة الوهمية الميتة. */
-    if (uid && sb) { openRealProfileById(uid); return; }
-    openUpf(handle);
+    if (uid && sb) { openRealProfileById(uid); } else openUpf(handle);
+    upfRetShvNext = _rs; setTimeout(function () { upfRetShvNext = null; }, 6000);
   }
   var pvwEl = $('pvw'), pvwAtt = null, pvwPaint = null;
   function openPvw(a) {
@@ -16757,6 +16763,92 @@ window.addEventListener('pageshow', function (e) {
   $('syw-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { e.stopPropagation(); sywSet(b.getAttribute('data-t')); } });
   $('syw-sr').addEventListener('click', function () { sywSet('explore'); $('q').focus({ preventScroll: true }); });
   sywSet('shorts');
+  /* ---------- [جديد] زر الرجوع: يرجّعك للشاشة اللي جيت منها ----------
+     كل شاشة تنفتح (بروفايل، رسائل، فيديو، تعليقات، إعدادات...) وكل تنقّل بين الصفحات الرئيسية
+     يتسجّل بسجل المتصفح. زر الرجوع (أو سحب الرجوع بالآيفون) يقفل آخر شاشة انفتحت بنفس زر
+     الإغلاق حقها، أو يرجّعك للصفحة اللي كنت فيها قبل. */
+  (function () {
+    if (!window.history || !history.pushState) return;
+    function vis(id) { var e = document.getElementById(id); return !!(e && !e.hidden && e.isConnected); }
+    function btn(id) { return function () { var b = document.getElementById(id); if (b) b.click(); }; }
+    var LAYERS = [
+      { k: 'msgs', open: function () { return vis('msgs'); }, back: btn('m-close') },
+      { k: 'thread', open: function () { return vis('msgs') && vis('m-thread'); }, back: btn('t-back') },
+      { k: 'notes', open: function () { return vis('msgs') && vis('m-notes'); }, back: btn('n-back') },
+      { k: 'upf', open: function () { return vis('upf'); }, back: btn('upf-back') },
+      { k: 'usr', open: function () { return vis('usr'); }, back: btn('usr-back') },
+      { k: 'vdp', open: function () { return vis('vdp'); }, back: btn('vdp-back') },
+      { k: 'shv', open: function () { return vis('shv') && !shvEl.classList.contains('emb'); }, back: btn('shv-back') },
+      { k: 'shc', open: function () { return vis('shc'); }, back: btn('shc-x') },
+      { k: 'shs', open: function () { return vis('shs'); }, back: btn('shs-x') },
+      { k: 'pvw', open: function () { return vis('pvw'); }, back: btn('pvw-back') },
+      { k: 'story', open: function () { return vis('story'); }, back: function () { closeStory(); } },
+      { k: 'lv', open: function () { return vis('lv'); }, back: btn('lv-back') },
+      { k: 'st', open: function () { return vis('st'); }, back: btn('st-x') },
+      { k: 'pf', open: function () { return vis('pf'); }, back: btn('pf-x') },
+      { k: 'mv', open: function () { return document.body.classList.contains('mvo') && !!document.getElementById('mv-x'); }, back: btn('mv-x') },
+      { k: 'tpv', open: function () { return vis('tpv'); }, back: btn('tpv-x') },
+      { k: 'mview', open: function () { return vis('mview'); }, back: btn('mview-x') },
+      { k: 'rpg', open: function () { return vis('rpg'); }, back: btn('rpg-x') },
+      { k: 'snp', open: function () { return vis('snp'); }, back: btn('snp-x') },
+      { k: 'cam', open: function () { return vis('cam'); }, back: btn('cam-x') },
+      { k: 'pre', open: function () { return vis('pre'); }, back: btn('pre-x') },
+      { k: 'pe', open: function () { return vis('pe'); }, back: btn('pe-x') },
+      { k: 'tx', open: function () { return vis('tx'); }, back: btn('tx-x') },
+      { k: 'cmp', open: function () { return vis('cmp'); }, back: btn('cmp-x') },
+      { k: 'zaj', open: function () { return vis('zaj'); }, back: function () { closeZaj(); } },
+      { k: 'nbp', open: function () { return vis('nbp'); }, back: btn('nbp-back') },
+      { k: 'panel', open: function () { return vis('panel'); }, back: function () { closePanel(); } },
+      { k: 'sheet', open: function () { return vis('sheet'); }, back: function () { closeSheet(); } },
+      { k: 'mng', open: function () { return vis('mng'); }, back: function () { closeMng(); } }
+    ];
+    var BY = {}; LAYERS.forEach(function (L) { BY[L.k] = L; });
+    var stack = [], ignore = 0, busy = false, lastPage = currentPage, rafId = 0, tabT = 0, tabSeen = null;
+    function isOpen(k) { try { return BY[k].open(); } catch (e) { return false; } }
+    function push(entry) { stack.push(entry); try { history.pushState({ yw: stack.length }, ''); } catch (e) {} }
+    function sync() {
+      rafId = 0; if (busy) return;
+      /* شاشات انقفلت من أزرارها: نشيل سجلها عشان الرجوع ما يمر عليها */
+      var n = 0;
+      while (stack.length && stack[stack.length - 1].k && !isOpen(stack[stack.length - 1].k)) { stack.pop(); n++; }
+      stack.forEach(function (e) { if (e.k && !isOpen(e.k)) e.k = null; });
+      if (n) { ignore++; try { history.go(-n); } catch (e) { ignore--; } }
+      /* تنقّل بين الصفحات الرئيسية: نسجّله بس بعد ما تستقر الصفحة (السحب يمر على صفحات بالطريق) */
+      if (currentPage !== tabSeen) {
+        tabSeen = currentPage; clearTimeout(tabT);
+        tabT = setTimeout(function () {
+          if (busy || currentPage !== tabSeen || currentPage === lastPage) return;
+          if (lastPage) push({ tab: lastPage }); lastPage = currentPage;
+        }, 600);
+      }
+      /* شاشات جديدة انفتحت */
+      LAYERS.forEach(function (L) {
+        if (!isOpen(L.k)) return;
+        for (var i = 0; i < stack.length; i++) if (stack[i].k === L.k) return;
+        push({ k: L.k });
+      });
+    }
+    function schedule() { if (!rafId) rafId = requestAnimationFrame(sync); }
+    try { history.replaceState({ yw: 0 }, ''); } catch (e) {}
+    new MutationObserver(schedule).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'aria-current'] });
+    window.addEventListener('popstate', function () {
+      if (ignore > 0) { ignore--; return; }
+      var top = stack.pop(); if (!top) return;
+      if (!top.k && !top.tab) { if (stack.length) { try { history.back(); } catch (e) {} } return; }
+      busy = true;
+      try {
+        if (top.tab) { show(top.tab); lastPage = top.tab; }
+        else { BY[top.k].back(); }
+      } catch (e) {}
+      setTimeout(function () {
+        busy = false; tabSeen = currentPage;
+        /* الشاشة لسا مفتوحة (مثلاً رجعنا من بروفايل لبروفايل قبله): نرجّع لها سجل عشان الرجوع الجاي يشتغل */
+        if (top.k && isOpen(top.k)) push({ k: top.k });
+        lastPage = currentPage;
+        schedule();
+      }, top.tab ? 900 : 350);
+    });
+  })();
 
   var stripBtns = [].slice.call(document.querySelectorAll('.strip button'));
   stripBtns.forEach(function (b) {
