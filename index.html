@@ -1973,6 +1973,19 @@ body.trading-mode #v-info, body.trading-mode #v-home { visibility: hidden; }
 .vela-host-wrap { flex: 1; min-height: 0; position: relative; transform: translateZ(0); -webkit-transform: translateZ(0); }
 .vela-host { position: absolute; inset: 0; background: var(--surface); overflow: visible; }
 .vela-host.vela-hidden { visibility: hidden; }
+/* [ألوان] كل أشرطة وقوائم Vela بنفس ألوان موقعنا (داكن وفاتح)، وبدون فواصل بينها وبين شريطنا السفلي */
+#vela-host, #vela-host * {
+  --vela-bg: var(--bg) !important;
+  --vela-surface: var(--bg) !important;
+  --vela-surface-sunken: var(--bg) !important;
+  --vela-surface-elev: var(--surface) !important;
+  --vela-surface-overlay: var(--surface) !important;
+  --vela-border: var(--hair) !important;
+  --vela-border-soft: var(--hair) !important;
+  --vela-border-faint: transparent !important;
+  --vela-accent: var(--orange) !important;
+}
+.vela-host { background: var(--bg) !important; }
 /* احتياط: أي عنصر شريط أدوات/رسم تحطه مكتبة Vela نفسها جوا هذا الصندوق بالذات نجبره يبين،
    حتى لو كان فيه تعارض ألوان أو شفافية يخليه مختفي بدون ما نلاحظ. هذا ما يأثر على أي شي
    ثاني بالموقع لأنه محصور فقط جوا #vela-host اللي ما نحط فيه إحنا أي عنصر من تصميمنا. */
@@ -1981,7 +1994,7 @@ body.trading-mode #v-info, body.trading-mode #v-home { visibility: hidden; }
   visibility: visible !important;
 }
 /* شريط المنصة السفلي — يحل محل شريط تنقل التطبيق وانت بصفحة عالمك */
-.vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--hair); position: relative; z-index: 11; touch-action: pan-y; }
+.vela-toolbar-fixed { display: none; align-items: center; gap: 6px; padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 0; position: relative; z-index: 11; touch-action: pan-y; }
 body.trading-mode .tabbar { display: none; }
 body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-tb-sep { flex: 1; }
@@ -17101,21 +17114,36 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   var VelaWorkspaceCtor = null, BinanceProviderCtor = null;
   /* نبني الشارت بالثيم الحالي لموقعنا (داكن/فاتح)، ونحاول نحفظ حالته (الرمز، الإطار الزمني،
      الرسومات...) ونرجعها بعد كل إعادة بناء - حتى تبديل الثيم ما يفقد شغل المستخدم. */
+  /* [ألوان] ثيم Vela الداكن بنفس ألوان موقعنا بدل لونه الأزرق الرمادي (#151619). المكتبة تقبل كائن ثيم بدل 'dark'. */
+  var VELA_DARK = { background: '#0B0B0C', textColor: '#b2b5be', gridColor: '#18181B', borderColor: '#232327', upColor: '#089981', downColor: '#F23645', fontFamily: 'system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif' };
+  var VELA_OLD = { '#151619': VELA_DARK.background, '#20222c': VELA_DARK.gridColor, '#2a2b30': VELA_DARK.borderColor };
+  /* الحالة المحفوظة (persist) ممكن تحمل ألوان Vela القديمة، فنبدلها بألواننا */
+  function velaRecolor() {
+    var ws = window.__velaWorkspace; if (!ws || !velaIsDark() || typeof ws.getState !== 'function' || typeof ws.applyState !== 'function') return;
+    try {
+      var st = JSON.stringify(ws.getState()), out = st;
+      Object.keys(VELA_OLD).forEach(function (k) { out = out.split(k).join(VELA_OLD[k]).split(k.toUpperCase()).join(VELA_OLD[k]); });
+      if (out !== st) ws.applyState(JSON.parse(out));
+    } catch (e) {}
+  }
   function velaBuild(savedState) {
     if (!host || !VelaWorkspaceCtor || !BinanceProviderCtor) return;
     host.innerHTML = '';
-    window.__velaWorkspace = new VelaWorkspaceCtor(host, {
+    var opts = {
       layout: false,
       drawingToolbar: true,
       drawings: true,
       symbol: 'BTCUSDT',
       timeframe: '5',
-      theme: velaIsDark() ? 'dark' : 'light',
+      theme: velaIsDark() ? VELA_DARK : 'light',
       locale: 'ar',
       live: true,
       providers: { binance: function () { return new BinanceProviderCtor(); } },
       persist: true
-    });
+    };
+    try { window.__velaWorkspace = new VelaWorkspaceCtor(host, opts); }
+    catch (e) { host.innerHTML = ''; opts.theme = velaIsDark() ? 'dark' : 'light'; window.__velaWorkspace = new VelaWorkspaceCtor(host, opts); }
+    setTimeout(velaRecolor, 400); setTimeout(velaRecolor, 1500);
     if (savedState && window.__velaWorkspace && typeof window.__velaWorkspace.applyState === 'function') {
       try { window.__velaWorkspace.applyState(savedState); } catch (e) {}
     }
