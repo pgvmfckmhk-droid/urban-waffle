@@ -3015,6 +3015,12 @@ body.mvo .shc, body.mvo .shs { z-index: 97; }
 .sh-up { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); background: none; border: 1.5px dashed var(--divider); border-radius: 18px; font-size: 12.5px; }
 .sh-up svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .shv-it .art video.shv-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* [إصلاح] في Safari بالآيفون، أول فيديو يشتغل تلقائياً ينرسم فوق العناصر اللي فوقه (الاسم، المشاهدات، زر الإضافة)
+   متجاهلاً z-index — وما يبقى ظاهر إلا العناصر اللي عليها filter. نخلي الفيديو بطبقة تحت، ونرفع عناصر
+   الواجهة لطبقة رسم مستقلة فوقه، فتظهر دايماً بكل الشورتات. */
+.shv-it .art { z-index: 0; }
+.shv-it .art video.shv-vid { z-index: 0; }
+.shv-info, .shv-rail, .shv-more { -webkit-transform: translateZ(0); transform: translateZ(0); will-change: transform; }
 .upf-tabs .strip { margin-top: 14px; }
 .shv-rb { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .shv-rb svg { filter: drop-shadow(0 1px 4px rgba(0,0,0,.55)); }
