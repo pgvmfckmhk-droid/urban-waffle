@@ -2029,6 +2029,9 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-more-wrap { position: relative; }
 .vela-more-menu { display: none; position: absolute; top: 40px; left: 0; min-width: 170px; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-m); box-shadow: var(--shadow); z-index: 6; overflow: hidden; }
 .vela-more-menu.open { display: block; }
+.vela-list-menu { left: auto; right: 0; min-width: 220px; max-height: 60vh; overflow-y: auto; }
+.vela-list-menu button.on { color: var(--orange); font-weight: 700; }
+.vela-list-menu button.danger { color: var(--vela-down, #F23645); }
 .vela-more-menu button { display: block; width: 100%; text-align: right; appearance: none; border: 0; background: none; color: var(--fg); font-size: 13px; font-family: var(--font-body); padding: 11px 14px; cursor: pointer; }
 .vela-more-menu button:not(:last-child) { border-bottom: 1px solid var(--hair); }
 .vela-more-menu button:active { background: var(--surface-2); }
@@ -17305,6 +17308,21 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     });
   } catch (e) {}
 
+  /* [جديد] أكثر من قائمة مراقبة (مثل TradingView): تنشئ قوائم، تبدّل بينها، تعيد تسميتها، تحذفها.
+     تنحفظ بجهازك. "قائمتي" هي القائمة الأساسية وفيها الرموز اللي كانت عندك. */
+  var WL_BASE = {}; WL.forEach(function (r) { WL_BASE[r.sym] = r; });
+  var WL_LISTS_KEY = 'yw_watchlists_v1', WLS = null;
+  function wlMeta(sym) { return WL_BASE[sym] || { sym: sym, label: sym, real: true, dp: null }; }
+  function wlSave() { try { localStorage.setItem(WL_LISTS_KEY, JSON.stringify(WLS)); } catch (e) {} }
+  try { WLS = JSON.parse(localStorage.getItem(WL_LISTS_KEY) || 'null'); } catch (e) { WLS = null; }
+  if (!WLS || !WLS.lists || !WLS.lists.length) WLS = { active: 'main', lists: [{ id: 'main', name: 'قائمتي', syms: WL.map(function (r) { return r.sym; }) }] };
+  function curList() { for (var i = 0; i < WLS.lists.length; i++) if (WLS.lists[i].id === WLS.active) return WLS.lists[i]; WLS.active = WLS.lists[0].id; return WLS.lists[0]; }
+  function wlLoadActive() {
+    WL = curList().syms.map(wlMeta);
+    var t = document.getElementById('vela-drawer-title'); if (t && t.firstChild) t.firstChild.nodeValue = curList().name + ' ';
+  }
+  wlLoadActive();
+
   function autoDp(price) {
     if (!price || price >= 100) return 2;
     if (price >= 1) return 4;
@@ -17316,6 +17334,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     var box = document.getElementById('vela-wl-rows');
     if (!box) return;
     box.innerHTML = '';
+    if (!WL.length) { var em = document.createElement('p'); em.className = 'vela-note'; em.style.padding = '28px 0'; em.textContent = 'القائمة فاضية. اضغط + فوق عشان تضيف رمز.'; box.appendChild(em); }
     WL.forEach(function (row) {
       var st = wlState[row.sym] || {};
       var up = (st.pct || 0) >= 0;
@@ -17327,6 +17346,14 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
         '<span class="vela-wl-px">' + (st.price != null ? velaFmt(st.price, dp) : '…') + '</span>' +
         '<span class="vela-wl-abs ' + (up ? 'up' : 'down') + '">' + (st.abs != null ? ((up ? '+' : '') + velaFmt(st.abs, dp)) : '') + '</span>' +
         '<span class="vela-wl-chg ' + (up ? 'up' : 'down') + '">' + (st.pct != null ? ((up ? '+' : '') + st.pct.toFixed(2) + '%') : '') + '</span>';
+      /* ضغطة مطوّلة على الرمز = حذفه من القائمة */
+      (function () {
+        var lp = 0, fired = false;
+        div.addEventListener('touchstart', function () { fired = false; lp = setTimeout(function () { fired = true; wlRemove(row.sym); }, 600); }, { passive: true });
+        ['touchend', 'touchmove', 'touchcancel'].forEach(function (ev) { div.addEventListener(ev, function () { clearTimeout(lp); }, { passive: true }); });
+        div.addEventListener('contextmenu', function (e) { e.preventDefault(); clearTimeout(lp); if (!fired) wlRemove(row.sym); fired = true; });
+        div.addEventListener('click', function (e) { if (fired) { e.stopImmediatePropagation(); fired = false; } }, true);
+      })();
       div.addEventListener('click', function () {
         if (!row.real) { velaToast('هذا الرمز تجريبي، ما له بيانات حقيقية بعد'); return; }
         obSym = row.sym;
@@ -17362,7 +17389,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   /* إضافة رمز كريبتو حقيقي من Binance لقائمة المراقبة — يُحفظ بالمتصفح ويرجع لك كل زيارة */
   function addToWatchlist(sym) {
     if (WL.some(function (r) { return r.sym === sym; })) { velaToast(sym + ' موجود بقائمتك أصلاً'); return; }
-    WL.push({ sym: sym, label: sym, real: true, dp: null });
+    WL.push(wlMeta(sym)); curList().syms.push(sym); wlSave();
     try {
       var cur = JSON.parse(localStorage.getItem(WL_EXTRA_KEY) || '[]');
       cur.push(sym);
@@ -17370,7 +17397,13 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     } catch (e) {}
     renderWatchlist();
     connectWatchlistSocket();
-    velaToast('تمت إضافة ' + sym + ' لقائمتك');
+    velaToast('تمت إضافة ' + sym + ' لـ' + curList().name);
+  }
+  function wlRemove(sym) {
+    if (!confirm('حذف ' + sym + ' من "' + curList().name + '"؟')) return;
+    var L = curList(); L.syms = L.syms.filter(function (x) { return x !== sym; }); wlSave();
+    wlLoadActive(); renderWatchlist(); connectWatchlistSocket();
+    velaToast('انحذف ' + sym);
   }
 
   /* محاكاة واضحة ومعلّمة "(تجريبي)" لكل رمز ما عندنا له مزوّد بيانات حقيقي بعد (فوركس/معادن/مؤشرات) */
@@ -17453,7 +17486,36 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     if (t) t.click();
   });
   var drawerTitle = document.getElementById('vela-drawer-title');
-  if (drawerTitle) drawerTitle.addEventListener('click', function () { velaToast('قريباً'); });
+  /* [جديد] قائمة القوائم: تبديل / قائمة جديدة / إعادة تسمية / حذف */
+  var listMenu = document.createElement('div'); listMenu.className = 'vela-more-menu vela-list-menu'; listMenu.id = 'vela-list-menu';
+  if (drawerTitle && drawerTitle.parentNode) { drawerTitle.parentNode.style.position = 'relative'; drawerTitle.parentNode.appendChild(listMenu); }
+  function listMenuBuild() {
+    listMenu.innerHTML = '';
+    function item(txt, fn, cls) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (cls) b.className = cls; b.addEventListener('click', function (e) { e.stopPropagation(); listMenu.classList.remove('open'); fn(); }); listMenu.appendChild(b); }
+    WLS.lists.forEach(function (L) {
+      item((L.id === WLS.active ? '✓ ' : '') + L.name + '  (' + L.syms.length + ')', function () { WLS.active = L.id; wlSave(); wlLoadActive(); renderWatchlist(); connectWatchlistSocket(); }, L.id === WLS.active ? 'on' : '');
+    });
+    item('+ قائمة جديدة', function () {
+      var nm = (prompt('اسم القائمة الجديدة', '') || '').trim().slice(0, 30); if (!nm) return;
+      var id = 'l' + Date.now(); WLS.lists.push({ id: id, name: nm, syms: [] }); WLS.active = id; wlSave(); wlLoadActive(); renderWatchlist(); connectWatchlistSocket();
+      velaToast('انضافت "' + nm + '". اضغط + عشان تضيف رموز');
+    });
+    item('إعادة تسمية "' + curList().name + '"', function () {
+      var nm = (prompt('الاسم الجديد', curList().name) || '').trim().slice(0, 30); if (!nm) return;
+      curList().name = nm; wlSave(); wlLoadActive();
+    });
+    if (WLS.lists.length > 1) item('حذف "' + curList().name + '"', function () {
+      if (!confirm('حذف القائمة "' + curList().name + '"؟')) return;
+      var id = WLS.active; WLS.lists = WLS.lists.filter(function (L) { return L.id !== id; }); WLS.active = WLS.lists[0].id; wlSave(); wlLoadActive(); renderWatchlist(); connectWatchlistSocket();
+    }, 'danger');
+  }
+  if (drawerTitle) drawerTitle.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var mm = document.getElementById('vela-more-menu'); if (mm) mm.classList.remove('open');
+    if (listMenu.classList.contains('open')) { listMenu.classList.remove('open'); return; }
+    listMenuBuild(); listMenu.classList.add('open');
+  });
+  document.addEventListener('click', function () { listMenu.classList.remove('open'); });
 
   /* ---------- 6) بحث عن رمز — نتائج كريبتو حقيقية فعلياً من Binance (أكثر من ٢٠٠٠ رمز حقيقي، بدون أي مفتاح)؛
      بحث Vela المدمج نفسه معزول بـ Shadow DOM وما فيه طريقة برمجية لفتحه، فهذي صفحتنا الخاصة بنتائج حقيقية فعلاً ---------- */
@@ -17569,7 +17631,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
           return pb - pa;
         });
       } else {
-        WL.sort(function (a, b) { return WL_DEFAULT_ORDER.indexOf(a.sym) - WL_DEFAULT_ORDER.indexOf(b.sym); });
+        var ord = curList().syms; WL.sort(function (a, b) { return ord.indexOf(a.sym) - ord.indexOf(b.sym); });
       }
       renderWatchlist();
       if (moreMenu) moreMenu.classList.remove('open');
