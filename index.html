@@ -1973,6 +1973,8 @@ body.trading-mode #v-info, body.trading-mode #v-home { visibility: hidden; }
 .vela-host-wrap { flex: 1; min-height: 0; position: relative; transform: translateZ(0); -webkit-transform: translateZ(0); }
 .vela-host { position: absolute; inset: 0; background: var(--surface); overflow: visible; }
 .vela-host.vela-hidden { visibility: hidden; }
+/* [إصلاح] وصفحة "قائمتي" مفتوحة، ما يطلع أي شي من Vela (حتى شريط أدواته) */
+#vela-host.vela-hidden, #vela-host.vela-hidden * { visibility: hidden !important; pointer-events: none !important; }
 /* [ألوان] كل أشرطة وقوائم Vela بنفس ألوان موقعنا (داكن وفاتح)، وبدون فواصل بينها وبين شريطنا السفلي */
 #vela-host, #vela-host * {
   --vela-bg: var(--bg) !important;
@@ -2012,7 +2014,7 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-tb-btn.active { color: var(--orange); background: var(--tint); }
 .vela-tb-btn .mbadge { position: absolute; top: 0; right: 0; transform: scale(.62); box-shadow: 0 0 0 2px var(--bg); }
 .vela-tb-btn .msgico { width: 19px; height: 19px; }
-/* صفحة كاملة يفتحها زر القائمة — المراقبة ودفتر الأوامر والبريد الزاجل، بدل الشارت كامل الشاشة */
+/* صفحة كاملة يفتحها زر القائمة — قائمة المراقبة، بدل الشارت كامل الشاشة */
 .vela-drawer { position: absolute; inset: 0; background: var(--surface); transform: translateY(calc(100% + 240px)); transition: transform .25s ease; z-index: 4; display: flex; flex-direction: column; touch-action: pan-y; }
 /* [إصلاح] "قائمتي" وهي مسكّرة مدفوعة أبعد تحت الشاشة (240px زيادة) فما تطل حتى لو الصفحة تزحلقت. (إخفاؤها بـ visibility يخرّب قوائم Vela) */
 .vela-drawer.open { transform: translateY(0); }
@@ -2042,21 +2044,11 @@ body.trading-mode .vela-toolbar-fixed { display: flex; }
 .vela-wl-chg { font-size: 12.5px; font-weight: 700; direction: ltr; unicode-bidi: isolate; text-align: left; }
 .vela-wl-chg.up, .vela-wl-abs.up { color: var(--vela-up); }
 .vela-wl-chg.down, .vela-wl-abs.down { color: var(--vela-down); }
-.vela-ob-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; direction: ltr; }
-.vela-ob-row { display: flex; position: relative; font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 4px; direction: ltr; unicode-bidi: isolate; }
-.vela-ob-row .px { flex: 1; text-align: left; position: relative; z-index: 1; }
-.vela-ob-row .sz { flex: 1; text-align: right; color: var(--muted); position: relative; z-index: 1; }
-.vela-ob-row.ask .px { color: var(--vela-down); }
-.vela-ob-row.bid .px { color: var(--vela-up); }
-.vela-ob-depth { position: absolute; inset: 0; z-index: 0; opacity: .12; right: 0; }
-.vela-ob-row.ask .vela-ob-depth { background: var(--vela-down); }
-.vela-ob-row.bid .vela-ob-depth { background: var(--vela-up); }
 .vela-note { margin: 4px 2px 0; font-size: 12px; color: var(--muted); text-align: center; }
 /* [إصلاح] "قائمتي": ما تتزحلق يمين/يسار (كانت تنزاح ويطلع فراغ)، والأعمدة موزعة على عرض الصفحة بالتساوي */
 .vela-drawer-body { overflow-x: hidden; overflow-x: clip; overscroll-behavior: contain; touch-action: pan-y; display: block !important; padding-left: 14px !important; padding-right: 14px !important; }
 .vela-drawer-body > * { width: auto !important; max-width: none; margin-left: 0 !important; margin-right: 0 !important; }
-.vela-ob-row { overflow: hidden; }
-.vela-panel, .vela-wl-row, .vela-wl-head, .vela-ob-row { min-width: 0; max-width: 100%; }
+.vela-panel, .vela-wl-row, .vela-wl-head { min-width: 0; max-width: 100%; }
 .vela-wl-head, .vela-wl-row { grid-template-columns: 1.35fr 1fr 1fr 0.9fr; column-gap: 4px; }
 .vela-wl-head span:not(:first-child), .vela-wl-px, .vela-wl-abs, .vela-wl-chg { text-align: center; }
 .vela-wl-row > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4182,12 +4174,6 @@ body.sp-off #v-spot { display: none !important; }
           <div class="vela-panel">
             <div class="vela-wl-head"><span>الرمز</span><span>الأخير</span><span>التغير</span><span>% التغير</span></div>
             <div id="vela-wl-rows"></div>
-          </div>
-          <div class="vela-panel">
-            <h3 class="vela-panel-title">دفتر الأوامر · <b id="vela-ob-sym">BTCUSDT</b></h3>
-            <div class="vela-ob-head"><span>السعر</span><span>الكمية</span></div>
-            <div id="vela-ob-asks"></div>
-            <div id="vela-ob-bids"></div>
           </div>
           <p class="vela-note" id="vela-note">BTCUSDT وETHUSDT حية فعلياً من Binance بدون أي مفتاح. باقي الرموز (فوركس/معادن/مؤشرات) لسا تجريبية لين يتوفر مزوّد بيانات حقيقي لها</p>
         </div>
@@ -17313,12 +17299,12 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
         '<span class="vela-wl-abs ' + (up ? 'up' : 'down') + '">' + (st.abs != null ? ((up ? '+' : '') + velaFmt(st.abs, dp)) : '') + '</span>' +
         '<span class="vela-wl-chg ' + (up ? 'up' : 'down') + '">' + (st.pct != null ? ((up ? '+' : '') + st.pct.toFixed(2) + '%') : '') + '</span>';
       div.addEventListener('click', function () {
-        if (!row.real) { velaToast('دفتر الأوامر غير متاح لهذا الرمز بعد — يحتاج مزوّد بيانات حقيقي'); return; }
+        if (!row.real) { velaToast('هذا الرمز تجريبي، ما له بيانات حقيقية بعد'); return; }
         obSym = row.sym;
-        var lbl = document.getElementById('vela-ob-sym');
-        if (lbl) lbl.textContent = obSym;
-        connectOrderBook(obSym);
         renderWatchlist();
+        /* نفتح الرمز على الشارت لو مكتبة Vela تدعم تبديل الرمز */
+        var ws = window.__velaWorkspace, fn = ws && ['setSymbol', 'changeSymbol', 'loadSymbol'].filter(function (k) { return typeof ws[k] === 'function'; })[0];
+        if (fn) { try { ws[fn](row.sym); if (typeof setDrawer === 'function') setDrawer(false); } catch (e) {} }
       });
       box.appendChild(div);
     });
@@ -17376,33 +17362,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     renderWatchlist();
   }, 4000);
 
-  /* ---------- 3) دفتر الأوامر — عمق سوق حي فعلياً من Binance ---------- */
-  var obWS = null;
-  function connectOrderBook(sym) {
-    try { if (obWS) obWS.close(); } catch (e) {}
-    try {
-      obWS = new WebSocket('wss://stream.binance.com:9443/ws/' + sym.toLowerCase() + '@depth20@100ms');
-      obWS.onmessage = function (ev) {
-        try { renderOrderBook(JSON.parse(ev.data)); } catch (e) {}
-      };
-    } catch (e) { obWS = null; }
-  }
-  function renderOrderBook(depth) {
-    var asksBox = document.getElementById('vela-ob-asks'), bidsBox = document.getElementById('vela-ob-bids');
-    if (!asksBox || !bidsBox || !depth) return;
-    var asks = (depth.asks || []).slice(0, 8).reverse(), bids = (depth.bids || []).slice(0, 8);
-    var maxQty = 0;
-    asks.concat(bids).forEach(function (l) { maxQty = Math.max(maxQty, parseFloat(l[1])); });
-    function rowHTML(level, cls) {
-      var px = parseFloat(level[0]), qty = parseFloat(level[1]);
-      var pct = maxQty ? Math.min(100, (qty / maxQty) * 100) : 0;
-      return '<div class="vela-ob-row ' + cls + '"><span class="vela-ob-depth" style="width:' + pct.toFixed(0) + '%"></span>' +
-        '<span class="px">' + velaFmt(px, px < 10 ? 4 : 2) + '</span><span class="sz">' + qty.toFixed(4) + '</span></div>';
-    }
-    asksBox.innerHTML = asks.map(function (l) { return rowHTML(l, 'ask'); }).join('');
-    bidsBox.innerHTML = bids.map(function (l) { return rowHTML(l, 'bid'); }).join('');
-  }
-  connectOrderBook(obSym);
+  /* [حذف] دفتر الأوامر انشال من الموقع بالكامل (كان يجي مباشرة من Binance، ما له أي شي بقاعدة البيانات) */
 
   /* ---------- 4) "وضع المنصة" (شريط التطبيق يختفي وشريط المنصة يظهر) يتحكم فيه الآن openFollow/closeFollow
      مباشرة (أعلى الملف) بدل مراقبة aria-current - عالمك صارت طبقة ثابتة مستقلة، مو صفحة بالسحب. ---------- */
