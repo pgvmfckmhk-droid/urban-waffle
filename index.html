@@ -6281,10 +6281,16 @@ window.addEventListener('pageshow', function (e) {
       if (!old._viewed) { old.view_count = row.view_count || 0; old.meta = fmtCount(old.view_count) + ' مشاهدة'; }
       if (!old._likeTouched) old.c.like = row.like_count || 0;
       old.c.cm = row.comment_count || 0;
+      old.mine = !!(window.authUser && row.user_id && row.user_id === window.authUser.id);
       return old;
     }
+    /* كنا نحط mine: false على طول لأي عنصر راجع من استكشاف/التغذية العامة، على افتراض إن السيرفر يستبعد
+       منشورات المستخدم نفسه (p_exclude_uid). لو السيرفر ما استبعدها لأي سبب (أو انضاف المنشور لقائمة
+       الكل بعد إعادة نشر/مشاركة)، كان يطلع زر "إضافة" على منشور المستخدم نفسه وهو صاحبه! نتحقق مباشرة
+       من user_id مقارنة بحساب المستخدم الحالي، بدل ما نعتمد بس على تصفية السيرفر. */
+    var isMine = !!(window.authUser && row.user_id && row.user_id === window.authUser.id);
     var it = {
-      real: true, id: row.id, uid: row.user_id, realKind: row.kind, kind: k, mine: false,
+      real: true, id: row.id, uid: row.user_id, realKind: row.kind, kind: k, mine: isMine,
       url: row.media_url || null, vtype: isVid ? 'video' : null,
       title: row.title || '', seed: hs,
       by: [row.author_name || row.author_username || 'مستخدم', row.author_username || '', 0],
@@ -6390,17 +6396,20 @@ window.addEventListener('pageshow', function (e) {
     return b;
   }
   function relCard(it) {
-    var b = el('button', 'vrel', '<span class="vr-th">' + storyArt(it.seed, 6, 3) + '<span class="vr-d"></span></span><span class="vr-tx"><span class="vr-t"></span><span class="vr-by"></span><span class="vr-m"></span></span>');
+    var b = el('button', 'vrel', '<span class="vr-th">' + storyArt(it.seed, 6, 3) + '<span class="vr-d"></span></span><span class="vr-tx"><span class="vr-t"></span><span class="vr-by"></span><span class="vr-m"><span class="vr-m-v"></span> · <span class="vr-m-ag"></span></span></span>');
     b.querySelector('.vr-d').textContent = it.dur;
     b.querySelector('.vr-t').textContent = it.title;
     var by = b.querySelector('.vr-by'); by.textContent = it.by[0]; if (isVer(it.by[1])) by.appendChild(vbEl());
-    b.querySelector('.vr-m').textContent = it.meta + ' · ' + it.age;
+    b.querySelector('.vr-m-v').textContent = it.meta;
+    b.querySelector('.vr-m-ag').textContent = it.age;
+    /* عدد المشاهدات هنا لازم يتحدّث لحظياً نفس أي مكان ثاني يعرض نفس الفيديو */
+    bindMetaEl(it, b.querySelector('.vr-m-v'), function (m) { return m; });
     b.addEventListener('click', function () { openVdp(it); });
     return b;
   }
   function videoCard(it) {
     var b = el('button', 'vcard', '<span class="vthumb">' + (it.real ? '' : storyArt(it.seed, 6, 3)) + '<span class="vdur"></span></span>' +
-      '<span class="vmeta"><span class="vav">' + (it.real ? SILHOUETTE : personAvatar(it.ai)) + '</span><span class="vtext"><span class="vtitle"></span><span class="vsub"></span></span></span>');
+      '<span class="vmeta"><span class="vav">' + (it.real ? SILHOUETTE : personAvatar(it.ai)) + '</span><span class="vtext"><span class="vtitle"></span><span class="vsub"><span class="vsub-a"></span> · <span class="vsub-m"></span> · <span class="vsub-ag"></span></span></span></span>');
     if (it.real && it.url) {
       var vv = document.createElement('video'); vv.src = it.url + '#t=0.1'; vv.muted = true; vv.preload = 'metadata'; vv.playsInline = true;
       b.querySelector('.vthumb').insertBefore(vv, b.querySelector('.vthumb').firstChild);
@@ -6409,7 +6418,11 @@ window.addEventListener('pageshow', function (e) {
     if (it.real && it.avatarUrl) setAvatar(b.querySelector('.vav'), it.avatarUrl);
     b.querySelector('.vdur').textContent = it.dur;
     b.querySelector('.vtitle').textContent = it.title;
-    b.querySelector('.vsub').textContent = it.by[0] + ' · ' + it.meta + ' · ' + it.age;
+    b.querySelector('.vsub-a').textContent = it.by[0];
+    b.querySelector('.vsub-m').textContent = it.meta;
+    b.querySelector('.vsub-ag').textContent = it.age;
+    /* عدد مشاهدات الفيديو لازم يتحدّث هنا لحظياً نفس أي مكان ثاني يعرض نفس الفيديو (مشغّل الفيديو، استكشف...) */
+    bindMetaEl(it, b.querySelector('.vsub-m'), function (m) { return m; });
     b.addEventListener('click', function () { openVdp(it); });
     b.querySelector('.vav').addEventListener('click', function (e) {
       e.stopPropagation();
@@ -16802,6 +16815,9 @@ window.addEventListener('pageshow', function (e) {
     vdpIt = it;
     if (it.id != null && sb && !it._viewed) {
       it._viewed = true; it.view_count = (it.view_count || 0) + 1; it.meta = fmtBig(it.view_count) + ' مشاهدة';
+      /* نفس هذا الفيديو ممكن يكون معروض بنفس اللحظة بصف "فيديوهات" أو شبكة استكشف — ندفع الرقم الجديد لأي
+         مكان ثاني يعرضه (نفس الآلية المستخدمة أصلاً لعداد مشاهدات الشورت)، عشان رقمه يتحدّث بكل مكان. */
+      pushMeta(it);
       sb.rpc('increment_video_view', { p_video_id: it.id }).catch(function () {});
     }
     var c = cnts(it), pl = $('vdp-pl');
