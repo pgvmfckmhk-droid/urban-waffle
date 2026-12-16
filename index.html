@@ -9092,7 +9092,7 @@ window.addEventListener('pageshow', function (e) {
       var q = el('input', 'nc-q'); q.type = 'search'; q.placeholder = 'ابحث بالاسم أو اسم المستخدم'; q.setAttribute('aria-label', 'بحث'); q.autocomplete = 'off';
       var ls = el('div', 'nc-ls'); sheet.appendChild(q); sheet.appendChild(ls);
       /* [جديد] كل مستخدمي الموقع (الجدد والقدام) يطلعون هنا، والبحث يدور في السيرفر كله بالاسم أو اسم المستخدم.
-         جنب كل واحد: زر "إضافة" لو ما أضفته، أو علامة الزاجل لو مضاف (تفتح الدردشة). الضغط على الشخص يفتح ملفه. */
+         جنب كل واحد: زر "إضافة" لو ما أضفته، أو علامة ✓ لو مضاف. الضغط على الشخص يفتح ملفه. */
       var all = ncPeople(), byId = {}, myFol = {}, srvT = 0, srvSeq = 0;
       all.forEach(function (x) { if (x.id) byId[x.id] = x; });
       function addPeople(rows) {
@@ -9118,11 +9118,16 @@ window.addEventListener('pageshow', function (e) {
           });
           if (x.real && x.id && sb && window.authUser) {
             var a = el('button', 'pbtn nc-act'); a.type = 'button';
-            var paintA = function () { var on = !!myFol[x.id]; a.className = 'pbtn nc-act ' + (on ? 'on' : 'add'); a.innerHTML = on ? ZAJ_ICO : ADD_ICO; a.setAttribute('aria-label', (on ? 'دردشة مع ' : 'إضافة ') + x.n); };
+            var paintA = function () { var on = !!myFol[x.id]; a.className = 'pbtn nc-act ' + (on ? 'on' : 'add'); a.innerHTML = on ? OK_ICO : ADD_ICO; a.setAttribute('aria-label', (on ? 'تمت إضافة ' : 'إضافة ') + x.n); };
             paintA();
             a.addEventListener('click', function (e) {
               e.stopPropagation();
-              if (myFol[x.id]) { openChat(x); return; }
+              if (myFol[x.id]) {
+                /* علامة ✓ = مضاف. الضغط عليها يلغي الإضافة (نفس زر الملف الشخصي) */
+                myFol[x.id] = false; paintA(); if (x.h) FOL[x.h] = false;
+                sb.from('follows').delete().eq('follower_id', window.authUser.id).eq('following_id', x.id).then(function (r) { if (r.error) { myFol[x.id] = true; paintA(); } else toast('انحذفت الإضافة'); });
+                return;
+              }
               myFol[x.id] = true; paintA();
               sb.from('follows').insert({ follower_id: window.authUser.id, following_id: x.id }).then(function (r) {
                 if (r.error && !/duplicate|23505/i.test(String(r.error.code || '') + ' ' + String(r.error.message || ''))) { myFol[x.id] = false; paintA(); toast('تعذرت الإضافة'); return; }
