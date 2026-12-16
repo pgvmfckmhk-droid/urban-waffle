@@ -4075,6 +4075,41 @@ body.sp-off #v-spot { display: none !important; }
   <svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="16" rx="2"/><path d="M12 22l3-3h-6l3 3z"/><path d="M19 9a7 7 0 1 1-2-4.9" stroke-dasharray="2 2"/></svg>
   <p>رجاءً أرجع جوالك للوضع العمودي عشان يشتغل التطبيق صح</p>
 </div>
+<style id="yw-polish">
+/* ============ [جديد] لمسات تجميل عامة (جوال وكمبيوتر) — بدون تغيير أماكن الأزرار ============ */
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+/* حلقة التركيز تطلع بس لما تستخدم الكيبورد، مو بعد اللمس (كانت تطلع دائرة سوداء حول بعض الأزرار) */
+:focus:not(:focus-visible) { outline: none !important; }
+/* إحساس الضغط: كل زر يتجاوب بلمسة خفيفة مثل التطبيقات */
+@media (hover: none) {
+  button:not(:disabled), .m-row, .nc-r, .person, .dk-row, .chip, [role="button"] { transition: opacity .12s ease, transform .12s ease; }
+  button:not(:disabled):active, .m-row:active, .nc-r:active, .person:active, .chip:active, [role="button"]:active { opacity: .62; }
+}
+@media (hover: hover) {
+  button:not(:disabled), .m-row, .nc-r, .person, .chip { transition: background-color .15s ease, opacity .15s ease, color .15s ease; }
+  .m-row:hover, .nc-r:hover, .person:hover { background: var(--surface-2); }
+}
+/* الخلفية ورا النوافذ المنبثقة: ضبابية ناعمة بدل اللون السادة */
+.scrim, .mng { -webkit-backdrop-filter: blur(6px) saturate(1.1); backdrop-filter: blur(6px) saturate(1.1); }
+.mng-sheet, .sheet-wrap > .sheet { box-shadow: 0 -10px 40px rgba(0,0,0,.12); }
+.mng-sheet { animation: ywSheetUp .26s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes ywSheetUp { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
+/* التنبيه الصغير (toast): زجاجي وأنعم */
+.toast { background: color-mix(in srgb, var(--fg) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,.18); font-weight: 600; max-width: calc(100% - 32px); white-space: normal; text-align: center; }
+/* الشريط السفلي: الأيقونة المختارة تكبر شوي بحركة ناعمة */
+.tabbar .tab svg, .tabbar .tab .tab-ico, .tabbar .tab .ic-flock { transition: transform .2s cubic-bezier(.3,1.4,.5,1); }
+.tabbar .tab[aria-current="page"] svg, .tabbar .tab[aria-current="page"] .tab-ico, .tabbar .tab[aria-current="page"] .ic-flock { transform: scale(1.08); }
+/* الصور: تظهر بتلاشي ناعم بدل ما "تنط" */
+.m-av img, .nc-av img, .pav img, .dk-av img, .avatar img, .fav img { animation: ywImgIn .3s ease both; }
+@keyframes ywImgIn { from { opacity: 0; } to { opacity: 1; } }
+/* الرسائل الفاضية: أوضح وأهدى */
+.sempty { line-height: 1.8; padding: 0 28px; }
+#hq-empty:not([hidden])::before, #m-empty:not([hidden])::before { content: ''; display: block; width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 18px; background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C8651F' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h10M4 18h7'/%3E%3C/svg%3E") center / 26px no-repeat; }
+/* فقاعات الدردشة: ظهور ناعم للرسالة الجديدة */
+#t-body .bub:last-child { animation: ywBubIn .22s ease-out both; }
+@keyframes ywBubIn { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mng-sheet, #t-body .bub:last-child, .m-av img, .nc-av img, .pav img, .dk-av img, .avatar img, .fav img { animation: none !important; } }
+</style>
 <style id="yw-guest">
 /* ===== وضع الزائر ===== */
 .guest-pill { display: none; }
@@ -4249,7 +4284,7 @@ body.guest .tabbar .tab[data-view="me"] span::after { content: 'دخول'; font-
         <div class="sh hsh">
           <label class="search" for="hq">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
-            <input id="hq" type="text" inputmode="search" enterkeyhint="search" dir="auto" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <input id="hq" type="text" inputmode="search" enterkeyhint="search" dir="auto" placeholder="بحث" autocomplete="off" autocapitalize="off" spellcheck="false">
             <button class="sclear" id="hq-clear" type="button" aria-label="مسح البحث" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </label>
           <button class="hfab-b" id="hcomp" type="button" aria-label="اكتب منشوراً"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M11 2.5h14L33.5 11v14L25 33.5H11L2.5 25V11Z"/><path class="hfp" d="M18 12v12M12 18h12"/></svg></button>
@@ -4593,7 +4628,7 @@ body.guest .tabbar .tab[data-view="me"] span::after { content: 'دخول'; font-
       <div class="m-body">
         <label class="search" for="mq">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
-          <input id="mq" type="text" inputmode="search" dir="auto" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <input id="mq" type="text" inputmode="search" dir="auto" placeholder="بحث" autocomplete="off" autocapitalize="off" spellcheck="false">
         </label>
         <div class="chips" role="tablist" aria-label="النوع">
           <button class="chip" role="tab" aria-selected="true" data-tab="chats">دردشات<span class="cnt" id="cnt-chats" hidden></span></button>
