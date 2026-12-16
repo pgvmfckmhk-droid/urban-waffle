@@ -6852,7 +6852,7 @@ window.addEventListener('pageshow', function (e) {
     }).filter(function (x) { return matches(x); });
   }
   function myExploreItems() {
-    var out = [].concat(myPosts.filter(function (p) { return !p.text && !!p.url; }).map(function (p) {
+    var out = myShortExplore().concat(myPosts.filter(function (p) { return !p.text && !!p.url; }).map(function (p) {
       if (!p.mk) p.mk = ++mkN;
       var it = { real: p, cap: p.cap || (p.type === 'video' ? 'فيديو جديد' : (p.text ? 'منشور' : 'صورة جديدة')), by: mineBy() };
       var x = px(it);
@@ -6884,10 +6884,9 @@ window.addEventListener('pageshow', function (e) {
   /* دائرة التحميل تحت "استكشف" (xsent) كانت تختفي بس إذا فيه بحث نشط، وتضل تدور للأبد حتى لو خلصت كل
      المنشورات الحقيقية الموجودة فعلاً (لأنه ما حد كان يحدّث حالتها بعد أول مرة) — يبين للمستخدم وكأن
      الصفحة "عالقة بالتحميل" مع إنها خلصت فعلاً. نخفيها أول ما نتأكد إنه ماكو شي زيادة نجيبه. */
-  function updateXsent() { var e = $('xsent'); if (e) e.hidden = !!query || !!REAL_X_DONE.post; }
-  /* [جديد] "استكشف" للمنشورات اللي فيها صورة أو فيديو بس. الشورت مكانه Short SYW، والفيديو الطويل مكانه
-     "فيديوهات"، والمنشور الكتابي مكانه الرئيسية — كل نوع بمكانه المخصص وما يتكرر بمكان ثاني. */
-  function isExplorePost(it) { return !!it && (it.realKind === 'post' || it.kind === 'post') && !!it.url; }
+  function updateXsent() { var e = $('xsent'); if (e) e.hidden = !!query || !!REAL_X_DONE.all; }
+  /* [جديد] "استكشف" يضل مثل ما كان (كل شي)، ما عدا المنشورات الكتابية: مكانها الرئيسية بس */
+  function isExplorePost(it) { return !!it && !((it.realKind === 'post' || (it.kind === 'post' && !it.realKind)) && !it.url); }
   function appendPosts() {
     var grid = $('xgrid'), frag = document.createDocumentFragment();
     if (postsN === 0) myExploreItems().forEach(function (it) { frag.appendChild(postTile(it)); });
@@ -6896,7 +6895,7 @@ window.addEventListener('pageshow', function (e) {
       postsN = 400;
       if (sb) {
         var qGen = XGRID_GEN;
-        fetchExploreRows('post', 60, function (items) {
+        fetchExploreRows(null, 60, function (items) {
           if (qGen !== XGRID_GEN) return;
           var f2 = document.createDocumentFragment();
           items.filter(isExplorePost).filter(matches).forEach(function (it) { if (it.id && XSEEN_IDS[it.realKind + ':' + it.id]) return; if (it.id) XSEEN_IDS[it.realKind + ':' + it.id] = true; f2.appendChild(postTile(it)); });
@@ -6909,7 +6908,7 @@ window.addEventListener('pageshow', function (e) {
       if (XQ_FETCHING) { grid.appendChild(frag); return; }
       XQ_FETCHING = true;
       var pGen = XGRID_GEN;
-      fetchExploreRows('post', 24, function (items) {
+      fetchExploreRows(null, 24, function (items) {
         XQ_FETCHING = false;
         if (pGen !== XGRID_GEN) return;
         var f2 = document.createDocumentFragment();
