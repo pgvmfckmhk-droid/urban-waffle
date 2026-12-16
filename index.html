@@ -4045,6 +4045,12 @@ body.sp-off #v-spot { display: none !important; }
   .rot-lock svg { width: 56px; height: 56px; stroke: currentColor; fill: none; stroke-width: 1.6; }
   .rot-lock p { margin: 0; font-size: 15px; max-width: 280px; line-height: 1.8; }
 }
+
+/* [جديد] محادثة جديدة: زر إضافة / دردشة جنب كل شخص */
+.nc-r{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nc-r:has(.nc-act){grid-template-columns:44px 1fr auto}
+.nc-r .nc-t{flex:1;min-width:0}
+.nc-r .nc-act{flex:none;margin-inline-start:auto}
 </style>
 
 <div class="rot-lock" aria-hidden="true">
@@ -9085,20 +9091,65 @@ window.addEventListener('pageshow', function (e) {
       sheet.appendChild(mjb);
       var q = el('input', 'nc-q'); q.type = 'search'; q.placeholder = 'ابحث بالاسم أو اسم المستخدم'; q.setAttribute('aria-label', 'بحث'); q.autocomplete = 'off';
       var ls = el('div', 'nc-ls'); sheet.appendChild(q); sheet.appendChild(ls);
-      var all = ncPeople();
+      /* [جديد] كل مستخدمي الموقع (الجدد والقدام) يطلعون هنا، والبحث يدور في السيرفر كله بالاسم أو اسم المستخدم.
+         جنب كل واحد: زر "إضافة" لو ما أضفته، أو علامة الزاجل لو مضاف (تفتح الدردشة). الضغط على الشخص يفتح ملفه. */
+      var all = ncPeople(), byId = {}, myFol = {}, srvT = 0, srvSeq = 0;
+      all.forEach(function (x) { if (x.id) byId[x.id] = x; });
+      function addPeople(rows) {
+        (rows || []).forEach(function (p) {
+          if (!p.username || !window.authUser || p.id === window.authUser.id || byId[p.id]) return;
+          var x = { real: true, id: p.id, n: p.name || p.username, h: p.username, avatarUrl: p.avatar_url || '', verified: !!p.verified, ts: Date.parse(p.created_at) || 0 };
+          byId[p.id] = x; all.push(x);
+        });
+      }
+      function openChat(x) { close(); setTimeout(function () { ncStart(x); }, 380); }
       function paint() {
         var t = norm(q.value), n = 0; ls.innerHTML = '';
         all.forEach(function (x) {
-          if (t && norm(x.n).indexOf(t) === -1 && norm(x.h).indexOf(t) === -1) return;
-          if (n++ > 40) return;
-          var b = el('button', 'nc-r', '<span class="nc-av">' + (x.real ? avatarHtml({ real: true, avatarUrl: x.avatarUrl }) : personAvatar(x.ai)) + '</span><span class="nc-t"><b></b><small></small></span>'); b.type = 'button';
+          if (t && norm(x.n).indexOf(t) === -1 && norm(x.h || '').indexOf(t) === -1) return;
+          if (n++ >= 80) return;
+          var b = el('div', 'nc-r', '<span class="nc-av">' + (x.real ? avatarHtml({ real: true, avatarUrl: x.avatarUrl }) : personAvatar(x.ai)) + '</span><span class="nc-t"><b></b><small></small></span>');
+          b.setAttribute('role', 'button'); b.tabIndex = 0;
           b.querySelector('b').textContent = x.n; b.querySelector('small').textContent = x.h ? '@' + x.h : '';
-          b.addEventListener('click', function () { close(); ncStart(x); });
+          /* الضغط على الشخص يفتح ملفه، وعلامة الزاجل جنبه تفتح الدردشة */
+          b.addEventListener('click', function () {
+            if (!x.real || !x.id) { openChat(x); return; }
+            close(); setTimeout(function () { openRealProfile({ real: true, otherId: x.id, n: x.n, h: x.h, avatarUrl: x.avatarUrl, verified: x.verified, bio: '' }); }, 380);
+          });
+          if (x.real && x.id && sb && window.authUser) {
+            var a = el('button', 'pbtn nc-act'); a.type = 'button';
+            var paintA = function () { var on = !!myFol[x.id]; a.className = 'pbtn nc-act ' + (on ? 'on' : 'add'); a.innerHTML = on ? ZAJ_ICO : ADD_ICO; a.setAttribute('aria-label', (on ? 'دردشة مع ' : 'إضافة ') + x.n); };
+            paintA();
+            a.addEventListener('click', function (e) {
+              e.stopPropagation();
+              if (myFol[x.id]) { openChat(x); return; }
+              myFol[x.id] = true; paintA();
+              sb.from('follows').insert({ follower_id: window.authUser.id, following_id: x.id }).then(function (r) {
+                if (r.error && !/duplicate|23505/i.test(String(r.error.code || '') + ' ' + String(r.error.message || ''))) { myFol[x.id] = false; paintA(); toast('تعذرت الإضافة'); return; }
+                if (x.h) FOL[x.h] = true;
+                toast('تمت إضافة ' + x.n); try { notifyUser(x.id, 'follow', 'بدأ يتابعك'); } catch (e2) {}
+              });
+            });
+            b.appendChild(a);
+          }
           ls.appendChild(b);
         });
         if (!n) ls.appendChild(el('p', 'mng-q', 'ما لقينا أحد بهذا الاسم.'));
       }
-      q.addEventListener('input', paint); paint();
+      function srvSearch() {
+        if (!sb || !window.authUser) return;
+        var raw = q.value.trim().replace(/^@/, '').replace(/[%,()*]/g, ''), my = ++srvSeq;
+        var qq = sb.from('profiles').select('id,name,username,avatar_url,verified,created_at').neq('id', window.authUser.id);
+        qq = raw ? qq.or('name.ilike.%' + raw + '%,username.ilike.%' + raw + '%').limit(40) : qq.order('created_at', { ascending: false }).limit(500);
+        qq.then(function (r) { if (my !== srvSeq || r.error) return; addPeople(r.data); paint(); }, function () {});
+      }
+      if (sb && window.authUser) {
+        sb.from('follows').select('following_id').eq('follower_id', window.authUser.id).then(function (r) {
+          (r.data || []).forEach(function (f) { myFol[f.following_id] = true; }); paint();
+        }, function () {});
+      }
+      q.addEventListener('input', function () { paint(); clearTimeout(srvT); srvT = setTimeout(srvSearch, 250); });
+      paint(); srvSearch();
     });
   });
   $('mq').addEventListener('input', renderItems);
