@@ -15242,8 +15242,9 @@ window.addEventListener('pageshow', function (e) {
           });
         }
         if (email.indexOf('@') === -1) {
-          sb.rpc('email_for_username', { uname: email }).then(function (r) {
-            if (r.error) { cb('خطأ دالة اسم المستخدم: ' + (r.error.message || JSON.stringify(r.error))); return; }
+          /* [أمان] السيرفر يعطي الإيميل بس لو كلمة السر صحيحة (قبل كان يكشف إيميل أي اسم مستخدم) */
+          sb.rpc('email_for_login', { uname: email, pw: pw }).then(function (r) {
+            if (r.error) { cb(/too_many/.test(r.error.message || '') ? 'محاولات كثيرة، انتظر ربع ساعة وجرّب مرة ثانية.' : 'صار خطأ، جرّب مرة ثانية.'); return; }
             if (!r.data) { cb('اسم المستخدم أو الإيميل أو كلمة السر غير صحيحة.'); return; }
             go(r.data);
           }).catch(function (e2) { cb('صار خطأ بالاتصال: ' + (e2 && e2.message ? e2.message : String(e2))); });
