@@ -4076,6 +4076,16 @@ body.sp-off #v-spot { display: none !important; }
   <p>رجاءً أرجع جوالك للوضع العمودي عشان يشتغل التطبيق صح</p>
 </div>
 <style id="yw-polish">
+/* [جديد] أيقونة المشاهدات: عين الصقر (لون واحد = لون النص اللي جنبها) */
+svg.yw-eye-i, svg.yw-eye-i use, svg.yw-eye-i path { fill: currentColor !important; stroke: none !important; }
+.xcnt svg.yw-eye-i { width: 15px; height: 15px; }
+.fviews svg.yw-eye-i, .shv-v svg.yw-eye-i { width: 19px; height: 19px; }
+.vdp-vw svg.yw-eye-i { width: 18px; height: 18px; }
+.sh-v svg.yw-eye-i { width: 16px; height: 16px; }
+
+/* [جديد] شلنا أيقونات النوع (شعار W) من فوق بلاطات استكشف بالكامل */
+#xgrid .xb { display: none !important; }
+
 /* [جديد] شاشة تفاصيل الفيديو قبل النشر */
 .vup { position: absolute; inset: 0; z-index: 75; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; animation: ywSheetUp .26s cubic-bezier(.2,.9,.3,1) both; }
 .vup-h { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; border-bottom: 1px solid var(--hair); }
@@ -4259,6 +4269,7 @@ body.guest .tabbar .tab[data-view="me"] span::after { content: 'دخول'; font-
 }
 @media (min-width: 1400px) { :root { --side: 280px; } }
 </style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="yw-eye-sym" viewBox="0 0 24 24"><path d="M7.50 17.67 L6.05 17.62 L4.92 17.81 L4.12 17.77 L3.66 17.91 L3.52 18.05 L3.28 18.89 L3.38 19.59 L3.52 19.55 L3.52 19.17 L3.80 18.47 L4.36 18.09 L4.59 18.09 L4.73 18.23 L4.03 19.59 L3.98 20.20 L3.70 20.44 L3.75 20.62 L4.03 20.77 L4.41 20.48 L5.06 20.91 L5.77 20.95 L6.14 20.16 L6.75 19.50 L6.56 19.36 L5.86 19.55 L5.72 19.41 L5.77 19.17 L6.52 18.38 L7.41 17.91Z M21.47 6.23 L21.28 6.42 L21.28 6.66 L21.75 7.88 L21.61 8.02 L21.42 7.97 L20.91 7.50 L20.58 8.62 L20.67 8.86 L21.61 9.75 L22.08 9.98 L22.41 9.98 L22.78 9.75 L22.92 8.62 L21.94 7.69 L21.80 6.47 L21.70 6.28Z M8.58 1.92 L8.34 2.34 L8.16 2.34 L7.92 2.16 L7.73 2.20 L7.55 2.53 L5.39 3.61 L4.92 4.03 L4.92 4.36 L4.78 4.55 L3.94 4.97 L2.86 5.72 L1.73 7.12 L1.97 7.17 L3.14 6.33 L4.08 5.86 L6.42 5.20 L9.05 4.97 L10.22 5.20 L10.36 5.44 L10.22 5.58 L7.92 5.95 L4.36 8.02 L4.17 7.83 L4.41 7.41 L4.03 7.12 L4.22 6.84 L4.12 6.70 L2.86 7.27 L1.88 7.88 L1.78 8.39 L1.50 8.86 L1.83 9.05 L1.92 9.28 L1.12 10.27 L1.55 10.45 L2.06 10.03 L2.20 10.27 L1.78 10.78 L1.78 11.34 L1.27 11.81 L1.08 12.52 L1.41 12.75 L1.27 13.17 L1.69 13.55 L1.97 13.50 L2.11 13.64 L2.02 14.16 L2.11 14.39 L2.58 14.30 L3.05 14.02 L4.12 14.02 L4.22 14.20 L4.08 14.34 L3.66 14.39 L3.66 14.58 L4.50 14.67 L4.92 14.95 L4.92 15.23 L5.11 15.47 L4.97 15.66 L2.48 15.61 L2.25 15.19 L1.92 15.33 L2.16 16.08 L3.05 15.84 L3.98 15.89 L4.08 16.12 L3.09 17.20 L3.14 17.44 L3.52 17.39 L4.17 16.83 L4.83 16.45 L6.00 16.12 L6.56 16.31 L6.70 16.69 L7.41 17.16 L8.16 17.25 L8.95 17.53 L9.28 18.05 L10.59 18.00 L10.88 18.23 L12.94 17.77 L13.31 17.86 L13.31 18.00 L12.80 18.38 L10.59 19.64 L10.27 19.31 L9.98 19.31 L9.61 19.59 L6.94 20.77 L6.61 21.05 L6.56 21.89 L6.70 22.59 L7.83 22.55 L9.05 22.17 L9.19 22.31 L9.09 22.88 L9.19 23.25 L9.42 23.20 L9.75 22.83 L10.08 22.69 L10.22 22.83 L10.08 23.16 L10.17 23.34 L11.11 23.11 L11.25 23.25 L11.20 23.53 L11.39 23.62 L13.27 22.83 L14.91 21.89 L15.05 22.03 L14.91 22.50 L15.05 22.69 L15.56 22.41 L16.64 21.52 L16.97 21.56 L18.09 20.39 L18.75 19.41 L19.31 19.31 L19.41 18.80 L19.73 18.56 L20.77 16.92 L21.38 16.41 L21.94 16.22 L22.55 16.36 L22.92 16.88 L23.02 17.53 L23.20 17.58 L23.53 16.92 L23.95 15.52 L23.62 15.38 L23.34 13.83 L22.73 12.42 L22.08 11.48 L21.80 11.39 L21.28 12.23 L20.44 13.17 L20.62 13.59 L20.44 13.83 L20.39 14.16 L20.58 14.39 L21.33 14.81 L21.23 15.05 L20.16 14.81 L19.17 14.86 L18.14 15.28 L15.84 16.55 L14.95 16.88 L13.83 17.11 L13.73 16.92 L13.88 16.78 L15.14 16.45 L15.89 16.12 L16.83 15.56 L18.00 14.62 L20.81 11.58 L21.09 11.11 L21.00 10.41 L20.86 10.12 L20.20 9.47 L16.59 7.03 L16.55 6.75 L15.80 6.38 L15.42 6.61 L13.88 5.95 L10.88 4.97 L9.84 4.78 L8.62 4.78 L8.53 4.69 L8.62 4.45 L9.89 3.94 L10.88 3.84 L10.97 3.61 L9.19 3.28 L7.50 3.42 L7.41 3.33 L7.50 3.09 L9.19 2.53 L9.19 2.39 L8.86 2.34Z M16.83 10.08 L17.44 11.39 L17.44 12.33 L16.78 13.88 L16.03 14.81 L15.19 15.52 L14.11 16.08 L13.08 16.41 L12.47 16.50 L10.73 16.45 L9.70 16.17 L8.91 15.80 L8.02 15.19 L7.12 14.25 L6.66 13.50 L6.28 12.47 L6.19 10.83 L6.52 9.80 L7.50 8.77 L8.48 8.30 L8.91 8.30 L9.47 8.58 L10.78 8.06 L11.02 8.20 L10.97 8.44 L10.31 9.09 L10.03 9.56 L9.80 10.41 L9.80 10.92 L10.22 12.05 L10.92 12.66 L11.58 12.89 L12.23 12.89 L12.75 12.70 L13.50 12.09 L14.25 11.16 L14.58 11.34 L14.67 11.72 L14.81 11.81 L15.00 11.67 L15.19 11.11 L15.05 10.45 L14.53 9.70 L14.30 9.66 L13.83 10.08 L13.59 10.08 L12.42 8.91 L12.42 8.58 L12.94 8.11 L13.55 7.88 L14.20 7.83 L15.28 8.30Z M16.64 1.55 L16.55 1.55 L16.55 1.69Z M9.23 1.69 L9.33 1.88 L9.70 2.02 L10.97 2.16 L14.11 3.00 L14.16 2.77 L13.45 2.11 L13.59 1.97 L15.94 2.77 L17.11 3.38 L18.56 4.41 L18.70 4.31 L17.67 2.72 L17.11 2.16 L16.69 2.06 L16.50 1.88 L15.84 1.88 L14.34 1.31 L13.31 1.12 L12.80 1.22 L12.33 1.12 L12.05 1.22 L11.44 1.17 L11.20 1.36 L9.56 1.45Z" fill-rule="evenodd"/></symbol></defs></svg>
 <div class="shell" dir="rtl" lang="ar">
   <div class="pbird" id="pbird" aria-hidden="true">
     <svg viewBox="0 0 64 48"><g fill="#C8651F">
@@ -6827,7 +6838,7 @@ window.addEventListener('pageshow', function (e) {
     var k = it.kind || 'post';
     var art = it.url ? (it.vtype === 'video' ? '<video src="' + it.url + '#t=0.1" muted preload="metadata" playsinline></video>' : '<img alt="" loading="lazy" src="' + it.url + '">') : storyArt(it.seed, it.big ? 4 : (it.tall ? 2 : 2), it.big ? 4 : (it.tall ? 4 : 2));
     var ov = '';
-    if (k === 'reel') ov = '<span class="xb xb-r"><i class="yw-mk"></i></span><span class="xcnt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><b></b></span>';
+    if (k === 'reel') ov = '<span class="xb xb-r"><i class="yw-mk"></i></span><span class="xcnt">' + EYE_SVG + '<b></b></span>';
     else if (k === 'video') ov = '<span class="xb xb-v"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="M10.5 9.5v5l4-2.5z"/></svg></span><span class="xdur">' + it.dur + '</span>';
     else if (it.vtype === 'video') ov = '<span class="xb xb-v"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="M10.5 9.5v5l4-2.5z"/></svg></span>';
     else if (it.multi) ov = '<span class="xb xb-m"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3.5" width="12.5" height="12.5" rx="3.5"/><path d="M5.5 8.5v8a3.5 3.5 0 0 0 3.5 3.5h8"/></svg></span>';
@@ -7124,6 +7135,9 @@ window.addEventListener('pageshow', function (e) {
   var ICON_THREAD = '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M10 6h9M10 18h6"/>';
   var ICON_FLASH = '<path class="hv" d="M10 3.5L8 20.5M17 3.5L15 20.5"/><path d="M4.5 9h16M3.5 15h16"/>';
   var DOVE_HEAD = '<path class="dv-h" d="M3 21C3 12 6 4 12 4C15.5 4 17.6 6.2 18.1 8.7L22.6 11.2L18 12.4C17.6 14.2 16.6 15.7 15.1 16.8C13.6 18.7 14 20 15 21Z"/><path class="dv-l" d="M6.6 14.8C9 13.4 11.6 14 13 15.8"/><circle class="dv-e" cx="13.2" cy="8.9" r="2.7"/><circle class="dv-p" cx="13.8" cy="8.9" r="1.4"/>';
+  /* [جديد] أيقونة المشاهدات: عين صقر خطية (بدون لون، تاخذ لون النص) — تستخدم بكل عدادات المشاهدات */
+  var EYE_IN = '<use href="#yw-eye-sym"/>';
+  var EYE_SVG = '<svg class="yw-eye-i" viewBox="0 0 24 24" aria-hidden="true">' + EYE_IN + '</svg>';
   function feedCard(it) {
     var card = el('article', 'fcard');
     var kindIcon = it.kind === 'thread' ? ICON_THREAD : ICON_FLASH;
@@ -7132,7 +7146,7 @@ window.addEventListener('pageshow', function (e) {
     card.innerHTML =
       '<header class="fh"><span class="fav">' + avHtml + '</span>' +
       '<span class="fwho"><span class="fname"></span><span class="fsub"></span></span>' +
-      '<span class="fright"><span class="fviews" role="img"><svg viewBox="0 0 24 24" aria-hidden="true">' + DOVE_HEAD + '</svg><span></span></span>' +
+      '<span class="fright"><span class="fviews" role="img">' + EYE_SVG + '<span></span></span>' +
       '<span class="fkind"><svg viewBox="0 0 24 24" aria-hidden="true">' + kindIcon + '</svg><span></span></span></span></header>' +
       '<p class="ftext"></p>';
     if (it.reby) { var rb = el('div', 'frb', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V9a3 3 0 0 1 3-3h10l-3-3M19 13v2a3 3 0 0 1-3 3H6l3 3"/></svg><span>أعدت نشره</span>'); card.insertBefore(rb, card.firstChild); }
@@ -8808,7 +8822,7 @@ window.addEventListener('pageshow', function (e) {
       if (c.own && !c.posts.length && !(c.queue || []).length && !(c.pend || []).length) body.appendChild(el('p', 'mng-q ch-intro', c.rh === 'now' ? 'قناتك جاهزة. أي منشور تكتبه يوصل مشتركينك على طول.' : 'قناتك جاهزة. اكتب براحتك، والمنشورات تنتظر موعد الدفعة (' + chRhythm(c) + ') وتوصل مشتركينك مرة وحدة بإشعار واحد.'));
       c.posts.slice().reverse().forEach(function (p, i) {
         var card = el('div', 'post', (p[1] ? '<span class="pa">' + storyArt(c.seed * 13 + i, 6, 3) + '</span>' : '') +
-          '<p></p><div class="pf' + (c.own && c.wr === 'members' ? '' : ' chv') + '">' + (c.own && c.wr === 'members' ? '' : '<span class="chvw"><svg class="chvb" viewBox="0 0 24 24" aria-hidden="true">' + DOVE_HEAD + '</svg><span class="pv"></span></span>') + '<span class="pt"></span></div>');
+          '<p></p><div class="pf' + (c.own && c.wr === 'members' ? '' : ' chv') + '">' + (c.own && c.wr === 'members' ? '' : '<span class="chvw"><svg class="chvb yw-eye-i" viewBox="0 0 24 24" aria-hidden="true">' + EYE_IN + '</svg><span class="pv"></span></span>') + '<span class="pt"></span></div>');
         card.querySelector('p').textContent = p[0]; if (!p[0]) card.querySelector('p').hidden = true;
         if (p[6]) { var bq = el('span', 'bq'); bq.innerHTML = '<b></b><em></em>'; bq.firstChild.textContent = 'رد على ' + p[6].n; bq.lastChild.textContent = p[6].t; card.insertBefore(bq, card.querySelector('p')); }
         if (p[5]) {
@@ -12504,7 +12518,7 @@ window.addEventListener('pageshow', function (e) {
         art.appendChild(v);
       }
       t.appendChild(art);
-      t.insertAdjacentHTML('beforeend', '<span class="sh-v">' + DOVE_SM + '<b></b></span><span class="sh-i"><i></i></span>');
+      t.insertAdjacentHTML('beforeend', '<span class="sh-v">' + EYE_SVG + '<b></b></span><span class="sh-i"><i></i></span>');
       t.querySelector('.sh-v b').textContent = it.meta.replace(' مشاهدة', '');
       if (it.repost) {
         var rpTag = el('span', 'sh-rp', '<i class="ai ai-repost"></i><span>' + (it.by && it.by[0] ? 'أعدت نشره · ' + it.by[0] : 'أعدت نشره') + '</span>');
@@ -16570,7 +16584,7 @@ window.addEventListener('pageshow', function (e) {
     for (var uidk in LV_REAL_PROFCACHE) { var pr = LV_REAL_PROFCACHE[uidk]; if (pr && (pr.name === name || pr.username === name)) return pr.avatar_url ? '<img alt="" loading="lazy" src="' + pr.avatar_url + '">' : SILHOUETTE; }
     return SILHOUETTE;
   }
-  $('lv-eye').innerHTML = DOVE_HEAD;
+  $('lv-eye').innerHTML = EYE_IN; $('lv-eye').classList.add('yw-eye-i');
   function lvAdd(name, text, join, mineMsg) {
     var ul = $('lv-cm'), li = el('li', join ? 'j' : '', '<span class="ca"></span><span class="ct"><b></b><span></span></span>');
     li.querySelector('.ca').innerHTML = mineMsg ? avatarHtml({ me: true }) : lvAv(name);
@@ -17042,7 +17056,7 @@ window.addEventListener('pageshow', function (e) {
          ثانية وهمية قبل الفيديو الحقيقي. حذفناها، الخلفية الحين لون غامق بسيط لحد ما الفيديو الحقيقي يبان. */
       n.innerHTML = '<span class="art"></span><span class="shv-pulse"><i class="ai ai-like"></i></span><span class="shv-pz" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="shv-pg" aria-label="مدة المقطع"><i></i></span>' +
         '<div class="shv-info"><div class="shv-au"><button class="shv-a" type="button"><span class="shv-av"' + ((it.uid || it.authorId) ? ' data-ring="' + String(it.uid || it.authorId).replace(/"/g, '') + '"' : (it.mine && window.authUser ? ' data-ring="' + window.authUser.id + '"' : '')) + '>' + personAvatar(it.ai) + '</span><span class="shv-nm"><b></b><small></small></span></button></div>' +
-        '<p class="shv-t"></p><span class="shv-v">' + DOVE_SM + '<span></span></span></div><div class="shv-rail">' + railHtml(it) + '</div>';
+        '<p class="shv-t"></p><span class="shv-v">' + EYE_SVG + '<span></span></span></div><div class="shv-rail">' + railHtml(it) + '</div>';
       n.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) n.querySelector('b').appendChild(vbEl());
       n.querySelector('small').textContent = '@' + it.by[1];
       if (it.mine) setAvatar(n.querySelector('.shv-av'), state.avatar); else if (it.avatarUrl) setAvatar(n.querySelector('.shv-av'), it.avatarUrl);
@@ -17461,7 +17475,7 @@ window.addEventListener('pageshow', function (e) {
     var tt = el('div', 'vdp-tt', '<h1></h1><button class="vdp-chev" type="button" aria-expanded="false" aria-label="عرض الوصف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>');
     tt.querySelector('h1').textContent = it.title; body.appendChild(tt);
     if (it.by && it.by[1] !== state.user && !it.real) tt.appendChild(moBtn({ kind: 'فيديو', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['v' + it.seed] = 1; closeVdp(); try { renderAll(true); } catch (e) {} }, afterBlock: closeVdp }));
-    var sub = el('p', 'vdp-sub', '<span class="vdp-vw">' + DOVE_SM + '<span></span></span><span class="vdp-rest"></span>');
+    var sub = el('p', 'vdp-sub', '<span class="vdp-vw">' + EYE_SVG + '<span></span></span><span class="vdp-rest"></span>');
     sub.querySelector('.vdp-vw span').textContent = it.meta; sub.querySelector('.vdp-rest').textContent = ' · ' + it.age + ' · ' + it.dur; body.appendChild(sub);
     /* [جديد] الوصف الحقيقي اللي كتبه صاحب الفيديو وقت الرفع (بدل النص التجريبي الثابت) */
     var dsc = el('div', 'vdp-desc', '<div><p class="d1"></p><p class="d2"></p></div>');
