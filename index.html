@@ -4063,6 +4063,12 @@ body.sp-off #v-spot { display: none !important; }
 /* الضغط المطوّل على الوسائط داخل الدردشة: نمنع قائمة الآيفون (حفظ الصورة) عشان تطلع قائمتنا */
 #t-body .bub img, #t-body .bub video, #t-body .bub .matt, #t-body .bub .fca, #t-body .bub .vca { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #t-body .bub .matt video { pointer-events: none; }
+
+/* الزاجلة: نص تحميل بالنص */
+.zaj-ld { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: 14px; }
+/* [إصلاح] المحادثة كانت تتحرك يمين ويسار بالإصبع */
+#t-body { overflow-x: hidden !important; overscroll-behavior-x: none; }
+#m-thread { overflow-x: hidden; }
 </style>
 
 <div class="rot-lock" aria-hidden="true">
@@ -7510,7 +7516,8 @@ window.addEventListener('pageshow', function (e) {
     var c = zajItem; zajItem = null;
     var base = c.base || c, md = c.zq && c.zq[0];
     if (md) { md.opened = true; if (md.msg) md.msg.opened = true; if (md.paint) md.paint(); }
-    if (md && md.real && md.doveId) deleteRealDove(md.doveId);
+    /* [إصلاح] الزاجلة المستلمة تنعلّم "مفتوحة" في السيرفر، فما ترجع بعد التحديث (قبل كانت تحاول تنحذف وتفشل) */
+    if (md && md.real && md.doveId && !c.out && sb) sb.from('doves').update({ opened_at: new Date().toISOString() }).eq('id', md.doveId).then(function () {}, function () {});
     if (!c.out) receivedFrom(base);
     if (base.zq && md) { var qi = base.zq.indexOf(md); if (qi > -1) base.zq.splice(qi, 1); }
     if (base.zq && base.zq.length) { base.k = base.zq[0].type; base.zn = base.zq.length; } else base.k = null;
@@ -7540,7 +7547,11 @@ window.addEventListener('pageshow', function (e) {
     var za = $('zaj-art');
     var m0 = c.zq && c.zq[0];
     zajV = null;
-    if (m0 && m0.url) { za.innerHTML = ''; za.appendChild(mediaEl(m0, false)); za.firstChild.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; if (m0.type === 'video') zajV = za.firstChild; }
+    if (m0 && m0.url) {
+      za.innerHTML = '<div class="zaj-ld">جاري التحميل…</div>'; var me0 = mediaEl(m0, false); me0.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000'; za.appendChild(me0); if (m0.type === 'video') zajV = me0;
+      var ld0 = za.querySelector('.zaj-ld'); function okL() { if (ld0) ld0.remove(); } function badL() { if (ld0) ld0.textContent = 'تعذر تحميل الزاجلة'; }
+      if (m0.type === 'video') { me0.addEventListener('loadeddata', okL); me0.addEventListener('error', badL); } else { me0.onload = okL; me0.onerror = badL; if (me0.complete && me0.naturalWidth) okL(); }
+    }
     else if (m0 && m0.seed != null) za.innerHTML = vid ? storyArt(m0.seed * 17 + 3, 4, 8) : storyArt(m0.seed * 29 + 5, 3, 5);
     else za.innerHTML = vid ? storyArt(c.ai * 17 + 3, 4, 8) : storyArt(c.ai * 29 + 5, 3, 5);
     $('zaj-av').innerHTML = avatarHtml(c);
@@ -7821,13 +7832,16 @@ window.addEventListener('pageshow', function (e) {
         arr.mid = m.id; arr.rm = true; arr.read = !!m.read_at; arr.del = del; arr.rx = (r.__rx && r.__rx[m.id]) || [];
         return { ts: Date.parse(m.created_at) || 0, arr: arr };
       });
-      sb.from('doves').select('id,sender_id,kind,media_url,created_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).then(function (dr) {
+      sb.from('doves').select('id,sender_id,kind,media_url,created_at,opened_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).then(function (dr) {
         var zq = [];
         var doveRows = (dr.data || []).filter(function (row) { return !clr || (c.streak || 0) > 0 || (Date.parse(row.created_at) || 0) > clr; }).map(function (row) {
           var mine = row.sender_id === window.authUser.id, t = fmtMsgTime(row.created_at);
           var media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
           var msg = [mine ? 'out' : 'in', row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t, null, media];
-          media.msg = msg; zq.push(media);
+          media.msg = msg;
+          /* بس الزواجل اللي وصلتك وما فتحتها تنتظرك. اللي فتحتها أو أرسلتها تبين "مفتوحة"/"مرسلة" */
+          if (row.opened_at) { media.opened = true; msg.opened = true; }
+          if (!mine && !row.opened_at) zq.push(media);
           return { ts: Date.parse(row.created_at) || 0, arr: msg };
         });
         function finish() {
@@ -8027,6 +8041,10 @@ window.addEventListener('pageshow', function (e) {
     sb.from('doves').delete().eq('id', id).eq('sender_id', window.authUser.id).then(function () {});
   }
   function addIncomingDove(c, row) {
+    /* [إصلاح] كانت نفس الزاجلة تنضاف مرتين (من التحميل ومن قائمة الانتظار) فتتكرر */
+    var dup = false; (c.zq || []).forEach(function (x) { if (x.doveId === row.id) dup = true; }); (c.m || []).forEach(function (x) { if (x[4] && x[4].doveId === row.id) dup = true; });
+    if (dup || row.opened_at) return;
+    try { var pre = new Image(); pre.src = row.media_url; } catch (e) {}
     var t = fmtMsgTime(row.created_at), media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
     var msg = ['in', row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t, null, media];
     media.msg = msg; c.zq = c.zq || []; c.zq.push(media); c.m.push(msg);
@@ -8042,7 +8060,7 @@ window.addEventListener('pageshow', function (e) {
     if (!sb || !window.authUser) return;
     var convIds = CHATS.filter(function (c) { return c.real; }).map(function (c) { return c.convId; });
     if (!convIds.length) return;
-    sb.from('doves').select('id,conversation_id,sender_id,kind,media_url,created_at').in('conversation_id', convIds).neq('sender_id', window.authUser.id).order('created_at', { ascending: true }).then(function (r) {
+    sb.from('doves').select('id,conversation_id,sender_id,kind,media_url,created_at').in('conversation_id', convIds).neq('sender_id', window.authUser.id).is('opened_at', null).order('created_at', { ascending: true }).then(function (r) {
       if (!r.data || !r.data.length) return;
       r.data.forEach(function (row) {
         var c = null;
