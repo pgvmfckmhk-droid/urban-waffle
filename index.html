@@ -4076,6 +4076,52 @@ body.sp-off #v-spot { display: none !important; }
   <p>رجاءً أرجع جوالك للوضع العمودي عشان يشتغل التطبيق صح</p>
 </div>
 <style id="yw-polish">
+/* [جديد] شاشة تفاصيل الفيديو قبل النشر */
+.vup { position: absolute; inset: 0; z-index: 75; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; animation: ywSheetUp .26s cubic-bezier(.2,.9,.3,1) both; }
+.vup-h { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; border-bottom: 1px solid var(--hair); }
+.vup-h h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 800; }
+.vup-x { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 0; color: var(--fg); }
+.vup-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.vup-go { height: 38px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--orange); color: #fff; font: inherit; font-weight: 800; font-size: 14.5px; }
+.vup-go:disabled { opacity: .4; }
+.vup-b { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px calc(28px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.vup-pv { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-m); overflow: hidden; background: #0B0B0C; box-shadow: 0 8px 28px rgba(0,0,0,.18); flex: none; }
+.vup-pv video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vup-pp { position: absolute; inset: 0; margin: auto; width: 58px; height: 58px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(11,11,12,.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: opacity .2s; }
+.vup-pp svg { width: 26px; height: 26px; fill: #fff; margin-inline-start: -3px; }
+.vup-pv.on .vup-pp { opacity: 0; }
+.vup-dur { position: absolute; bottom: 8px; left: 8px; padding: 2px 8px; border-radius: 8px; background: rgba(0,0,0,.66); color: #fff; font-size: 12px; font-weight: 700; direction: ltr; }
+.vup-dur:empty { display: none; }
+.vup-f { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 26px; border-radius: var(--r-m); background: var(--surface-2); border: 1.5px solid transparent; transition: border-color .15s, background .15s; }
+.vup-f:focus-within { border-color: var(--orange); background: var(--bg); }
+.vup-l { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.vup-l em { font-style: normal; color: var(--orange); font-weight: 600; margin-inline-start: 4px; }
+.vup-f input, .vup-f textarea { border: 0; outline: 0; background: none; color: var(--fg); font: inherit; font-size: 16px; line-height: 1.7; padding: 0; resize: none; width: 100%; }
+.vup-f input { font-weight: 700; }
+.vup-c { position: absolute; bottom: 8px; inset-inline-end: 14px; font-size: 11px; color: var(--muted); direction: ltr; }
+.vup-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.vup-tag { padding: 5px 11px; border-radius: 999px; background: var(--tint); color: var(--orange-t); font-size: 12.5px; font-weight: 700; }
+.vup-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-m); border: 1px solid var(--hair); }
+.vup-row > span:last-child { display: flex; flex-direction: column; } .vup-row b { font-size: 14px; } .vup-row small { color: var(--muted); font-size: 12.5px; }
+.vup-ri { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--tint); }
+.vup-ri svg { width: 20px; height: 20px; fill: none; stroke: var(--orange); stroke-width: 1.8; }
+.vup-st { padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--hair); background: var(--bg); }
+.vup-bar { height: 6px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.vup-bar i { display: block; height: 100%; width: 4%; border-radius: inherit; background: linear-gradient(90deg, #D9843F, var(--orange)); transition: width .6s cubic-bezier(.3,.8,.3,1); }
+.vup-st.bad .vup-bar i { background: var(--vela-down); }
+.vup-msg { margin: 8px 0 0; font-size: 13px; font-weight: 700; text-align: center; }
+.vup-st.bad .vup-msg { color: var(--vela-down); }
+.vup.busy .vup-b { opacity: .6; pointer-events: none; }
+@media (min-width: 1024px) { .vup { position: fixed; top: 4vh; bottom: 4vh; left: 0; right: 0; margin: 0 auto; width: 640px; border-radius: var(--r-l); box-shadow: 0 30px 80px rgba(0,0,0,.3), 0 0 0 100vmax rgba(11,11,12,.45); overflow: hidden; } }
+
+/* [جديد] تحميل الفيديو */
+.vdp-ld { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.vdp-ld.on, .vdp-ld.err { opacity: 1; }
+.vdp-ld i { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(255,255,255,.22); border-top-color: #fff; animation: spin .8s linear infinite; }
+.vdp-ld.err { pointer-events: auto; background: rgba(11,11,12,.72); color: #fff; gap: 10px; align-content: center; font-size: 13.5px; }
+.vdp-ld.err button { padding: 8px 16px; border-radius: 999px; background: var(--orange); color: #fff; font: inherit; font-weight: 700; border: 0; }
+.vdp-desc .d1 { white-space: pre-wrap; word-break: break-word; }
+
 /* ============ [جديد] لمسات تجميل عامة (جوال وكمبيوتر) — بدون تغيير أماكن الأزرار ============ */
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 /* حلقة التركيز تطلع بس لما تستخدم الكيبورد، مو بعد اللمس (كانت تطلع دائرة سوداء حول بعض الأزرار) */
@@ -7032,6 +7078,25 @@ window.addEventListener('pageshow', function (e) {
 
   /* ---------- الرئيسية: خيوط وومضات ---------- */
   var homeView = $('v-home');
+  /* [جديد] عدّاد مشاهدات حقيقي لكل الموقع (منشورات صور/كتابية، شورت، فيديو) — للمسجّل والزائر.
+     السيرفر (record_view) يحسب مشاهدة وحدة لكل شخص/جهاز كل 12 ساعة، ويرجّع الرقم الحقيقي الجديد.
+     ملاحظة: كنا نستدعي sb.rpc(...).catch مباشرة، وهذا كان يطيّح الطلب قبل ما يوصل السيرفر (عشان كذا كل
+     العدادات كانت صفر). الحين نستخدم then. */
+  var YW_SEEN = {};
+  function ywDevice() {
+    try { var d = localStorage.getItem('yw_dev'); if (!d || !/^[A-Za-z0-9_-]{16,64}$/.test(d)) { d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8); localStorage.setItem('yw_dev', d); } return d; }
+    catch (e) { if (!window.__ywDev) window.__ywDev = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14); return window.__ywDev; }
+  }
+  function ywView(type, id, cb) {
+    if (!sb || !id || !/^[0-9a-f-]{36}$/i.test(String(id))) return;
+    var k = type + ':' + id; if (YW_SEEN[k]) return; YW_SEEN[k] = 1;
+    try {
+      sb.rpc('record_view', { p_type: type, p_id: id, p_device: window.authUser ? null : ywDevice() }).then(function (r) {
+        if (r && !r.error && typeof r.data === 'number' && cb) { try { cb(r.data); } catch (e) {} }
+      }, function () {});
+    } catch (e) {}
+  }
+  window.ywView = ywView;
   function setRich(node, text) {
     node.textContent = '';
     text.split(/(#[^\s#.,:!?؟،؛]+)/).forEach(function (part) {
@@ -7100,9 +7165,14 @@ window.addEventListener('pageshow', function (e) {
     var vw = card.querySelector('.fviews'); vw.querySelector('span').textContent = fmtK(it.counts.v); vw.setAttribute('aria-label', 'المشاهدات ' + fmtK(it.counts.v));
     /* مشاهدة حقيقية: أول ما يظهر منشور حقيقي بالفيد نسجّل مشاهدة فعلية بقاعدة البيانات (مرة وحدة لكل منشور
        بهذي الجلسة) ونحدّث الرقم المعروض فوراً، نفس آلية increment_post_view المستخدمة بمعرض صورك الشخصي. */
-    if (it.realPostId && sb && window.authUser && !it._viewed) {
-      it._viewed = true; it.counts.v = (it.counts.v || 0) + 1; vw.querySelector('span').textContent = fmtK(it.counts.v); vw.setAttribute('aria-label', 'المشاهدات ' + fmtK(it.counts.v));
-      sb.rpc('increment_post_view', { p_post_id: it.realPostId }).catch(function () {});
+    if (it.realPostId && sb && !it._viewed) {
+      /* نحسب المشاهدة لما المنشور يبان فعلاً على الشاشة (نصه على الأقل)، مو بس لأنه انرسم تحت */
+      var paintV = function (n) { it.counts.v = n; vw.querySelector('span').textContent = fmtK(n); vw.setAttribute('aria-label', 'المشاهدات ' + fmtK(n)); };
+      var markV = function () { if (it._viewed) return; it._viewed = true; ywView('post', it.realPostId, paintV); };
+      if ('IntersectionObserver' in window) {
+        var vio = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { vio.disconnect(); setTimeout(function () { if (card.isConnected) markV(); }, 600); } }, { threshold: 0.5 });
+        vio.observe(card);
+      } else markV();
     }
     if (it.kind === 'thread') card.querySelector('.ftext').textContent = it.text; else setRich(card.querySelector('.ftext'), it.text);
     if (it.img) {
@@ -11126,15 +11196,83 @@ window.addEventListener('pageshow', function (e) {
     finish('انضافت لقصتك · ' + audText(aud));
   }
   var lvN = 0;
-  function addLong() {
-    var title = $('pre-cap').value.trim() || 'فيديو جديد';
-    if (sb && window.authUser) {
-      syncRealVideo(cur.url, title);
-      finish('انرفع الفيديو في SYW');
-      var tm0 = document.querySelector('.tab[data-view="me"]'); if (tm0) tm0.click();
-      showMeTab(2);
-      return;
+  /* [جديد] شاشة "تفاصيل الفيديو" قبل النشر: معاينة + عنوان + وصف + وسوم، وبعدين ننشر ونبين التقدم */
+  var vupEl = null;
+  function openVup(url, title0) {
+    if (vupEl) vupEl.remove();
+    var w = el('div', 'vup', ''
+      + '<header class="vup-h"><button class="vup-x" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h2>تفاصيل الفيديو</h2><button class="vup-go" type="button">نشر</button></header>'
+      + '<div class="vup-b">'
+      +   '<div class="vup-pv"><video playsinline muted preload="metadata"></video><button class="vup-pp" type="button" aria-label="تشغيل المعاينة"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button><span class="vup-dur"></span></div>'
+      +   '<label class="vup-f"><span class="vup-l">العنوان <em>مطلوب</em></span><input class="vup-t" type="text" maxlength="100" dir="auto" placeholder="عنوان يوصف الفيديو"><span class="vup-c"><b class="vup-tc">0</b>/100</span></label>'
+      +   '<label class="vup-f"><span class="vup-l">الوصف</span><textarea class="vup-d" maxlength="5000" dir="auto" rows="5" placeholder="عن إيش الفيديو؟ أضف تفاصيل، روابط، أو #وسوم عشان يوصل لناس أكثر"></textarea><span class="vup-c"><b class="vup-dc">0</b>/5000</span></label>'
+      +   '<div class="vup-tags" hidden></div>'
+      +   '<div class="vup-row"><span class="vup-ri"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></svg></span><span><b>يظهر لـ</b><small>الكل · في SYW وفيديوهاتك</small></span></div>'
+      + '</div>'
+      + '<div class="vup-st" hidden><div class="vup-bar"><i></i></div><p class="vup-msg"></p></div>');
+    w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'تفاصيل الفيديو');
+    var v = w.querySelector('video'), ti = w.querySelector('.vup-t'), ds = w.querySelector('.vup-d'), go = w.querySelector('.vup-go');
+    v.src = url + (url.indexOf('blob:') === 0 || url.indexOf('data:') === 0 ? '' : '#t=0.1');
+    v.addEventListener('loadedmetadata', function () { if (isFinite(v.duration)) w.querySelector('.vup-dur').textContent = vpFmt(v.duration); try { v.currentTime = Math.min(0.1, v.duration || 0); } catch (e) {} });
+    w.querySelector('.vup-pv').addEventListener('click', function () { if (v.paused) { v.muted = false; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); w.querySelector('.vup-pv').classList.add('on'); } else { v.pause(); w.querySelector('.vup-pv').classList.remove('on'); } });
+    v.addEventListener('ended', function () { w.querySelector('.vup-pv').classList.remove('on'); });
+    ti.value = title0 || '';
+    function paint() {
+      w.querySelector('.vup-tc').textContent = ti.value.length; w.querySelector('.vup-dc').textContent = ds.value.length;
+      go.disabled = !ti.value.trim();
+      var tags = (ds.value.match(/#[^\s#.,:!?؟،؛]+/g) || []).filter(function (t, i, a) { return a.indexOf(t) === i; }).slice(0, 12);
+      var tg = w.querySelector('.vup-tags'); tg.hidden = !tags.length; tg.innerHTML = '';
+      tags.forEach(function (t) { var c = el('span', 'vup-tag'); c.textContent = t; tg.appendChild(c); });
+      ds.style.height = 'auto'; ds.style.height = Math.min(320, Math.max(120, ds.scrollHeight)) + 'px';
     }
+    ti.addEventListener('input', paint); ds.addEventListener('input', paint); paint();
+    var busy = false;
+    function close() { if (busy) return; try { v.pause(); } catch (e) {} w.remove(); vupEl = null; }
+    w.querySelector('.vup-x').addEventListener('click', function () {
+      if (!busy && (ds.value.trim() || ti.value.trim() !== (title0 || '')) && !confirmSoft()) return;
+      close();
+    });
+    function confirmSoft() { return window.confirm ? window.confirm('تبي تلغي نشر الفيديو؟') : true; }
+    go.addEventListener('click', function () {
+      if (busy || go.disabled) return;
+      var title = ti.value.trim().slice(0, 100), desc = ds.value.trim().slice(0, 5000);
+      if (!(sb && window.authUser)) {
+        myVideos.unshift({ mine: true, real: true, id: 'mv' + Date.now().toString(36), url: url, title: title, desc: desc, dur: '', seed: 11000 + (++lvN) * 13, ai: 0, meta: '0 مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } });
+        if (typeof renderAll === 'function') renderAll(true);
+        renderMyVideos(); close(); toast('انضاف الفيديو لفيديوهاتك'); return;
+      }
+      busy = true; try { v.pause(); } catch (e) {}
+      w.classList.add('busy'); ti.disabled = ds.disabled = true; go.disabled = true;
+      var stEl = w.querySelector('.vup-st'), bar = w.querySelector('.vup-bar i'), msg = w.querySelector('.vup-msg'); stEl.hidden = false;
+      var P = { prep: [18, 'نجهّز الفيديو…'], up: [55, 'نرفع الفيديو…'], save: [90, 'ننشره…'], done: [100, 'انتشر الفيديو ✓'] };
+      syncRealVideo(url, title, desc, function (k, why) {
+        if (k === 'fail') {
+          busy = false; w.classList.remove('busy'); ti.disabled = ds.disabled = false; paint();
+          stEl.classList.add('bad'); bar.style.width = '100%'; msg.textContent = (why || 'تعذر النشر') + ' — جرّب مرة ثانية'; go.textContent = 'إعادة المحاولة'; return;
+        }
+        stEl.classList.remove('bad'); bar.style.width = P[k][0] + '%'; msg.textContent = P[k][1];
+        if (k === 'done') {
+          setTimeout(function () {
+            busy = false; close();
+            var tm0 = document.querySelector('.tab[data-view="me"]'); if (tm0) tm0.click();
+            try { showMeTab(2); } catch (e) {}
+          }, 650);
+        }
+      });
+    });
+    document.querySelector('.shell').appendChild(w); vupEl = w;
+    setTimeout(function () { if (!ti.value) ti.focus({ preventScroll: true }); }, 350);
+  }
+  window.__openVup = openVup;
+  function addLong() {
+    var title = $('pre-cap').value.trim();
+    var url0 = cur.url;
+    setTimeout(function () { openVup(url0, title); }, 60);
+    finish('رتّب تفاصيل الفيديو قبل النشر');
+    return;
+  }
+  function addLongLocal_unused() {
+    var title = 'فيديو جديد';
     myVideos.unshift({ mine: true, real: true, id: 'mv' + Date.now().toString(36), url: cur.url, title: title, dur: '', seed: 11000 + (++lvN) * 13, ai: 0, meta: '0 مشاهدة', age: 'الآن', c: { like: 0, cm: 0, rp: 0, sh: 0 } });
     if (typeof renderAll === 'function') renderAll(true);
     renderMyVideos();
@@ -11775,27 +11913,34 @@ window.addEventListener('pageshow', function (e) {
       try { renderMyVideos(); } catch (e) {}
     });
   }
-  function syncRealVideo(dataUrl, title) {
-    if (!sb || !window.authUser || !dataUrl) return;
+  /* [معدّل] الرفع صار يستقبل الوصف، ويبلّغ شاشة تفاصيل الفيديو بكل مرحلة (تجهيز/رفع/نشر) عشان تبين نسبة التقدم */
+  function syncRealVideo(dataUrl, title, desc, st) {
+    st = st || function () {};
+    if (!sb || !window.authUser || !dataUrl) { st('fail', 'سجّل دخولك عشان تنشر'); return; }
+    st('prep');
     fetch(dataUrl).then(function (res) { return res.blob(); }).then(function (blob) {
-      if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
+      if (blob.size > MAX_VIDEO_BYTES) { toast('الفيديو كبير، الحد الأقصى 45 ميجا'); st('fail', 'الفيديو كبير، الحد الأقصى 45 ميجا'); return; }
       function saveRow(mediaUrl) {
-        return sb.from('videos').insert({ user_id: window.authUser.id, media_url: mediaUrl, title: title || null, created_at: new Date().toISOString() }).then(function (r) {
-          if (r.error) toast('تعذر نشر الفيديو: ' + r.error.message);
-          else { toast('✓ انضاف الفيديو للسيرفر'); syncMyVideosFromServer(); }
+        st('save');
+        var row = { user_id: window.authUser.id, media_url: mediaUrl, title: title || null, created_at: new Date().toISOString() };
+        if (desc) row.description = desc;
+        return sb.from('videos').insert(row).then(function (r) {
+          if (r.error) { toast('تعذر نشر الفيديو: ' + r.error.message); st('fail', 'تعذر نشر الفيديو'); }
+          else { toast('✓ انتشر الفيديو'); st('done'); syncMyVideosFromServer(); }
         });
       }
       return compressVideoBlob(blob).then(function (outBlob) {
         outBlob = outBlob || blob;
         var ct = outBlob.type || 'video/mp4', ext = ct.indexOf('webm') >= 0 ? 'webm' : 'mp4';
         var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.' + ext;
+        st('up');
         return mediaStore().upload(path, outBlob, { contentType: ct, cacheControl: '31536000' }).then(function (up) {
-          if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); return; }
+          if (up.error) { toast('تعذر رفع الفيديو: ' + up.error.message); st('fail', 'تعذر رفع الفيديو'); return; }
           var pub = mediaStore().getPublicUrl(path);
           return saveRow(pub.data.publicUrl);
         });
       });
-    }).catch(function () { toast('تعذر رفع الفيديو'); });
+    }).catch(function () { toast('تعذر رفع الفيديو'); st('fail', 'تعذر رفع الفيديو'); });
   }
   function deleteRealVideo(id, cb) { deleteOwned('video', id, cb, 'الفيديو'); }
 
@@ -14315,7 +14460,7 @@ window.addEventListener('pageshow', function (e) {
     else if (on) { if (hold.mus) MUS.play(hold.mus, 'v'); else MUS.stop(); }
     if (on && hold && hold.id != null && !hold._viewed) {
       hold._viewed = true; hold.view_count = (hold.view_count || 0) + 1;
-      if (sb) sb.rpc('increment_post_view', { p_post_id: hold.id }).catch(function () {});
+      ywView('post', hold.id, function (n) { hold.view_count = n; });
     }
     if (card._snd) card._snd();
   }
@@ -16969,7 +17114,7 @@ window.addEventListener('pageshow', function (e) {
           /* نفس هذا الشورت ممكن يكون معروض بصف "Short SYW" أو بشبكة استكشف بنفس اللحظة — ندفع نفس الرقم
              الجديد لأي مكان ثاني يعرضه، عشان ما يضل رقمه القديم ثابت هناك وكأنه ما تحدّث. */
           pushMeta(it);
-          sb.rpc('increment_short_view', { p_short_id: it.id }).catch(function () {});
+          ywView('short', it.id, function (nv) { it.view_count = nv; it.meta = fmtBig(nv) + ' مشاهدة'; var vs2 = n.querySelector('.shv-v span'); if (vs2) vs2.textContent = it.meta; pushMeta(it); });
         }
       } else v.pause();
     });
@@ -17277,13 +17422,20 @@ window.addEventListener('pageshow', function (e) {
       /* نفس هذا الفيديو ممكن يكون معروض بنفس اللحظة بصف "فيديوهات" أو شبكة استكشف — ندفع الرقم الجديد لأي
          مكان ثاني يعرضه (نفس الآلية المستخدمة أصلاً لعداد مشاهدات الشورت)، عشان رقمه يتحدّث بكل مكان. */
       pushMeta(it);
-      sb.rpc('increment_video_view', { p_video_id: it.id }).catch(function () {});
+      ywView('video', it.id, function (nv) { it.view_count = nv; it.meta = fmtBig(nv) + ' مشاهدة'; pushMeta(it); if (vdpIt === it) { var vs3 = document.querySelector('#vdp-body .vdp-vw span'); if (vs3) vs3.textContent = it.meta; } });
     }
     var c = cnts(it), pl = $('vdp-pl');
     pl.classList.remove('playing'); $('vdp-prog').style.animation = 'none'; void $('vdp-prog').offsetWidth; $('vdp-prog').style.animation = '';
     $('vdp-art').innerHTML = it.url ? '' : storyArt(it.seed, 6, 3); vdpVid = null; VP.it = it; VP.t = 0; VP.dur = secOf(it.dur); VP.drag = false; clearInterval(VP.timer); $('vdp-pl').classList.add('ctl'); vpPaint();
     if (it.url) {
-      var vv = document.createElement('video'); vv.src = it.url; vv.playsInline = true; vv.preload = 'metadata'; vv.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain;background:#0B0B0C';
+      var vv = document.createElement('video'); vv.setAttribute('playsinline', ''); vv.setAttribute('webkit-playsinline', ''); vv.playsInline = true; vv.preload = 'auto'; vv.src = it.url; vv.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain;background:#0B0B0C';
+      /* [جديد] مؤشر تحميل حقيقي فوق الفيديو بدل شاشة سوداء ساكتة، ورسالة لو تعذر التحميل */
+      var vld = el('div', 'vdp-ld', '<i></i>'); $('vdp-art').appendChild(vld);
+      var ldOn = function () { vld.classList.add('on'); }, ldOff = function () { vld.classList.remove('on'); };
+      ldOn();
+      vv.addEventListener('waiting', ldOn); vv.addEventListener('stalled', function () { if ($('vdp-pl').classList.contains('playing')) ldOn(); });
+      vv.addEventListener('canplay', ldOff); vv.addEventListener('playing', ldOff); vv.addEventListener('loadeddata', ldOff);
+      vv.addEventListener('error', function () { ldOff(); vld.classList.add('err'); vld.innerHTML = '<span>تعذر تحميل الفيديو</span><button type="button">إعادة المحاولة</button>'; vld.querySelector('button').addEventListener('click', function (e) { e.stopPropagation(); vld.classList.remove('err'); vld.innerHTML = '<i></i>'; ldOn(); vv.load(); $('vdp-pl').classList.add('playing'); vdpSync(); }); });
       vv.addEventListener('timeupdate', function () { if (!VP.drag && vv.duration) { VP.t = vv.currentTime; VP.dur = vv.duration; vpPaint(); } });
       vv.addEventListener('loadedmetadata', function () { if (isFinite(vv.duration)) { VP.dur = vv.duration; vpPaint(); } if (VP.fs) vpRot(); });
       vv.addEventListener('ended', vpEnded);
@@ -17295,11 +17447,24 @@ window.addEventListener('pageshow', function (e) {
     if (it.by && it.by[1] !== state.user && !it.real) tt.appendChild(moBtn({ kind: 'فيديو', who: it.title, bk: it.by[1], bl: '@' + it.by[1], onHide: function () { HID_SET['v' + it.seed] = 1; closeVdp(); try { renderAll(true); } catch (e) {} }, afterBlock: closeVdp }));
     var sub = el('p', 'vdp-sub', '<span class="vdp-vw">' + DOVE_SM + '<span></span></span><span class="vdp-rest"></span>');
     sub.querySelector('.vdp-vw span').textContent = it.meta; sub.querySelector('.vdp-rest').textContent = ' · ' + it.age + ' · ' + it.dur; body.appendChild(sub);
-    var DS = ['في هذا المقطع نمر على الفكرة خطوة بخطوة، من الأساسات إلى التطبيق العملي.', 'نبسّط الأشياء المعقدة ونرتّبها بشكل هندسي واضح ومريح للعين.', 'جربنا أكثر من طريقة وخلّصنا لأفضل نتيجة نقدر نوصلها.'];
-    var dsc = el('div', 'vdp-desc', '<div><p class="d1"></p><p class="d2"></p><p class="d3"></p></div>');
-    dsc.querySelector('.d1').textContent = DS[it.seed % 3] + ' ' + DS[(it.seed + 1) % 3];
-    dsc.querySelector('.d2').textContent = '00:00 المقدمة · 02:10 الفكرة الأساسية · 05:30 التطبيق · ' + it.dur + ' الختام';
-    dsc.querySelector('.d3').textContent = '#تصميم #تطبيقات #You_World';
+    /* [جديد] الوصف الحقيقي اللي كتبه صاحب الفيديو وقت الرفع (بدل النص التجريبي الثابت) */
+    var dsc = el('div', 'vdp-desc', '<div><p class="d1"></p><p class="d2"></p></div>');
+    var chev0 = tt.querySelector('.vdp-chev');
+    function paintDesc(txt) {
+      txt = String(txt || '').trim();
+      if (txt) { setRich(dsc.querySelector('.d1'), txt); chev0.hidden = false; }
+      else { dsc.querySelector('.d1').textContent = ''; chev0.hidden = true; dsc.classList.remove('open'); }
+      var dd = it.created_at ? new Date(it.created_at) : null;
+      dsc.querySelector('.d2').textContent = dd && !isNaN(dd) ? 'نُشر ' + dd.toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+    }
+    paintDesc(it.desc);
+    if (it.id && /^[0-9a-f-]{36}$/i.test(String(it.id)) && sb && it.desc == null) {
+      sb.from('videos').select('description,created_at').eq('id', it.id).maybeSingle().then(function (r) {
+        if (!r || r.error || !r.data) return;
+        it.desc = r.data.description || ''; if (!it.created_at) it.created_at = r.data.created_at;
+        if (vdpIt === it) paintDesc(it.desc);
+      }, function () {});
+    }
     tt.querySelector('.vdp-chev').addEventListener('click', function () {
       var o = !dsc.classList.contains('open'); dsc.classList.toggle('open', o); this.classList.toggle('open', o);
       this.setAttribute('aria-expanded', String(o)); this.setAttribute('aria-label', o ? 'إخفاء الوصف' : 'عرض الوصف');
@@ -17326,7 +17491,7 @@ window.addEventListener('pageshow', function (e) {
     }
     ensureRealInteract(it, 'video', paintActs);
     paintActs(); body.appendChild(acts);
-    if (it.id) { var svb = el('button', 'vdp-sv', PI.add + '<span>حفظ في قائمة تشغيل</span>'); svb.type = 'button'; svb.addEventListener('click', function () { plSheet(it); }); body.appendChild(svb); }
+    if (it.id) { var svb = el('button', 'vdp-sv', PI.add + '<span>حفظ في قائمة تشغيل</span>'); svb.type = 'button'; svb.addEventListener('click', function () { if (!(sb && window.authUser)) { window.requireAuth(); return; } plSheet(it); }); body.appendChild(svb); }
     body.appendChild(dsc);
     var q = personByHandle(it.by[1]), au = el('div', 'vdp-au', '<button class="vdp-a" type="button"><span class="vdp-av"' + (it.uid ? ' data-ring="' + String(it.uid).replace(/"/g, '') + '"' : '') + '>' + (it.real && it.avatarUrl ? avatarHtml({ real: true, avatarUrl: it.avatarUrl }) : personAvatar(it.ai)) + '</span><span class="vdp-nm"><b></b><small></small></span></button><button class="pbtn vdp-bell" type="button"></button><button class="pbtn" type="button"></button>');
     au.querySelector('b').textContent = it.by[0]; if (isVer(it.by[1])) au.querySelector('b').appendChild(vbEl());
@@ -17347,11 +17512,37 @@ window.addEventListener('pageshow', function (e) {
       bl.innerHTML = BELL_ICO;
     }
     paintB(false);
-    bl.addEventListener('click', function () { NOTIF[bq[1]] = !NOTIF[bq[1]]; paintB(NOTIF[bq[1]]); if (NOTIF[bq[1]]) { bellNotes(bq); toast('شغّلنا التنبيهات'); } else toast('وقفنا التنبيهات'); });
+    bl.addEventListener('click', function () { if (it.real && !(sb && window.authUser)) { window.requireAuth(); return; } NOTIF[bq[1]] = !NOTIF[bq[1]]; paintB(NOTIF[bq[1]]); if (NOTIF[bq[1]]) { bellNotes(bq); toast('شغّلنا التنبيهات'); } else toast('وقفنا التنبيهات'); });
     var pb = au.querySelector('.pbtn:last-child');
     function paintF() { pb.className = 'pbtn ' + (FOL[it.by[1]] ? 'on' : 'add'); pb.innerHTML = FOL[it.by[1]] ? OK_ICO : ADD_ICO; pb.setAttribute('aria-label', FOL[it.by[1]] ? 'تمت الإضافة' : 'إضافة'); }
     paintF();
-    pb.addEventListener('click', function () { if (q) { setFollow(q, !FOL[q[1]]); paintF(); toast(FOL[q[1]] ? 'تمت إضافة ' + q[0] : 'انحذفت الإضافة'); } });
+    /* [جديد] زر الإضافة يتابع صاحب الفيديو فعلياً بقاعدة البيانات (كان يشتغل بس للحسابات التجريبية) */
+    var me0 = window.authUser && window.authUser.id;
+    if (it.real && it.uid && me0 === it.uid) pb.hidden = true;
+    if (it.real && it.uid && sb && me0 && me0 !== it.uid) {
+      sb.from('follows').select('follower_id').eq('follower_id', me0).eq('following_id', it.uid).maybeSingle().then(function (r) {
+        if (r && !r.error) { FOL[it.by[1]] = !!r.data; paintF(); }
+      }, function () {});
+    }
+    var fBusy = false;
+    pb.addEventListener('click', function () {
+      if (it.real && it.uid) {
+        if (!(sb && window.authUser)) { window.requireAuth(); return; }
+        if (fBusy || window.authUser.id === it.uid) return;
+        fBusy = true; var on = !FOL[it.by[1]]; FOL[it.by[1]] = on; paintF();
+        var rq = on ? sb.from('follows').insert({ follower_id: window.authUser.id, following_id: it.uid })
+                    : sb.from('follows').delete().eq('follower_id', window.authUser.id).eq('following_id', it.uid);
+        rq.then(function (r) {
+          fBusy = false;
+          if (r.error && !(on && /duplicate/i.test(r.error.message || ''))) { FOL[it.by[1]] = !on; paintF(); toast('تعذر التحديث، جرّب مرة ثانية'); return; }
+          toast(on ? 'تمت إضافة ' + it.by[0] : 'انحذفت الإضافة');
+          if (on) { try { notifyUser(it.uid, 'follow', 'بدأ يتابعك'); } catch (e) {} }
+          sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', it.uid).then(function (r2) { au.querySelector('small').textContent = fmtCount(r2.count || 0) + ' منضم'; }, function () {});
+        }, function () { fBusy = false; FOL[it.by[1]] = !on; paintF(); toast('تعذر التحديث'); });
+        return;
+      }
+      if (q) { setFollow(q, !FOL[q[1]]); paintF(); toast(FOL[q[1]] ? 'تمت إضافة ' + q[0] : 'انحذفت الإضافة'); }
+    });
     body.appendChild(au);
     var hh = el('div', 'vdp-h', '<span class="yw-box wd" aria-hidden="true"><i class="yw-mk"></i></span><span></span>'); hh.lastChild.textContent = 'فيديوهات أخرى';
     body.appendChild(hh);
@@ -17369,6 +17560,8 @@ window.addEventListener('pageshow', function (e) {
       rl.forEach(function (o) { rel.appendChild(relCard(o)); });
     }
     body.appendChild(rel); body.scrollTop = 0;
+    /* [جديد] يبدأ التشغيل فوراً من نفس الضغطة (مثل يوتيوب) بدل ما تحتاج تضغط تشغيل وتنتظر */
+    if (vdpVid) { pl.classList.add('playing'); vdpSync(); }
   }
   function openVdp(it, q) { vdpQ = q || null; vdpEl.hidden = false; vdpRender(it); $('vdp-back').focus({ preventScroll: true }); }
   function closeVdp() { if (VP.fs) vpExitFs(); vdpQ = null; vdpEl.hidden = true; $('vdp-pl').classList.remove('playing'); vdpSync(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (x) {} }
