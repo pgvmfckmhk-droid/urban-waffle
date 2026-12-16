@@ -4075,6 +4075,68 @@ body.sp-off #v-spot { display: none !important; }
   <svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="16" rx="2"/><path d="M12 22l3-3h-6l3 3z"/><path d="M19 9a7 7 0 1 1-2-4.9" stroke-dasharray="2 2"/></svg>
   <p>رجاءً أرجع جوالك للوضع العمودي عشان يشتغل التطبيق صح</p>
 </div>
+<style id="yw-desktop">
+/* ============ [جديد] نسخة الكمبيوتر واللابتوب (الشاشات العريضة فقط، الجوال ما يتأثر أبد) ============ */
+@media (min-width: 1024px) {
+  :root { --side: 252px; }
+  html, body { background: var(--bg); }
+  .shell { max-width: none; margin: 0; margin-inline-start: var(--side); width: calc(100% - var(--side)); border-inline: 0; }
+  /* الشريط السفلي يصير قائمة جانبية ثابتة */
+  .tabbar, body.trading-mode .tabbar {
+    position: fixed; top: 0; bottom: 0; inset-inline-start: 0; width: var(--side); z-index: 60;
+    display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+    padding: 92px 14px 24px; border-top: 0; border-inline-end: 1px solid var(--hair); background: var(--bg);
+  }
+  .tabbar::before {
+    content: 'Your World'; position: absolute; top: 30px; inset-inline-start: 26px;
+    font-size: 24px; font-weight: 800; letter-spacing: -.3px; color: var(--orange); direction: ltr;
+  }
+  .tabbar .tab { flex-direction: row; justify-content: flex-start; gap: 16px; height: 54px; padding: 0 16px; font-size: 16px; font-weight: 600; border-radius: 16px; color: var(--muted); transition: background .15s, color .15s; }
+  .tabbar .tab:hover { background: var(--surface-2); color: var(--fg); }
+  .tabbar .tab[aria-current="page"] { color: var(--fg); background: var(--surface-2); }
+  .tabbar .tab svg, .tabbar .tab .tab-ico, .tabbar .tab .ic-flock { width: 26px; height: 26px; flex: none; }
+  .tabbar .tab[data-view="home"] { order: 1; } .tabbar .tab[data-view="follow"] { order: 2; } .tabbar .tab[data-view="info"] { order: 3; } .tabbar .tab[data-view="me"] { order: 4; }
+  .tabbar .add { order: 5; width: 100%; height: 50px; margin: 14px 0 0; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  .tabbar .add::after { content: 'إنشاء'; color: var(--on-fg); }
+  /* المحتوى بالنص بعرض مريح للعين */
+  .view:not(#v-follow):not(.sw-shorts) { padding-inline: max(0px, calc((100% - 720px) / 2)); }
+  .view.sw-shorts { padding-inline: max(0px, calc((100% - 760px) / 2)); }
+  /* النوافذ المنبثقة تصير بالنص بدل ما تطلع من تحت */
+  .sheet-wrap { align-items: center; justify-content: center; }
+  .sheet-wrap > .sheet { max-width: 560px; border-radius: var(--r-l); max-height: 86%; }
+
+  /* الشورتات: الفيديو بالنص بمقاس الجوال (9:16) وأزرار التفاعل جنبه، مثل المنصات العالمية */
+  .shv-it { --stw: min(calc(100% - 220px), calc((100vh - 32px) * 0.5625)); background: #0B0B0C; }
+  .shv-it .art { inset: 16px auto 16px 50%; width: var(--stw); transform: translateX(-50%); border-radius: 20px; overflow: hidden; background: #000; }
+  .shv-it::after { inset: auto auto 16px 50%; width: var(--stw); transform: translateX(-50%); border-radius: 0 0 20px 20px; }
+  .shv-info { right: calc(50% - var(--stw) / 2 + 16px); left: calc(50% - var(--stw) / 2 + 16px); bottom: 34px; }
+  .shv-rail { left: calc(50% - var(--stw) / 2 - 82px); bottom: 20px; background: rgba(255,255,255,.08); }
+  .shv-pg { left: calc(50% - var(--stw) / 2 + 12px); right: calc(50% - var(--stw) / 2 + 12px); bottom: 16px; }
+  /* صفحة الفيديو الطويل: المشغّل بالنص بعرض مريح */
+  .vdp > * { width: 100%; max-width: 1080px; margin-inline: auto; }
+  /* البريد الزاجل: قائمة المحادثات جنب المحادثة المفتوحة (مثل واتساب ويب) */
+  .msgs { flex-direction: row; }
+  .msgs > #m-list, .msgs > #m-list[hidden] { display: flex !important; flex: 0 0 380px; max-width: 380px; border-inline-end: 1px solid var(--hair); }
+  .msgs > #m-thread, .msgs > #m-notes { flex: 1; min-width: 0; }
+  .msgs:has(> #m-thread[hidden]):has(> #m-notes[hidden])::after {
+    content: 'اختر محادثة من القائمة'; flex: 1; display: grid; place-items: center; color: var(--muted); font-size: 15px;
+  }
+  .mng { align-items: center; justify-content: center; }
+  .mng-sheet { max-width: 520px; border-radius: 24px; max-height: 86vh; overflow-y: auto; padding-bottom: 18px; box-shadow: 0 24px 80px rgba(0,0,0,.35); }
+  .mng-grip, .sheet-wrap .grip { display: none; }
+  /* عالمك على الكمبيوتر: شاشة تداول كاملة — الشارت كبير، و"قائمتي" لوحة ثابتة جنبه مثل منصات التداول */
+  #v-follow { right: var(--side) !important; left: 0 !important; }
+  #v-follow .vela-drawer { transform: none !important; inset: 0 auto 0 0; width: 360px; border-inline-start: 1px solid var(--hair); z-index: 5; box-shadow: none; }
+  #v-follow .vela-host-wrap { margin-left: 360px; }
+  body.trading-mode .vela-toolbar-fixed { display: none !important; }
+  #v-follow { bottom: 0 !important; }
+  body.vela-full #v-follow { right: 0 !important; }
+  body.vela-full #v-follow .vela-host-wrap { margin-left: 0; }
+  /* ملفات الناس والملف الشخصي: عمود بالنص */
+  .upf > *, .usr > * { max-width: 760px; margin-inline: auto; width: 100%; }
+}
+@media (min-width: 1400px) { :root { --side: 280px; } }
+</style>
 <div class="shell" dir="rtl" lang="ar">
   <div class="pbird" id="pbird" aria-hidden="true">
     <svg viewBox="0 0 64 48"><g fill="#C8651F">
@@ -11696,7 +11758,7 @@ window.addEventListener('pageshow', function (e) {
       bar.innerHTML = '<p>عشان توصلك الإشعارات على آيفون: اضغط زر المشاركة <b>⬆︎</b> بالأسفل، واختر «إضافة إلى الشاشة الرئيسية»</p><button type="button">فهمت</button>';
       document.body.appendChild(bar);
       var tb = document.querySelector('.tabbar');
-      bar.style.bottom = 'calc(' + ((tb ? tb.offsetHeight : 0) + 14) + 'px + env(safe-area-inset-bottom, 0px))';
+      bar.style.bottom = 'calc(' + ((tb && !window.matchMedia('(min-width: 1024px)').matches ? tb.offsetHeight : 0) + 14) + 'px + env(safe-area-inset-bottom, 0px))';
       bar.querySelector('button').addEventListener('click', function () { bar.remove(); });
     } catch (e) {}
   }
@@ -14501,7 +14563,7 @@ window.addEventListener('pageshow', function (e) {
   function openRealProfile(c, fromThread) {
     upfRet = fromThread ? c : null; closeMsgs(); closeAllSp();
     if (!panel.hidden) closePanel();
-    upfEl.style.bottom = document.querySelector('.tabbar').offsetHeight + 'px';
+    upfEl.style.bottom = (window.matchMedia('(min-width: 1024px)').matches ? 0 : document.querySelector('.tabbar').offsetHeight) + 'px';
     upfStack.push({ real: c, mode: 'profile' });
     if (upfRetShvNext) { upfRetShv = upfRetShvNext; upfRetShvNext = null; }
     upfEl.hidden = false; upfRender();
@@ -15838,7 +15900,7 @@ window.addEventListener('pageshow', function (e) {
     }, 300);
   }
   function openUsr() {
-    usrEl.style.bottom = document.querySelector('.tabbar').offsetHeight + 'px';
+    usrEl.style.bottom = (window.matchMedia('(min-width: 1024px)').matches ? 0 : document.querySelector('.tabbar').offsetHeight) + 'px';
     usrEl.hidden = false; usrRender(); $('usr-q').focus({ preventScroll: true });
   }
   function closeUsr() { usrEl.hidden = true; }
@@ -15913,7 +15975,7 @@ window.addEventListener('pageshow', function (e) {
   function openUpf(h) {
     if (!personByHandle(h)) return;
     if (!panel.hidden) closePanel();
-    upfEl.style.bottom = document.querySelector('.tabbar').offsetHeight + 'px';
+    upfEl.style.bottom = (window.matchMedia('(min-width: 1024px)').matches ? 0 : document.querySelector('.tabbar').offsetHeight) + 'px';
     upfStack.push({ h: h, mode: 'profile' });
     upfEl.hidden = false; upfRender();
   }
