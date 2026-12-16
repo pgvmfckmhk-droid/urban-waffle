@@ -6852,7 +6852,7 @@ window.addEventListener('pageshow', function (e) {
     }).filter(function (x) { return matches(x); });
   }
   function myExploreItems() {
-    var out = myShortExplore().concat(myPosts.map(function (p) {
+    var out = [].concat(myPosts.filter(function (p) { return !p.text && !!p.url; }).map(function (p) {
       if (!p.mk) p.mk = ++mkN;
       var it = { real: p, cap: p.cap || (p.type === 'video' ? 'فيديو جديد' : (p.text ? 'منشور' : 'صورة جديدة')), by: mineBy() };
       var x = px(it);
@@ -6884,7 +6884,10 @@ window.addEventListener('pageshow', function (e) {
   /* دائرة التحميل تحت "استكشف" (xsent) كانت تختفي بس إذا فيه بحث نشط، وتضل تدور للأبد حتى لو خلصت كل
      المنشورات الحقيقية الموجودة فعلاً (لأنه ما حد كان يحدّث حالتها بعد أول مرة) — يبين للمستخدم وكأن
      الصفحة "عالقة بالتحميل" مع إنها خلصت فعلاً. نخفيها أول ما نتأكد إنه ماكو شي زيادة نجيبه. */
-  function updateXsent() { var e = $('xsent'); if (e) e.hidden = !!query || !!REAL_X_DONE.all; }
+  function updateXsent() { var e = $('xsent'); if (e) e.hidden = !!query || !!REAL_X_DONE.post; }
+  /* [جديد] "استكشف" للمنشورات اللي فيها صورة أو فيديو بس. الشورت مكانه Short SYW، والفيديو الطويل مكانه
+     "فيديوهات"، والمنشور الكتابي مكانه الرئيسية — كل نوع بمكانه المخصص وما يتكرر بمكان ثاني. */
+  function isExplorePost(it) { return !!it && (it.realKind === 'post' || it.kind === 'post') && !!it.url; }
   function appendPosts() {
     var grid = $('xgrid'), frag = document.createDocumentFragment();
     if (postsN === 0) myExploreItems().forEach(function (it) { frag.appendChild(postTile(it)); });
@@ -6893,10 +6896,10 @@ window.addEventListener('pageshow', function (e) {
       postsN = 400;
       if (sb) {
         var qGen = XGRID_GEN;
-        fetchExploreRows(null, 60, function (items) {
+        fetchExploreRows('post', 60, function (items) {
           if (qGen !== XGRID_GEN) return;
           var f2 = document.createDocumentFragment();
-          items.filter(matches).forEach(function (it) { if (it.id && XSEEN_IDS[it.realKind + ':' + it.id]) return; if (it.id) XSEEN_IDS[it.realKind + ':' + it.id] = true; f2.appendChild(postTile(it)); });
+          items.filter(isExplorePost).filter(matches).forEach(function (it) { if (it.id && XSEEN_IDS[it.realKind + ':' + it.id]) return; if (it.id) XSEEN_IDS[it.realKind + ':' + it.id] = true; f2.appendChild(postTile(it)); });
           grid.appendChild(f2);
           $('syw-explore-sec').hidden = !grid.children.length;
           $('q-empty').hidden = !!($('srow').children.length || $('vlist').children.length || grid.children.length);
@@ -6906,11 +6909,11 @@ window.addEventListener('pageshow', function (e) {
       if (XQ_FETCHING) { grid.appendChild(frag); return; }
       XQ_FETCHING = true;
       var pGen = XGRID_GEN;
-      fetchExploreRows(null, 24, function (items) {
+      fetchExploreRows('post', 24, function (items) {
         XQ_FETCHING = false;
         if (pGen !== XGRID_GEN) return;
         var f2 = document.createDocumentFragment();
-        items.forEach(function (it) { if (it.id && XSEEN_IDS[it.realKind + ':' + it.id]) return; if (it.id) XSEEN_IDS[it.realKind + ':' + it.id] = true; f2.appendChild(postTile(it)); });
+        items.filter(isExplorePost).forEach(function (it) { if (it.id && XSEEN_IDS[it.realKind + ':' + it.id]) return; if (it.id) XSEEN_IDS[it.realKind + ':' + it.id] = true; f2.appendChild(postTile(it)); });
         grid.appendChild(f2);
         $('syw-explore-sec').hidden = !grid.children.length;
         $('q-empty').hidden = !!($('srow').children.length || $('vlist').children.length || grid.children.length);
@@ -10846,7 +10849,7 @@ window.addEventListener('pageshow', function (e) {
   function showPre(m) {
     cur = m; preMus = null; MUS.stop(); preMuPaint();
     var pm = $('pre-media'); pm.innerHTML = ''; pm.appendChild(mediaEl(m, false));
-    $('pre-cap').value = ''; $('pre-cap').hidden = m.from === 'camera'; $('snp').hidden = true;
+    $('pre-cap').value = ''; $('pre-cap').hidden = m.from === 'camera' || m.pre === 'long'; $('snp').hidden = true;
     dst = []; dstOn = {}; snpPick = []; AUD.st = { mode: 'all', groups: [] }; AUD.q = { mode: 'all', groups: [] };
     if (m.from === 'camera') dst.push({ k: 'q', l: 'قصتي', d: 'حلقة على صورتك وستريك', fn: addQ }, { k: 'st', l: 'حكايتي', d: 'على غلاف ملفك', fn: addStory });
     else {
@@ -11264,7 +11267,18 @@ window.addEventListener('pageshow', function (e) {
       });
     });
     document.querySelector('.shell').appendChild(w); vupEl = w;
-    setTimeout(function () { if (!ti.value) ti.focus({ preventScroll: true }); }, 350);
+    /* [جديد] لما يطلع الكيبورد بالجوال، نخلي الشاشة بحجم الجزء الظاهر بس (بدل ما الصفحة كلها ترتفع وتطير
+       المعاينة والعنوان فوق)، ونمرر الخانة اللي تكتب فيها لين تبان */
+    var vvp = window.visualViewport;
+    function vfit() {
+      if (!vupEl || !vvp || window.innerWidth >= 1024) return;
+      var kb = Math.max(0, window.innerHeight - vvp.height - vvp.offsetTop);
+      w.style.bottom = kb + 'px'; w.style.top = vvp.offsetTop + 'px';
+      try { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } catch (e) {}
+    }
+    if (vvp) { vvp.addEventListener('resize', vfit); vvp.addEventListener('scroll', vfit); }
+    [ti, ds].forEach(function (f) { f.addEventListener('focus', function () { setTimeout(function () { vfit(); try { f.closest('.vup-f').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 320); }); });
+    var origClose = close; close = function () { if (vvp) { vvp.removeEventListener('resize', vfit); vvp.removeEventListener('scroll', vfit); } origClose(); };
   }
   window.__openVup = openVup;
   function addLong() {
