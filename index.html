@@ -9654,6 +9654,8 @@ window.addEventListener('pageshow', function (e) {
     fol.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; }, { passive: true });
     fol.addEventListener('touchmove', function (e) {
       if (!document.body.classList.contains('trading-mode') || !e.cancelable) return;
+      /* [سلاسة] داخل "قائمتي": نخلي التمرير للمتصفح مباشرة (القائمة نفسها ما تسحب الصفحة بفضل overscroll-behavior) */
+      if (e.target && e.target.closest && e.target.closest('.vela-drawer-body')) return;
       var dy = e.touches[0].clientY - y0, el = e.target;
       var drawerOpen = $('vela-drawer') && $('vela-drawer').classList.contains('open');
       if (!drawerOpen && el.closest && el.closest('#vela-host')) {
@@ -13168,7 +13170,7 @@ window.addEventListener('pageshow', function (e) {
         MYADS.items.unshift({ id: 'a' + row.id, rowId: row.id, t: Date.parse(row.created_at) || Date.now(), seed: spProdSeed(row.id), cm: [], title: row.title, price: Number(row.price) || 0, cat: row.category, city: row.city, desc: row.description || '', img: row.image_url || null, imgs: row.image_url ? [row.image_url] : [], zj: true });
         recovered = true;
       });
-      if (recovered) { adSave(); MYADS.items.forEach(adReg); toast('استرجعنا إعلانات كانت عندك بالسيرفر'); }
+      if (recovered) { adSave(); MYADS.items.forEach(adReg); }
       var ownerIds = otherRows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       function withProfiles(cb) { if (!ownerIds.length) { cb({}); return; } sb.from('profiles').select('id,name,username,verified').in('id', ownerIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p; }); cb(map); }); }
       withProfiles(function (profMap) {
@@ -17434,7 +17436,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
       var up = (st.pct || 0) >= 0;
       var dp = row.dp != null ? row.dp : autoDp(st.price);
       var div = document.createElement('div');
-      div.className = 'vela-wl-row' + (row.sym === obSym ? ' active' : '');
+      div.className = 'vela-wl-row' + (row.sym === obSym ? ' active' : ''); div.setAttribute('data-sym', row.sym);
       div.innerHTML =
         '<span><span class="vela-wl-sym">' + row.label + '</span>' + (row.sub ? '<span class="vela-wl-sim">' + row.sub + '</span>' : '') + '</span>' +
         '<span class="vela-wl-px">' + (st.price != null ? velaFmt(st.price, dp) : '…') + '</span>' +
@@ -17459,6 +17461,28 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     });
   }
   renderWatchlist();
+  /* [سلاسة] الأسعار كانت تعيد بناء القائمة كاملة مع كل تحديث (عدة مرات بالثانية من Binance)،
+     فينحذف السطر اللي تحت إصبعك وأنت تسحب، فتعلق الصفحة. الحين نحدّث الأرقام بس في مكانها، ومرة كل ربع ثانية بالأكثر. */
+  var wlPaintT = 0;
+  function wlPaint() {
+    wlPaintT = 0;
+    var box = document.getElementById('vela-wl-rows'); if (!box) return;
+    var rows = box.querySelectorAll('.vela-wl-row[data-sym]');
+    if (rows.length !== WL.length) { renderWatchlist(); return; }
+    WL.forEach(function (row, i) {
+      var el = rows[i]; if (!el || el.getAttribute('data-sym') !== row.sym) return;
+      var st = wlState[row.sym] || {}, up = (st.pct || 0) >= 0, dp = row.dp != null ? row.dp : autoDp(st.price);
+      var px = el.querySelector('.vela-wl-px'), ab = el.querySelector('.vela-wl-abs'), ch = el.querySelector('.vela-wl-chg');
+      var tPx = st.price != null ? velaFmt(st.price, dp) : '…';
+      var tAb = st.abs != null ? ((up ? '+' : '') + velaFmt(st.abs, dp)) : '';
+      var tCh = st.pct != null ? ((up ? '+' : '') + st.pct.toFixed(2) + '%') : '';
+      var cls = up ? 'up' : 'down';
+      if (px && px.textContent !== tPx) px.textContent = tPx;
+      if (ab) { if (ab.textContent !== tAb) ab.textContent = tAb; if (ab.className !== 'vela-wl-abs ' + cls) ab.className = 'vela-wl-abs ' + cls; }
+      if (ch) { if (ch.textContent !== tCh) ch.textContent = tCh; if (ch.className !== 'vela-wl-chg ' + cls) ch.className = 'vela-wl-chg ' + cls; }
+    });
+  }
+  function wlPaintSoon() { if (!wlPaintT) wlPaintT = setTimeout(wlPaint, 250); }
 
   var wlSocket = null;
   function connectWatchlistSocket() {
@@ -17473,7 +17497,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
           var msg = JSON.parse(ev.data), d = msg && msg.data;
           if (!d || !d.s) return;
           wlState[d.s] = { price: parseFloat(d.c), abs: parseFloat(d.p), pct: parseFloat(d.P) };
-          renderWatchlist();
+          wlPaintSoon();
         } catch (e) {}
       };
     } catch (e) {}
@@ -17487,7 +17511,7 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     fetch(MKT_URL + '?symbols=' + encodeURIComponent(syms.join(','))).then(function (r) { return r.json(); }).then(function (j) {
       mktBusy = false; var q = (j && j.quotes) || {};
       Object.keys(q).forEach(function (k) { wlState[k] = { price: q[k].price, abs: q[k].abs, pct: q[k].pct }; });
-      renderWatchlist();
+      wlPaintSoon();
     }).catch(function () { mktBusy = false; });
   }
   setInterval(function () { if (!document.hidden && document.body.classList.contains('trading-mode')) fetchMkt(); }, 30000);
