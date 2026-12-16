@@ -4928,6 +4928,23 @@ body.sp-off #v-spot { display: none !important; }
   window.addEventListener('resize', setAppVh);
   window.addEventListener('orientationchange', function () { setTimeout(setAppVh, 50); setTimeout(setAppVh, 300); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', setAppVh);
+  /* [إصلاح الكيبورد] لما تكتب في نافذة (منشور جديد، تعليق...) الآيفون يزحلق الصفحة فوق، فتطلع النافذة بأعلى الشاشة
+     وتحتها فراغ قبل الكيبورد. الحين النافذة تلتصق فوق الكيبورد مباشرة وتمشي معه. */
+  (function () {
+    var vv = window.visualViewport; if (!vv) return; var cur = null;
+    function clear() { if (cur) { cur.style.position = ''; cur.style.top = ''; cur.style.height = ''; cur.style.bottom = ''; cur.style.left = ''; cur.style.right = ''; cur = null; } }
+    function fit() {
+      var a = document.activeElement, w = a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.closest && a.closest('.sheet-wrap');
+      if (!w || w.hidden || document.body.classList.contains('trading-mode')) { clear(); return; }
+      if (cur && cur !== w) clear();
+      cur = w;
+      w.style.position = 'fixed'; w.style.left = '0'; w.style.right = '0'; w.style.bottom = 'auto';
+      w.style.top = Math.max(0, vv.offsetTop) + 'px'; w.style.height = vv.height + 'px';
+    }
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+    document.addEventListener('focusin', function () { setTimeout(fit, 30); setTimeout(fit, 300); });
+    document.addEventListener('focusout', function () { setTimeout(fit, 60); });
+  })();
   /* اكتشفنا السبب الحقيقي للفراغ: في وضع "تطبيق" (مضاف للشاشة الرئيسية) تحديداً، عيب معروف في
      آيفون (WebKit) يخلي ارتفاع الشاشة المقاس (سواء بـ CSS أو بالجافاسكربت) "يعلق" على رقم أصغر
      من الحقيقي بعد أول مرة تفتح فيها لوحة المفاتيح (أي خانة كتابة: تسجيل الدخول، البحث، الإعدادات...)
@@ -7288,6 +7305,8 @@ window.addEventListener('pageshow', function (e) {
     if (img) { it.img = img; }
     var pp = { type: 'image', url: img || svgUrl(20000 + (++txtN) * 17, 4, 5), cap: txt, text: true, img: img || null };
     if (cmpMus) { pp.mus = cmpMus; it.mus = cmpMus; cmpMus = null; cmpMuPaint(); }
+    /* [إصلاح] إغلاق النافذة كان يمسح الصورة من الذاكرة قبل ما ترتفع للسيرفر، فيطلع "تعذر رفع الصورة" */
+    cmpImg = null;
     it.post = pp; pp.feed = it; myPosts.unshift(pp); myFeed.unshift(it);
     if (typeof renderMyTiles === 'function') renderMyTiles();
     if (typeof renderAll === 'function') renderAll(true);
