@@ -4045,11 +4045,6 @@ body.sp-off #v-spot { display: none !important; }
   .rot-lock svg { width: 56px; height: 56px; stroke: currentColor; fill: none; stroke-width: 1.6; }
   .rot-lock p { margin: 0; font-size: 15px; max-width: 280px; line-height: 1.8; }
 }
-
-/* [سلاسة أدوات الرسم] الآيفون كان يعتبر السحب على الشارت تكبير للصفحة أو تحديد نص أو ضغطة مطوّلة، فيتقطع الرسم */
-body.trading-mode #vela-host canvas{touch-action:none !important;-webkit-tap-highlight-color:transparent}
-body.trading-mode #vela-host{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
-body.trading-mode #vela-host input,body.trading-mode #vela-host textarea,body.trading-mode #vela-host [contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 </style>
 
 <div class="rot-lock" aria-hidden="true">
@@ -9659,7 +9654,6 @@ window.addEventListener('pageshow', function (e) {
     fol.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; }, { passive: true });
     fol.addEventListener('touchmove', function (e) {
       if (!document.body.classList.contains('trading-mode') || !e.cancelable) return;
-      if (e.target && e.target.tagName === 'CANVAS') return; /* [سلاسة] الرسم على الشارت: نخليه كامل لـ Vela بدون أي فحص يبطّئه */
       var dy = e.touches[0].clientY - y0, el = e.target;
       var drawerOpen = $('vela-drawer') && $('vela-drawer').classList.contains('open');
       if (!drawerOpen && el.closest && el.closest('#vela-host')) {
@@ -17570,9 +17564,8 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
     if (moved) velaUnshift();
   }
   window.__velaFitSheets = velaFitSheets;
-  document.addEventListener('pointerup', function (e) {
+  document.addEventListener('pointerup', function () {
     if (!document.body.classList.contains('trading-mode')) return;
-    if (e.target && e.target.tagName === 'CANVAS') return; /* [سلاسة] رفع الإصبع بعد الرسم ما يشغّل فحص القوائم */
     [40, 140, 300, 550, 900].forEach(function (ms) { setTimeout(function () { velaFitSheets(); velaUnshift(); }, ms); });
   }, true);
   function toggleDrawer() { setDrawer(!(drawer && drawer.classList.contains('open'))); }
