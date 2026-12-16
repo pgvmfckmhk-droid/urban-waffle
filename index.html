@@ -14337,7 +14337,10 @@ window.addEventListener('pageshow', function (e) {
     var mini = el('div', 'pact upf-mini');
     var fb = el('button', 'pbtn add', ADD_ICO); fb.setAttribute('aria-label', 'إضافة');
     var mb = el('button', 'pbtn', ZAJ_ICO); mb.setAttribute('aria-label', 'راسله');
-    mb.addEventListener('click', function (e) { e.stopPropagation(); if (!(sb && window.authUser)) { window.requireAuth(); return; } closeUpf(); openMsgs(); openThread(c); });
+    mb.addEventListener('click', function (e) { e.stopPropagation(); if (!(sb && window.authUser)) { window.requireAuth(); return; } closeUpf(); openMsgs();
+      /* [إصلاح] من ملف شخص ما عندك معه محادثة: ننشئ/نجيب المحادثة من السيرفر ونفتحها (قبل كانت تفتح فاضي وما يصير شي) */
+      if (c.convId) openThread(c); else startRealChat({ real: true, id: uid, n: c.n, h: c.h, avatarUrl: c.avatarUrl || '', verified: !!c.verified });
+    });
     mini.appendChild(fb); mini.appendChild(mb); arow.appendChild(mini);
     var st = el('div', 'stats upf-st'), inner2 = el('div', 'inner');
     function statBox(lbl) { var b = el('div', 'stat'), s = el('span', 'num'); s.textContent = '0'; b.appendChild(s); var l = el('span', 'lbl'); l.textContent = lbl; b.appendChild(l); return b; }
