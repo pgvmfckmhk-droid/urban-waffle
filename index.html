@@ -10266,8 +10266,8 @@ window.addEventListener('pageshow', function (e) {
   tabs.forEach(function (t) {
     t.addEventListener('click', function () {
       var id = t.getAttribute('data-view');
-      /* كل تبويبات التطبيق تحتاج تسجيل دخول، ما فيه تصفح بدون حساب. */
-      if (!(sb && window.authUser)) {
+      /* الزائر (بدون حساب) يقدر يتصفح الرئيسية وSYW وعالمك. تبويب "أنا" بس يطلب تسجيل الدخول. */
+      if (!(sb && window.authUser) && id !== 'home' && id !== 'info' && id !== 'follow') {
         window.requireAuth(function () { show(id); });
         return;
       }
@@ -17572,6 +17572,8 @@ window.addEventListener('pageshow', function (e) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(sywThumb);
   setTimeout(sywThumb, 400);
   function sywSet(t) {
+    /* [جديد] الزائر (بدون حساب) يشوف Short SYW والفيديوهات، بس "استكشف" يطلب تسجيل الدخول */
+    if (t === 'explore' && !(sb && window.authUser)) { window.requireAuth(function () { sywSet('explore'); }); return; }
     sywTab = t;
     sywView.classList.remove('sw-shorts', 'sw-videos', 'sw-explore', 'sw-live'); sywView.classList.add('sw-' + t);
     $('syw-top').classList.toggle('dk', t === 'shorts');
@@ -17593,7 +17595,7 @@ window.addEventListener('pageshow', function (e) {
     }
   }
   $('syw-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { e.stopPropagation(); sywSet(b.getAttribute('data-t')); } });
-  $('syw-sr').addEventListener('click', function () { sywSet('explore'); $('q').focus({ preventScroll: true }); });
+  $('syw-sr').addEventListener('click', function () { sywSet('explore'); if (sywTab === 'explore') $('q').focus({ preventScroll: true }); });
   sywSet('shorts');
   /* ---------- [جديد] زر الرجوع: يرجّعك للشاشة اللي جيت منها ----------
      كل شاشة تنفتح (بروفايل، رسائل، فيديو، تعليقات، إعدادات...) وكل تنقّل بين الصفحات الرئيسية
