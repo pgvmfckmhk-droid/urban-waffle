@@ -5906,9 +5906,12 @@ window.addEventListener('pageshow', function (e) {
     var sup = sb.storage.from('chat-images');
     return {
       upload: function (path, blob, opts) {
-        function viaSupabase() { return sup.upload(path, blob, opts); }
-        if (R2_OFF || !sb.functions) return viaSupabase();
         var ct = (opts && opts.contentType) || blob.type || 'application/octet-stream';
+        /* [جديد] الفيديو ما يرجع أبداً لتخزين Supabase لو R2 تعطّل: الفيديوهات هي اللي استهلكت الحد المجاني
+           (Cached Egress) بـ Supabase. لو R2 فشل نرجع خطأ واضح ويقدر المستخدم يعيد المحاولة. */
+        var isVid = /^video\//.test(ct);
+        function viaSupabase() { if (isVid) return Promise.resolve({ data: null, error: { message: 'تعذر الرفع حالياً، جرّب مرة ثانية' } }); return sup.upload(path, blob, opts); }
+        if ((R2_OFF && !isVid) || !sb.functions) return viaSupabase();
         /* أنواع R2 المسموحة بس (صور وفيديو). الصوت والملفات تروح للتخزين الثاني مباشرة بدون ما نعطّل R2 لباقي الرفع */
         if (['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/quicktime', 'video/webm'].indexOf(ct) === -1) return viaSupabase();
         return sb.functions.invoke('r2-sign', { body: { action: 'put', key: path, contentType: ct, size: blob.size } }).then(function (r) {
