@@ -7704,13 +7704,13 @@ window.addEventListener('pageshow', function (e) {
       var pool = c.seed ? CHANNELS : CHATS;
       sheet.appendChild(mrow(c.pin ? 'إلغاء التثبيت' : 'تثبيت', PIN_SVG, '', function () {
         if (!c.pin && pool.filter(function (x) { return x.pin; }).length >= 3) { toast('تقدر تثبّت 3 بحد أقصى'); return; }
-        c.pin = !c.pin; c.pinAt = Date.now(); close(); renderItems(); toast(c.pin ? 'تم التثبيت' : 'انلغى التثبيت');
+        c.pin = !c.pin; c.pinAt = Date.now(); savePin(c); close(); renderItems(); toast(c.pin ? 'تم التثبيت' : 'انلغى التثبيت');
       }));
       if (c.seed && c.own) { sheet.appendChild(mrow('حذف القناة', MI.del, 'danger', function () { close(); setTimeout(function () { confirmDelChannel(c); }, 30); })); return; }
       /* [جديد] محادثتك الخاصة تنحذف من الدردشات، وتلقاها دايماً أول واحد في "أصدقائي" */
       if (c.me) {
         sheet.appendChild(mrow('حذف المحادثة', MI.del, 'danger', function () {
-          close(); var i = CHATS.indexOf(c); if (i > -1) CHATS.splice(i, 1); updateBadges(); renderItems();
+          close(); setMeHidden(true); updateBadges(); renderItems();
           toast('انحذفت من الدردشات · تلقاها في أصدقائي');
         }));
         return;
@@ -8140,8 +8140,22 @@ window.addEventListener('pageshow', function (e) {
     b.addEventListener('click', function () { startRealChat(x); });
     li.appendChild(b); ul.appendChild(li);
   }
+  /* [جديد] حالة البريد تنحفظ في حسابك (مثل التطبيقات العالمية): حذف محادثتك الخاصة والتثبيت يضلون حتى لو سجلت خروج ودخلت */
+  function chatKey(c) { return c.me ? 'me' : c.convId ? 'c:' + c.convId : c.groupId ? 'g:' + c.groupId : c.channelId ? 'ch:' + c.channelId : null; }
+  function stOK() { return typeof sets !== 'undefined' && sets && typeof saveSets === 'function'; }
+  function applyChatState(list) {
+    if (!stOK()) return; var pins = sets.chatPins || {};
+    list.forEach(function (c) { var k = chatKey(c); if (!k) return; if (pins[k]) { c.pin = true; c.pinAt = pins[k]; } else if (c._pinSynced) { c.pin = false; } c._pinSynced = true; });
+  }
+  function savePin(c) {
+    if (!stOK()) return; var k = chatKey(c); if (!k) return;
+    var pins = Object.assign({}, sets.chatPins || {}); if (c.pin) pins[k] = c.pinAt || Date.now(); else delete pins[k];
+    sets.chatPins = pins; saveSets();
+  }
+  function setMeHidden(v) { if (!stOK()) return; sets.meHid = !!v; saveSets(); }
   function renderItems() {
     var q = norm($('mq').value), list = mTab === 'chats' ? CHATS : CHANNELS, ul = $('m-items');
+    applyChatState(list);
     ul.innerHTML = '';
     if (mTab === 'friends') {
       loadFriends();
@@ -8154,7 +8168,8 @@ window.addEventListener('pageshow', function (e) {
         mb.type = 'button'; mb.querySelector('.m-name').textContent = meNm;
         mb.addEventListener('click', function () {
           var me = null; CHATS.forEach(function (c) { if (c.me) me = c; });
-          if (!me) { me = MY_CHAT; if (me) { me.hidden = false; CHATS.unshift(me); } }
+          if (!me) { me = MY_CHAT; if (me) CHATS.unshift(me); }
+          setMeHidden(false);
           if (me) openThread(me);
         });
         mli.appendChild(mb); ul.appendChild(mli);
@@ -8167,7 +8182,7 @@ window.addEventListener('pageshow', function (e) {
     }
     CHANNELS.forEach(function (c) { if (c.own) { chRelease(c); chLast(c); } });
     stampChats(list);
-    var shown = list.filter(function (c) { return !(!c.me && !c.g && !c.seed && isBlocked(bkOf(c.h, c.n))) && (!q || norm(c.n).indexOf(q) !== -1); });
+    var shown = list.filter(function (c) { if (c.me && stOK() && sets.meHid) return false; return !(!c.me && !c.g && !c.seed && isBlocked(bkOf(c.h, c.n))) && (!q || norm(c.n).indexOf(q) !== -1); });
     /* المثبّتة أول شي (الأحدث تثبيتاً فوق)، وبعدها الأحدث رسالة */
     shown.sort(function (a, b) { var pa = a.pin ? 1 : 0, pb = b.pin ? 1 : 0; if (pa !== pb) return pb - pa; if (pa) return (b.pinAt || 0) - (a.pinAt || 0); return (b.ts || 0) - (a.ts || 0); });
     shown.forEach(function (c) {
@@ -11702,7 +11717,24 @@ window.addEventListener('pageshow', function (e) {
     } else if (row.type === 'streak') go = function () { show('follow'); openMsgs(); };
     else if (a && a.id) go = function () { closeMsgs(); openRealProfileById(a.id); };
     var mins = Math.max(0, Math.round((Date.now() - (Date.parse(row.created_at) || Date.now())) / 60000));
-    return { t: typ, ch: ch, ttl: 'Your World', text: row.text || '', min: mins, un: !row.read, go: go, real: true, ntId: row.id };
+    var out = { t: typ, ch: ch, ttl: 'Your World', text: row.text || '', min: mins, un: !row.read, go: go, real: true, ntId: row.id };
+    /* [جديد] إشعار رسالة: يفتح الدردشة مع الشخص مباشرة، ونجمع رسائل نفس الشخص في إشعار واحد */
+    if (row.conv_id && a && a.id) {
+      out.convId = row.conv_id; out.cnt = 1; out.ntIds = [row.id];
+      out.go = function () { show('follow'); openMsgs(); startRealChat({ real: true, id: a.id, n: ch.n, h: ch.h, avatarUrl: ch.avatarUrl, verified: ch.verified }); };
+    }
+    return out;
+  }
+  function msgNoteText(x) { var nm = x.ch ? x.ch.n : 'شخص'; return x.cnt === 2 ? nm + ' أرسل لك رسالتين' : x.cnt > 2 ? nm + ' أرسل لك ' + x.cnt + (x.cnt <= 10 ? ' رسائل' : ' رسالة') : nm + ' أرسل لك رسالة'; }
+  function groupMsgNotes(list) {
+    var byConv = {}, out = [];
+    list.forEach(function (x) {
+      if (!x.convId) { out.push(x); return; }
+      var g = byConv[x.convId];
+      if (!g) { byConv[x.convId] = x; x.text = msgNoteText(x); out.push(x); return; }
+      g.cnt++; g.ntIds.push(x.ntId); if (x.un) g.un = true; g.text = msgNoteText(g);
+    });
+    return out;
   }
   function loadMyNotifications() {
     if (!sb || !window.authUser) return;
@@ -11711,7 +11743,7 @@ window.addEventListener('pageshow', function (e) {
       var ids = rows.map(function (x) { return x.actor_id; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
       function finish(actorMap) {
         NOTES = NOTES.filter(function (x) { return !x.real; });
-        var mapped = rows.map(function (row) { return mapNotifRow(row, actorMap); });
+        var mapped = groupMsgNotes(rows.map(function (row) { return mapNotifRow(row, actorMap); }));
         NOTES = mapped.concat(NOTES);
         ahwBadge(); if (!$('m-notes').hidden) notesRender();
       }
@@ -11729,6 +11761,13 @@ window.addEventListener('pageshow', function (e) {
       var row = payload.new; if (!row) return;
       function announce(actorMap) {
         var n = mapNotifRow(row, actorMap);
+        if (n.convId) {
+          /* رسالة: ندمجها مع إشعار نفس المحادثة (بدون تكرار)، والتنبيه اللحظي يطلع من الرسالة نفسها */
+          var ex = null; NOTES.forEach(function (x) { if (x.convId === n.convId) ex = x; });
+          if (ex) { NOTES.splice(NOTES.indexOf(ex), 1); ex.cnt++; ex.ntIds.push(n.ntId); ex.un = true; ex.min = 0; ex.text = msgNoteText(ex); n = ex; } else n.text = msgNoteText(n);
+          NOTES.unshift(n); ahwBadge(); if (!$('m-notes').hidden) notesRender();
+          return;
+        }
         NOTES.unshift(n); ahwBadge(); if (!$('m-notes').hidden) notesRender();
         if (sets.nBanner !== false && !sets.nDnd) { NTQ.push({ ch: n.ch, t: n.t, text: n.text, go: n.go, ttl: n.ttl }); if (NTQ.length > 3) NTQ.shift(); if (!NTBUSY) ntNext(); }
         ntBeep();
@@ -14283,7 +14322,7 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- الإعدادات: زر «أنا» مرتين يتحول إلى «الإعدادات» وتنزلق لوحة من اليمين ---------- */
   var NTK = ['nZ', 'nStk', 'nStory', 'nLike', 'nFollow', 'nAds', 'nVid'];
   var SKEY = 'zawiya-settings';
-  var SDEF = { priv: false, whoZ: 'all', whoS: 'all', nZ: true, nStk: true, nStory: true, nLike: true, nFollow: true, nAds: true, nVid: true, nBanner: true, nSound: true, nTone: 'drop', nDnd: false, nAll: true, autoplay: true, quality: 'std', saveSent: false, twofa: false, spOff: false };
+  var SDEF = { priv: false, whoZ: 'all', whoS: 'all', nZ: true, nStk: true, nStory: true, nLike: true, nFollow: true, nAds: true, nVid: true, nBanner: true, nSound: true, nTone: 'drop', nDnd: false, nAll: true, autoplay: true, quality: 'std', saveSent: false, twofa: false, spOff: false, meHid: false, chatPins: {} };
   var sets = {};
   (function () { for (var k in SDEF) sets[k] = SDEF[k]; try { var o = JSON.parse(localStorage.getItem(SKEY) || '{}'); for (var k2 in SDEF) if (o[k2] !== undefined) sets[k2] = o[k2]; } catch (e) {} })();
   sets.nAll = NTK.every(function (k) { return sets[k]; });
@@ -14293,7 +14332,7 @@ window.addEventListener('pageshow', function (e) {
   var setsTimer = null, setsLoaded = false, privLoaded = false;
   function loadPriv(uid) { try { privLoaded = false; sb.from('profiles').select('is_private').eq('id', uid).maybeSingle().then(function (r) { if (!r || r.error || !r.data || !window.authUser || window.authUser.id !== uid) return; var s = r.data.is_private; if (s === true || s === false) { if (sets.priv !== s) { sets.priv = s; try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} } } privLoaded = true; if (s !== true && s !== false && sets.priv === true) { sb.from('profiles').update({ is_private: true }).eq('id', uid).then(function () {}, function () {}); } }, function () {}); } catch (e) {} }
   function syncSetsUp() { clearTimeout(setsTimer); setsTimer = setTimeout(function () { try { if (!sb || !window.authUser || !setsLoaded) return; var o = {}; for (var k in SDEF) o[k] = sets[k]; try { if (typeof FAVS !== 'undefined' && FAVS && FAVS.length) { var fv = FAVS.slice(0, 200); if (JSON.stringify(fv).length < 150000) o.__favs = fv; } } catch (e) {} sb.from('user_settings').upsert({ user_id: window.authUser.id, settings: o, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {}, function () {}); if (privLoaded) sb.from('profiles').update({ is_private: !!sets.priv }).eq('id', window.authUser.id).then(function () {}, function () {}); } catch (e) {} }, 800); }
-  function loadMySettings() { try { if (!sb || !window.authUser) return; var uid = window.authUser.id; setsLoaded = false; loadPriv(uid); sb.from('user_settings').select('settings').eq('user_id', uid).maybeSingle().then(function (r) { if (!r || r.error || !window.authUser || window.authUser.id !== uid) return; if (!r.data || !r.data.settings) { setsLoaded = true; return; } var o = r.data.settings; try { if (Array.isArray(o.__favs) && o.__favs.length && (!FAVS || !FAVS.length)) { FAVS = o.__favs; localStorage.setItem('zawiya-favs', JSON.stringify(FAVS)); } } catch (e) {} setsLoaded = true; for (var k in SDEF) if (o[k] !== undefined && k !== 'priv') sets[k] = o[k]; sets.nAll = NTK.every(function (x) { return sets[x]; }); try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} try { applySpOff(); } catch (e) {} }, function () {}); } catch (e) {} }
+  function loadMySettings() { try { if (!sb || !window.authUser) return; var uid = window.authUser.id; setsLoaded = false; loadPriv(uid); sb.from('user_settings').select('settings').eq('user_id', uid).maybeSingle().then(function (r) { if (!r || r.error || !window.authUser || window.authUser.id !== uid) return; if (!r.data || !r.data.settings) { setsLoaded = true; return; } var o = r.data.settings; try { if (Array.isArray(o.__favs) && o.__favs.length && (!FAVS || !FAVS.length)) { FAVS = o.__favs; localStorage.setItem('zawiya-favs', JSON.stringify(FAVS)); } } catch (e) {} setsLoaded = true; for (var k in SDEF) if (o[k] !== undefined && k !== 'priv') sets[k] = o[k]; sets.nAll = NTK.every(function (x) { return sets[x]; }); try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} try { applySpOff(); } catch (e) {} try { renderItems(); } catch (e) {} }, function () {}); } catch (e) {} }
   window.loadMySettings = loadMySettings;
   function stIcon(p) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; }
   var SI = {
@@ -15916,7 +15955,8 @@ window.addEventListener('pageshow', function (e) {
       row.appendChild(av); row.appendChild(tx); row.appendChild(tm);
       row.addEventListener('click', function () {
         x.un = false; ahwBadge(); updateBadges();
-        if (x.real && x.ntId && sb) sb.from('notifications').update({ read: true }).eq('id', x.ntId).then(function () {});
+        if (x.real && x.ntIds && x.ntIds.length > 1 && sb) sb.from('notifications').update({ read: true }).in('id', x.ntIds).then(function () {});
+        else if (x.real && x.ntId && sb) sb.from('notifications').update({ read: true }).eq('id', x.ntId).then(function () {});
         if (x.go) { closeMsgs(); try { x.go(); } catch (e) {} return; }
         if (x.t === 'live') { notesRender(); if (x.h && lvVisible(x.h)) { closeMsgs(); openLive(x.h, false); } else toast('انتهى البث'); return; }
         if (q) { closeMsgs(); openUpf(q[1]); } else notesRender();
