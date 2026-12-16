@@ -4946,7 +4946,7 @@ body.sp-off #v-spot { display: none !important; }
     var vv = window.visualViewport; if (!vv) return; var cur = null;
     function clear() { if (cur) { cur.style.position = ''; cur.style.top = ''; cur.style.height = ''; cur.style.bottom = ''; cur.style.left = ''; cur.style.right = ''; cur = null; } }
     function fit() {
-      var a = document.activeElement, w = a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.closest && a.closest('.sheet-wrap');
+      var a = document.activeElement, w = a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.closest && (a.closest('.sheet-wrap') || a.closest('#msgs'));
       if (!w || w.hidden || document.body.classList.contains('trading-mode')) { clear(); return; }
       if (cur && cur !== w) clear();
       cur = w;
@@ -9623,8 +9623,10 @@ window.addEventListener('pageshow', function (e) {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
         navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
           if (!tForm.classList.contains('rec')) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
-          vRecStream = st; vRecChunks = []; vRecMR = new MediaRecorder(st);
-          vRecMR.ondataavailable = function (ev) { if (ev.data && ev.data.size) vRecChunks.push(ev.data); };
+          /* [إصلاح الصوت] الآيفون يعطي التسجيل بس لحظة الإيقاف، وكنا نكون صفّرنا القائمة قبلها، فيضيع الصوت.
+             الحين كل تسجيل له قائمته الخاصة */
+          var myChunks = []; vRecStream = st; vRecChunks = myChunks; vRecMR = new MediaRecorder(st);
+          vRecMR.ondataavailable = function (ev) { if (ev.data && ev.data.size) myChunks.push(ev.data); };
           vRecMR.start();
         }).catch(function () {});
       }
