@@ -4051,6 +4051,11 @@ body.sp-off #v-spot { display: none !important; }
 .nc-r:has(.nc-act){grid-template-columns:44px 1fr auto}
 .nc-r .nc-t{flex:1;min-width:0}
 .nc-r .nc-act{flex:none;margin-inline-start:auto}
+
+/* [جديد] تبويب أصدقائي */
+.m-fr .m-meta{justify-content:center}
+.m-fr-ic{display:grid;place-items:center;width:34px;height:34px;border-radius:12px;color:var(--muted)}
+.m-fr-ic .ai{width:24px;height:24px}
 </style>
 
 <div class="rot-lock" aria-hidden="true">
@@ -4470,6 +4475,7 @@ body.sp-off #v-spot { display: none !important; }
         </label>
         <div class="chips" role="tablist" aria-label="النوع">
           <button class="chip" role="tab" aria-selected="true" data-tab="chats">دردشات<span class="cnt" id="cnt-chats" hidden></span></button>
+          <button class="chip" role="tab" aria-selected="false" data-tab="friends">أصدقائي</button>
           <button class="chip" role="tab" aria-selected="false" data-tab="channels">قنوات<span class="cnt" id="cnt-channels" hidden></span></button>
         </div>
         <ul class="m-items" id="m-items"></ul>
@@ -8052,9 +8058,58 @@ window.addEventListener('pageshow', function (e) {
       });
     });
   }
+  /* [جديد] "أصدقائي": كل اللي ضفتهم (حتى لو حذفت المحادثة معهم). الضغط على الشخص يفتح الدردشة معه */
+  var FRIENDS = [], friendsAt = 0, friendsBusy = false;
+  /* [جديد] علامة التوثيق جنب الأسماء في البريد الزاجل: نعرف مين موثّق من السيرفر ونحفظها هنا */
+  var VERIF = {}, verifAsked = {}, verifT = 0;
+  function verifCheck(ids) {
+    var need = ids.filter(function (id) { return id && !verifAsked[id]; });
+    if (!need.length || !sb) return;
+    need.forEach(function (id) { verifAsked[id] = 1; });
+    clearTimeout(verifT);
+    verifT = setTimeout(function () {
+      sb.from('profiles').select('id,verified').in('id', need.slice(0, 500)).then(function (r) {
+        var any = false; (r.data || []).forEach(function (p) { if (p.verified) { VERIF[p.id] = true; any = true; } });
+        if (any) renderItems();
+      }, function () {});
+    }, 200);
+  }
+  function loadFriends(force) {
+    if (!sb || !window.authUser || friendsBusy) return;
+    if (!force && Date.now() - friendsAt < 30000) return;
+    friendsBusy = true;
+    sb.from('follows').select('following_id').eq('follower_id', window.authUser.id).then(function (r) {
+      var ids = (r.data || []).map(function (f) { return f.following_id; }).filter(Boolean);
+      if (!ids.length) { FRIENDS = []; friendsAt = Date.now(); friendsBusy = false; renderItems(); return; }
+      sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', ids.slice(0, 1000)).then(function (rp) {
+        friendsBusy = false; friendsAt = Date.now();
+        (rp.data || []).forEach(function (p) { if (p.verified) VERIF[p.id] = true; verifAsked[p.id] = 1; });
+        FRIENDS = (rp.data || []).filter(function (p) { return p.id !== window.authUser.id; }).map(function (p) { return { real: true, id: p.id, n: p.name || p.username || 'مستخدم', h: p.username || '', avatarUrl: p.avatar_url || '', verified: !!p.verified }; });
+        FRIENDS.sort(function (a, b) { return a.n.localeCompare(b.n, 'ar'); });
+        renderItems();
+      }, function () { friendsBusy = false; });
+    }, function () { friendsBusy = false; });
+  }
+  function friendRow(x, ul) {
+    var li = document.createElement('li');
+    var b = el('button', 'm-row m-fr', '<span class="m-av" data-ring="' + String(x.id).replace(/"/g, '') + '">' + avatarHtml({ real: true, avatarUrl: x.avatarUrl }) + '</span><span class="m-mid"><span class="m-name"></span><span class="m-last"></span></span><span class="m-meta"><span class="m-fr-ic">' + ZAJ_ICO + '</span></span>');
+    b.type = 'button';
+    b.querySelector('.m-name').textContent = x.n; if (x.verified) b.querySelector('.m-name').appendChild(vbEl());
+    b.querySelector('.m-last').textContent = x.h ? '@' + x.h : '';
+    b.addEventListener('click', function () { startRealChat(x); });
+    li.appendChild(b); ul.appendChild(li);
+  }
   function renderItems() {
     var q = norm($('mq').value), list = mTab === 'chats' ? CHATS : CHANNELS, ul = $('m-items');
     ul.innerHTML = '';
+    if (mTab === 'friends') {
+      loadFriends();
+      var fs = FRIENDS.filter(function (x) { return !q || norm(x.n).indexOf(q) !== -1 || norm(x.h).indexOf(q) !== -1; });
+      fs.forEach(function (x) { friendRow(x, ul); });
+      $('m-empty').hidden = fs.length > 0;
+      try { ringPaint(); } catch (e) {}
+      return;
+    }
     CHANNELS.forEach(function (c) { if (c.own) { chRelease(c); chLast(c); } });
     stampChats(list);
     var shown = list.filter(function (c) { return !(!c.me && !c.g && !c.seed && isBlocked(bkOf(c.h, c.n))) && (!q || norm(c.n).indexOf(q) !== -1); });
@@ -8066,6 +8121,7 @@ window.addEventListener('pageshow', function (e) {
         '<span class="m-mid"><span class="m-name"></span><span class="m-last"></span></span>' +
         '<span class="m-meta"><span class="m-time"></span><span class="m-end">' + (c.seed ? '' : '<span class="m-pigw"><i class="m-pig" aria-hidden="true"></i><span class="m-zn" hidden></span></span><i class="m-sep"></i>') + '<span class="m-badge"></span></span></span>');
       b.querySelector('.m-name').textContent = c.n;
+      if (!c.g && !c.seed && !c.me && (c.verified || (c.otherId && VERIF[c.otherId]))) b.querySelector('.m-name').appendChild(vbEl());
       var sk = stkEl(c); if (sk) b.querySelector('.m-name').appendChild(sk);
       if (c.pin) { var pni = el('i', 'm-pin', PIN_SVG); pni.setAttribute('aria-label', 'مثبّتة'); b.querySelector('.m-name').appendChild(pni); }
       b.querySelector('.m-last').textContent = c.last;
@@ -8093,7 +8149,15 @@ window.addEventListener('pageshow', function (e) {
       li.appendChild(b);
       ul.appendChild(li);
     });
-    $('m-empty').hidden = shown.length > 0;
+    verifCheck(CHATS.map(function (c) { return (!c.g && !c.seed && !c.me) ? c.otherId : null; }));
+    /* [جديد] البحث فوق يطلع لك بعد أصدقاءك اللي ما عندك محادثة معهم */
+    var extra = 0;
+    if (mTab === 'chats' && q) {
+      loadFriends();
+      var have = {}; CHATS.forEach(function (c) { if (c.otherId) have[c.otherId] = 1; });
+      FRIENDS.forEach(function (x) { if (have[x.id] || (norm(x.n).indexOf(q) === -1 && norm(x.h).indexOf(q) === -1)) return; extra++; friendRow(x, ul); });
+    }
+    $('m-empty').hidden = shown.length + extra > 0;
   }
   function nowText() { var d = new Date(), h = d.getHours(), ap = h >= 12 ? 'م' : 'ص'; h = h % 12 || 12; return h + ':' + ('0' + d.getMinutes()).slice(-2) + ' ' + ap; }
   function adAtt(a) {
@@ -9111,6 +9175,7 @@ window.addEventListener('pageshow', function (e) {
           var b = el('div', 'nc-r', '<span class="nc-av">' + (x.real ? avatarHtml({ real: true, avatarUrl: x.avatarUrl }) : personAvatar(x.ai)) + '</span><span class="nc-t"><b></b><small></small></span>');
           b.setAttribute('role', 'button'); b.tabIndex = 0;
           b.querySelector('b').textContent = x.n; b.querySelector('small').textContent = x.h ? '@' + x.h : '';
+          if (x.verified || (x.id && VERIF[x.id])) b.querySelector('b').appendChild(vbEl());
           /* الضغط على الشخص يفتح ملفه، وعلامة الزاجل جنبه تفتح الدردشة */
           b.addEventListener('click', function () {
             if (!x.real || !x.id) { openChat(x); return; }
