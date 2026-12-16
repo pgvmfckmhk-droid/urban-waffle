@@ -7395,7 +7395,8 @@ window.addEventListener('pageshow', function (e) {
   var msgsEl = $('msgs'), mTab = 'chats', openItem = null, msgFocus = null, replyN = 0;
   var CHATS = [];
   var CHANNELS = [];
-  CHATS.unshift({ me: true, get n() { return (state.name || 'اسمك') + ' (أنت)'; }, u: 0, t: 'الآن', zq: [], m: [['out', 'محادثتك الخاصة: جرّب الزاجلة والرسائل هنا', '9:00']] });
+  var MY_CHAT = null;
+  CHATS.unshift(MY_CHAT = { me: true, get n() { return (state.name || 'اسمك') + ' (أنت)'; }, u: 0, t: 'الآن', zq: [], m: [['out', 'محادثتك الخاصة: جرّب الزاجلة والرسائل هنا', '9:00']] });
   var REPLIES = ['تمام', 'أكيد!', 'Got it', 'خلنا نكمل بعدين', 'Sounds good'];
   CHATS.forEach(function (c) { var l = c.m[c.m.length - 1]; c.last = l[1]; });
   CHANNELS.forEach(function (c) { c.last = c.posts[0][0]; });
@@ -8137,6 +8138,19 @@ window.addEventListener('pageshow', function (e) {
     if (mTab === 'friends') {
       loadFriends();
       var fs = FRIENDS.filter(function (x) { return !q || norm(x.n).indexOf(q) !== -1 || norm(x.h).indexOf(q) !== -1; });
+      /* [جديد] محادثتك الخاصة (أنت) أول واحد في أصدقائي دايماً، حتى لو حذفتها من الدردشات */
+      var meNm = (state.name || 'اسمك') + ' (أنت)';
+      if (!q || norm(meNm).indexOf(q) !== -1) {
+        var mli = document.createElement('li');
+        var mb = el('button', 'm-row m-fr', '<span class="m-av">' + avatarHtml({ me: true }) + '</span><span class="m-mid"><span class="m-name"></span><span class="m-last">محادثتك الخاصة</span></span><span class="m-meta"><span class="m-fr-ic">' + ZAJ_ICO + '</span></span>');
+        mb.type = 'button'; mb.querySelector('.m-name').textContent = meNm;
+        mb.addEventListener('click', function () {
+          var me = null; CHATS.forEach(function (c) { if (c.me) me = c; });
+          if (!me) { me = MY_CHAT; if (me) { me.hidden = false; CHATS.unshift(me); } }
+          if (me) openThread(me);
+        });
+        mli.appendChild(mb); ul.appendChild(mli);
+      }
       fs.forEach(function (x) { friendRow(x, ul); });
       if (!fs.length && !friendsAt) { var ld = document.createElement('li'); ld.className = 'sempty'; ld.textContent = 'جاري التحميل…'; ul.appendChild(ld); $('m-empty').hidden = true; }
       else $('m-empty').hidden = fs.length > 0;
@@ -9367,6 +9381,16 @@ window.addEventListener('pageshow', function (e) {
     });
   })();
   var tForm = $('t-form');
+  /* [إصلاح] زر الإرسال كان يسحب التركيز من خانة الكتابة فينزل الكيبورد مع كل رسالة.
+     الحين لو الكيبورد مفتوح، الضغط على الإرسال يرسل والكيبورد يضل مفتوح (مثل واتساب) */
+  (function () {
+    var sb2 = tForm.querySelector('.t-send'); if (!sb2) return;
+    function keep(e) { if (document.activeElement === $('t-text') && !tForm.classList.contains('rec')) { e.preventDefault(); return true; } return false; }
+    sb2.addEventListener('mousedown', keep);
+    sb2.addEventListener('touchend', function (e) {
+      if (keep(e)) { if (tForm.requestSubmit) tForm.requestSubmit(); else tForm.dispatchEvent(new Event('submit', { cancelable: true })); }
+    }, { passive: false });
+  })();
   tForm.addEventListener('submit', function (e) {
     e.preventDefault();
     if (tForm.classList.contains('rec')) { vEndRec(true); return; }
