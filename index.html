@@ -8426,6 +8426,9 @@ window.addEventListener('pageshow', function (e) {
       if (c.real && !c.g && msg.mid) {
         sheet.appendChild(mrow('حذف عندي', MI.del, 'danger', function () { close(); deleteRealMessage(c, msg, false); }));
         if (msg[0] === 'out' && !msg.del) sheet.appendChild(mrow('حذف للجميع', MI.del, 'danger', function () { close(); deleteRealMessage(c, msg, true); }));
+      } else if (!msg.mid) {
+        /* [جديد] رسالة ما وصلت للسيرفر (فشل إرسالها) أو في محادثتك الخاصة: تقدر تحذفها */
+        sheet.appendChild(mrow('حذف', MI.del, 'danger', function () { close(); var i = c.m.indexOf(msg); if (i > -1) c.m.splice(i, 1); var l = c.m[c.m.length - 1]; c.last = l ? (l[1] || (l[3] ? 'مرفق' : '')) : ''; openThread(c); renderItems(); }));
       }
     });
   }
@@ -11838,6 +11841,25 @@ window.addEventListener('pageshow', function (e) {
       });
     }).catch(function () { toast('تعذر رفع الفيديو'); if (cb) cb(null); });
   }
+  /* [إصلاح] قبل أي إرسال نتأكد إن جلسة الدخول صالحة (ونجددها لو انتهت). لو الجلسة ضايعة فعلاً نطلب تسجيل دخول بدل خطأ غامض */
+  function withAuth(fn) {
+    return function () {
+      var self = this, args = arguments, cbArg = null;
+      for (var i = args.length - 1; i >= 0; i--) if (typeof args[i] === 'function') { cbArg = args[i]; break; }
+      if (!sb || !sb.auth) return fn.apply(self, args);
+      sb.auth.getSession().then(function (r) {
+        var ses = r && r.data && r.data.session;
+        if (ses && ses.expires_at && ses.expires_at * 1000 > Date.now() + 30000) return fn.apply(self, args);
+        sb.auth.refreshSession().then(function (r2) {
+          if (r2 && r2.data && r2.data.session) fn.apply(self, args);
+          else { toast('انتهت جلسة الدخول، سجّل دخولك مرة ثانية عشان نرسل'); if (cbArg) cbArg(null); try { window.requireAuth(); } catch (e) {} }
+        }, function () { fn.apply(self, args); });
+      }, function () { fn.apply(self, args); });
+    };
+  }
+  sendRealImage = withAuth(sendRealImage); sendRealVoice = withAuth(sendRealVoice); sendRealVideo = withAuth(sendRealVideo); sendRealFile = withAuth(sendRealFile);
+  sendRealGroupImage = withAuth(sendRealGroupImage); sendRealGroupVoice = withAuth(sendRealGroupVoice); sendRealGroupVideo = withAuth(sendRealGroupVideo);
+  setTimeout(function () { sendRealGroupFile = withAuth(sendRealGroupFile); }, 0);
   function sendRealGroupFile(c, blobUrl, name, ext, size, cb) {
     if (!sb || !window.authUser || !c.groupId || !blobUrl) { if (cb) cb(null); return; }
     fetch(blobUrl).then(function (res) { return res.blob(); }).then(function (blob) {
@@ -15136,6 +15158,9 @@ window.addEventListener('pageshow', function (e) {
     function applyRememberChoice() {
       if (!window.supabase || !window.supabase.createClient) return;
       var remember = !$('au-remember') || $('au-remember').checked;
+      /* [إصلاح] كان يصير عندنا عميلين يجددون نفس جلسة الدخول بنفس الوقت، فالسيرفر يلغي الجلسة ويرفض الرفع ("permission denied").
+         الحين نوقف تجديد القديم قبل ما نسوي الجديد */
+      try { if (sb && sb.auth && sb.auth.stopAutoRefresh) sb.auth.stopAutoRefresh(); } catch (e) {}
       try {
         sb = guardStorage(window.supabase.createClient(SUPA_URL, SUPA_KEY, remember ? undefined : { auth: { persistSession: true, storage: window.sessionStorage, autoRefreshToken: true } }));
       } catch (e) {}
