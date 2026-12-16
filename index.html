@@ -7707,7 +7707,15 @@ window.addEventListener('pageshow', function (e) {
         c.pin = !c.pin; c.pinAt = Date.now(); close(); renderItems(); toast(c.pin ? 'تم التثبيت' : 'انلغى التثبيت');
       }));
       if (c.seed && c.own) { sheet.appendChild(mrow('حذف القناة', MI.del, 'danger', function () { close(); setTimeout(function () { confirmDelChannel(c); }, 30); })); return; }
-      if (c.seed || c.me) return;
+      /* [جديد] محادثتك الخاصة تنحذف من الدردشات، وتلقاها دايماً أول واحد في "أصدقائي" */
+      if (c.me) {
+        sheet.appendChild(mrow('حذف المحادثة', MI.del, 'danger', function () {
+          close(); var i = CHATS.indexOf(c); if (i > -1) CHATS.splice(i, 1); updateBadges(); renderItems();
+          toast('انحذفت من الدردشات · تلقاها في أصدقائي');
+        }));
+        return;
+      }
+      if (c.seed) return;
       if (c.g) {
         var admin = !!c.majlis || !!c.realAdmin;
         sheet.appendChild(mrow(admin ? 'حذف المجموعة' : 'مغادرة المجموعة', MI.del, 'danger', function () { close(); setTimeout(function () { confirmDelGroup(c, admin); }, 30); }));
@@ -9214,6 +9222,10 @@ window.addEventListener('pageshow', function (e) {
       var mjb = el('button', 'mj-new', '<span class="mj-ic"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="#C8651F"/>' + MJ_EM[3] + '</svg></span><span class="mj-tx"><b>مجموعة جديدة</b><small>لها رمز ومشرف ومدة</small></span>'); mjb.type = 'button';
       mjb.addEventListener('click', function () { close(); setTimeout(openMajlisNew, 30); });
       sheet.appendChild(mjb);
+      /* [جديد] إنشاء قناة من نفس المكان */
+      var chb = el('button', 'mj-new', '<span class="mj-ic"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="#2B2B30"/><path d="M14 20v8h5l9 6V14l-9 6z" fill="#fff"/><path d="M32 19a7 7 0 0 1 0 10" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg></span><span class="mj-tx"><b>قناة جديدة</b><small>تنشر فيها لمشتركينك</small></span>'); chb.type = 'button';
+      chb.addEventListener('click', function () { close(); setTimeout(openChannelNew, 30); });
+      sheet.appendChild(chb);
       var q = el('input', 'nc-q'); q.type = 'search'; q.placeholder = 'ابحث بالاسم أو اسم المستخدم'; q.setAttribute('aria-label', 'بحث'); q.autocomplete = 'off';
       var ls = el('div', 'nc-ls'); sheet.appendChild(q); sheet.appendChild(ls);
       /* [جديد] كل مستخدمي الموقع (الجدد والقدام) يطلعون هنا، والبحث يدور في السيرفر كله بالاسم أو اسم المستخدم.
