@@ -17248,13 +17248,16 @@ var RXS=[["^فعّلت تنبيهات (.+)$","You turned on alerts for $1"],["^(
   YWProvider.prototype.info = function () { return { name: 'yw', displayName: 'Markets', requiresApiKey: false, supportedTimeframes: ['1', '3', '5', '15', '30', '45', '60', '120', '180', '240', 'D', 'W', 'M'], capabilities: { enumerate: true, stream: true, symbolInfo: true } }; };
   YWProvider.prototype.getBars = function (symbol, timeframe, opts) {
     var sym = ywStrip(symbol); opts = opts || {};
-    return fetch(YW_FN + '?candles=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(timeframe || '5')).then(function (r) { return r.json(); }).then(function (j) {
+    /* [جديد] تاريخ طويل: نطلب من السيرفر شموع لحد التاريخ "to" (لما تسحب الشارت لليسار يجيب الأقدم) */
+    var to = opts.to != null ? +opts.to : null; if (to != null && to < 1e11) to *= 1000;
+    var lim = Math.max(+opts.limit || 0, 1500);
+    var nowMs = Date.now(), paging = to != null && to < nowMs - 60000;
+    return fetch(YW_FN + '?candles=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(timeframe || '5') + '&limit=' + lim + (paging ? '&to=' + Math.floor(to / 1000) : '')).then(function (r) { return r.json(); }).then(function (j) {
       var bars = (j && j.bars) || [];
-      var from = opts.from != null ? +opts.from : null, to = opts.to != null ? +opts.to : null;
-      if (from != null && from < 1e11) from *= 1000; if (to != null && to < 1e11) to *= 1000;
-      if (from != null) bars = bars.filter(function (b) { return b.time >= from; });
+      var from = opts.from != null ? +opts.from : null;
+      if (from != null && from < 1e11) from *= 1000;
+      if (from != null && paging) bars = bars.filter(function (b) { return b.time >= from; });
       if (to != null) bars = bars.filter(function (b) { return b.time <= to; });
-      if (opts.limit && bars.length > opts.limit) bars = bars.slice(bars.length - opts.limit);
       return bars;
     }).catch(function () { return []; });
   };
