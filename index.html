@@ -9093,7 +9093,7 @@ window.addEventListener('pageshow', function (e) {
       var ls = el('div', 'nc-ls'); sheet.appendChild(q); sheet.appendChild(ls);
       /* [جديد] كل مستخدمي الموقع (الجدد والقدام) يطلعون هنا، والبحث يدور في السيرفر كله بالاسم أو اسم المستخدم.
          جنب كل واحد: زر "إضافة" لو ما أضفته، أو علامة ✓ لو مضاف. الضغط على الشخص يفتح ملفه. */
-      var all = ncPeople(), byId = {}, myFol = {}, srvT = 0, srvSeq = 0;
+      var all = ncPeople(), byId = {}, myFol = {}, folReady = false, srvT = 0, srvSeq = 0;
       all.forEach(function (x) { if (x.id) byId[x.id] = x; });
       function addPeople(rows) {
         (rows || []).forEach(function (p) {
@@ -9114,11 +9114,11 @@ window.addEventListener('pageshow', function (e) {
           /* الضغط على الشخص يفتح ملفه، وعلامة الزاجل جنبه تفتح الدردشة */
           b.addEventListener('click', function () {
             if (!x.real || !x.id) { openChat(x); return; }
-            close(); setTimeout(function () { openRealProfile({ real: true, otherId: x.id, n: x.n, h: x.h, avatarUrl: x.avatarUrl, verified: x.verified, bio: '' }); }, 380);
+            close(); setTimeout(function () { openRealProfile({ real: true, otherId: x.id, n: x.n, h: x.h, avatarUrl: x.avatarUrl, verified: x.verified, bio: '' }); upfRetMsgs = true; }, 380);
           });
           if (x.real && x.id && sb && window.authUser) {
             var a = el('button', 'pbtn nc-act'); a.type = 'button';
-            var paintA = function () { var on = !!myFol[x.id]; a.className = 'pbtn nc-act ' + (on ? 'on' : 'add'); a.innerHTML = on ? OK_ICO : ADD_ICO; a.setAttribute('aria-label', (on ? 'تمت إضافة ' : 'إضافة ') + x.n); };
+            var paintA = function () { a.style.visibility = folReady ? '' : 'hidden'; var on = !!myFol[x.id]; a.className = 'pbtn nc-act ' + (on ? 'on' : 'add'); a.innerHTML = on ? OK_ICO : ADD_ICO; a.setAttribute('aria-label', (on ? 'تمت إضافة ' : 'إضافة ') + x.n); };
             paintA();
             a.addEventListener('click', function (e) {
               e.stopPropagation();
@@ -9150,8 +9150,8 @@ window.addEventListener('pageshow', function (e) {
       }
       if (sb && window.authUser) {
         sb.from('follows').select('following_id').eq('follower_id', window.authUser.id).then(function (r) {
-          (r.data || []).forEach(function (f) { myFol[f.following_id] = true; }); paint();
-        }, function () {});
+          (r.data || []).forEach(function (f) { myFol[f.following_id] = true; }); folReady = true; paint();
+        }, function () { folReady = true; paint(); });
       }
       q.addEventListener('input', function () { paint(); clearTimeout(srvT); srvT = setTimeout(srvSearch, 250); });
       paint(); srvSearch();
@@ -15637,11 +15637,13 @@ window.addEventListener('pageshow', function (e) {
     upfStack.push({ h: h, mode: 'profile' });
     upfEl.hidden = false; upfRender();
   }
-  var upfRet = null, upfRetShv = null, upfRetShvNext = null;
-  function closeUpf() { upfRet = null; upfRetLive = null; upfRetShv = null; upfStack = []; upfEl.hidden = true; if (!usrEl.hidden) usrRender(); }
+  var upfRet = null, upfRetShv = null, upfRetShvNext = null, upfRetMsgs = false;
+  function closeUpf() { upfRetMsgs = false; upfRet = null; upfRetLive = null; upfRetShv = null; upfStack = []; upfEl.hidden = true; if (!usrEl.hidden) usrRender(); }
   $('upf-back').addEventListener('click', function () {
     upfStack.pop();
     if (upfStack.length) { upfRender(); return; }
+    /* [جديد] جيت للبروفايل من "محادثة جديدة": الرجوع يرجّعك لقائمة البريد الزاجل مباشرة (بدون ما تطل صفحتك) */
+    if (upfRetMsgs && !upfRet && !upfRetLive && !upfRetShv) { pinPass = true; openMsgs(); closeUpf(); return; }
     var r = upfRet, rl = upfRetLive, rs = upfRetShv; closeUpf();
     /* [جديد] لو جيت للبروفايل من شورت، الرجوع يرجّعك لنفس الشورت */
     if (rs && !r && !rl) { openShv(rs.items, rs.idx); return; }
