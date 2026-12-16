@@ -4075,6 +4075,45 @@ body.sp-off #v-spot { display: none !important; }
   <svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="16" rx="2"/><path d="M12 22l3-3h-6l3 3z"/><path d="M19 9a7 7 0 1 1-2-4.9" stroke-dasharray="2 2"/></svg>
   <p>رجاءً أرجع جوالك للوضع العمودي عشان يشتغل التطبيق صح</p>
 </div>
+<style id="yw-guest">
+/* ===== وضع الزائر ===== */
+.guest-pill { display: none; }
+body.guest .tabbar .tab[data-view="me"] span { font-size: 0; }
+body.guest .tabbar .tab[data-view="me"] span::after { content: 'دخول'; font-size: 10.5px; color: var(--orange); font-weight: 700; }
+.au-guest { margin-top: 6px; color: var(--muted) !important; }
+@media (min-width: 1024px) {
+  body.guest .guest-pill { display: inline-flex; position: fixed; z-index: 70; bottom: 26px; inset-inline-start: 18px; width: calc(var(--side) - 36px); height: 50px; align-items: center; justify-content: center; border: 0; border-radius: 16px; background: var(--orange); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  body.guest .tabbar .tab[data-view="me"] span { font-size: 16px; }
+  body.guest .tabbar .tab[data-view="me"] span::after { content: none; }
+}
+</style>
+<style id="yw-rail">
+/* ===== [جديد] الكمبيوتر: لوحة اقتراحات على الجنب + بطاقة حسابك تحت القائمة ===== */
+.dk-rail, .dk-me { display: none; }
+@media (min-width: 1024px) {
+  .dk-me:not([hidden]) { display: flex; position: fixed; z-index: 61; bottom: 22px; inset-inline-start: 14px; width: calc(var(--side) - 28px); align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: 16px; background: none; color: var(--fg); font: inherit; text-align: start; cursor: pointer; }
+  .dk-me:hover { background: var(--surface-2); }
+  .dk-me-av { flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--surface-2); }
+  .dk-me-av img, .dk-me-av svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dk-me-t { display: grid; min-width: 0; } .dk-me-t b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dk-me-t small { font-size: 12.5px; color: var(--muted); direction: ltr; text-align: right; }
+}
+@media (min-width: 1280px) {
+  body[data-page="home"]:not(.trading-mode) .dk-rail { display: grid; align-content: start; gap: 14px; position: fixed; z-index: 5; top: 0; bottom: 0; inset-inline-end: 0; width: 340px; padding: 22px 20px; overflow-y: auto; border-inline-start: 1px solid var(--hair); background: var(--bg); }
+  body[data-page="home"] #v-home { padding-inline: max(24px, calc((100% - 340px - 680px) / 2)) calc(340px + max(24px, calc((100% - 340px - 680px) / 2))) !important; }
+  .dk-card { border: 1px solid var(--hair); border-radius: 20px; padding: 16px; background: var(--surface); }
+  .dk-card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+  .dk-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; }
+  .dk-row .dk-av { flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: var(--surface-2); }
+  .dk-row .dk-av img, .dk-row .dk-av svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dk-row .dk-t { flex: 1; min-width: 0; display: grid; } .dk-row .dk-t b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dk-row .dk-t small { font-size: 12px; color: var(--muted); direction: ltr; text-align: right; }
+  .dk-row .dk-f { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--orange); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .dk-row .dk-f.on { background: var(--surface-2); color: var(--muted); }
+  .dk-mt { margin: 0; color: var(--muted); font-size: 13px; }
+  .dk-about p { margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+  .dk-about nav { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; } .dk-about nav button { appearance: none; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+  .dk-about small { color: var(--muted); font-size: 12px; }
+}
+</style>
 <style id="yw-desktop">
 /* ============ [جديد] نسخة الكمبيوتر واللابتوب (الشاشات العريضة فقط، الجوال ما يتأثر أبد) ============ */
 @media (min-width: 1024px) {
@@ -4132,6 +4171,8 @@ body.sp-off #v-spot { display: none !important; }
   #v-follow { bottom: 0 !important; }
   body.vela-full #v-follow { right: 0 !important; }
   body.vela-full #v-follow .vela-host-wrap { margin-left: 0; }
+  /* صفحة الدخول: بطاقة بالنص فوق خلفية منقّطة */
+  .auth .au-s { inset: 4vh auto 4vh 50%; width: 460px; transform: translateX(-50%); border: 1px solid var(--hair); border-radius: 28px; background: var(--bg); box-shadow: 0 30px 90px rgba(0,0,0,.12); overflow-y: auto; }
   /* ملفات الناس والملف الشخصي: عمود بالنص */
   .upf > *, .usr > * { max-width: 760px; margin-inline: auto; width: 100%; }
 }
@@ -4330,6 +4371,12 @@ body.sp-off #v-spot { display: none !important; }
     </section>
   </main>
 
+  <button class="guest-pill" id="guest-login" type="button">تسجيل الدخول</button>
+  <button class="dk-me" id="dk-me" type="button" hidden><span class="dk-me-av" id="dk-me-av"></span><span class="dk-me-t"><b id="dk-me-n"></b><small id="dk-me-u"></small></span></button>
+  <aside class="dk-rail" id="dk-rail" aria-label="اقتراحات">
+    <section class="dk-card"><h3>حسابات مقترحة</h3><div id="dk-sug"><p class="dk-mt">جاري التحميل…</p></div></section>
+    <section class="dk-card dk-about"><h3>Your World</h3><p>منصّتك لكل شي: منشورات، شورتس، فيديو، بريد زاجل، وأسواق حية.</p><nav><button type="button" data-doc="terms">شروط الاستخدام</button><button type="button" data-doc="privacy">سياسة الخصوصية</button></nav><small>© 2026 Your World</small></section>
+  </aside>
   <nav class="tabbar" aria-label="التنقل الرئيسي">
     <button class="tab" data-view="me" aria-current="page">
       <svg class="ic-me" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -4750,6 +4797,7 @@ body.sp-off #v-spot { display: none !important; }
       <div class="au-act">
         <button class="au-b outline" id="au-new" type="button">إنشاء حساب جديد</button>
       </div>
+      <button class="au-lk ctr au-guest" id="au-guest" type="button">تصفّح بدون حساب</button>
       <p class="au-t">بالمتابعة توافق على <button type="button" data-doc="terms">شروط الاستخدام</button> و<button type="button" data-doc="privacy">سياسة الخصوصية</button>.</p>
     </section>
     <section class="au-s" data-s="signup" hidden>
@@ -8313,6 +8361,63 @@ window.addEventListener('pageshow', function (e) {
     }
     $('m-empty').hidden = shown.length + extra > 0;
   }
+
+  /* ===== [جديد] الكمبيوتر: لوحة "حسابات مقترحة" + بطاقة حسابك تحت القائمة الجانبية ===== */
+  (function () {
+    var loadedAt = 0, busy = false, myFol = {};
+    function wide() { return window.matchMedia && window.matchMedia('(min-width: 1280px)').matches; }
+    function paintMe() {
+      var b = $('dk-me'); if (!b) return;
+      if (!window.authUser) { b.hidden = true; return; }
+      b.hidden = false;
+      var av = state.avatar ? '<img alt="" src="' + String(state.avatar).replace(/"/g, '') + '">' : SILHOUETTE;
+      if ($('dk-me-av').getAttribute('data-k') !== av) { $('dk-me-av').innerHTML = av; $('dk-me-av').setAttribute('data-k', av); }
+      $('dk-me-n').textContent = state.name || ''; $('dk-me-u').textContent = state.user ? '@' + state.user : '';
+    }
+    $('dk-me').addEventListener('click', function () { var t = document.querySelector('.tab[data-view="me"]'); if (t) t.click(); });
+    function row(p) {
+      var r = el('div', 'dk-row', '<span class="dk-av">' + avatarHtml({ real: true, avatarUrl: p.avatar_url || '' }) + '</span><span class="dk-t"><b></b><small></small></span>');
+      r.querySelector('b').textContent = p.name || p.username; if (p.verified) r.querySelector('b').appendChild(vbEl());
+      r.querySelector('small').textContent = '@' + p.username;
+      var f = el('button', 'dk-f'); f.type = 'button'; f.textContent = 'إضافة';
+      f.addEventListener('click', function (e) {
+        e.stopPropagation();
+        window.requireAuth(function () {
+          if (myFol[p.id]) return;
+          myFol[p.id] = true; f.textContent = 'مضاف'; f.classList.add('on');
+          sb.from('follows').insert({ follower_id: window.authUser.id, following_id: p.id }).then(function (rr) {
+            if (rr.error && !/duplicate|23505/i.test(String(rr.error.code || '') + String(rr.error.message || ''))) { myFol[p.id] = false; f.textContent = 'إضافة'; f.classList.remove('on'); return; }
+            try { notifyUser(p.id, 'follow', 'بدأ يتابعك'); } catch (x) {}
+          });
+        });
+      });
+      r.appendChild(f);
+      r.addEventListener('click', function () { openRealProfile({ real: true, otherId: p.id, n: p.name || p.username, h: p.username, avatarUrl: p.avatar_url || '', verified: !!p.verified, bio: '' }); });
+      return r;
+    }
+    function load() {
+      if (busy || !sb) return; busy = true;
+      var me = window.authUser && window.authUser.id;
+      function draw(fol) {
+        sb.from('profiles').select('id,name,username,avatar_url,verified').not('username', 'is', null).order('created_at', { ascending: false }).limit(30).then(function (r) {
+          busy = false; loadedAt = Date.now();
+          var box = $('dk-sug'); box.innerHTML = '';
+          var list = (r.data || []).filter(function (p) { return p.id !== me && !fol[p.id]; }).slice(0, 6);
+          if (!list.length) { box.appendChild(el('p', 'dk-mt', 'أضفت الكل 👌')); return; }
+          list.forEach(function (p) { box.appendChild(row(p)); });
+        }, function () { busy = false; });
+      }
+      if (me) sb.from('follows').select('following_id').eq('follower_id', me).then(function (r) { myFol = {}; (r.data || []).forEach(function (x) { myFol[x.following_id] = true; }); draw(myFol); }, function () { draw({}); });
+      else draw({});
+    }
+    window.__dkRail = function () {
+      paintMe();
+      if (wide() && document.body.getAttribute('data-page') === 'home' && Date.now() - loadedAt > 120000) load();
+    };
+    setInterval(paintMe, 4000);
+    window.addEventListener('resize', function () { if (window.__dkRail) window.__dkRail(); });
+    setTimeout(window.__dkRail, 1500);
+  })();
   function nowText() { var d = new Date(), h = d.getHours(), ap = h >= 12 ? 'م' : 'ص'; h = h % 12 || 12; return h + ':' + ('0' + d.getMinutes()).slice(-2) + ' ' + ap; }
   function adAtt(a) {
     var ad = a.ref, c = el('button', 'att adc');
@@ -9854,6 +9959,7 @@ window.addEventListener('pageshow', function (e) {
     if (typeof ntDot === 'function') ntDot(id, false);
     var prevPage = currentPage;
     currentPage = id;
+    try { document.body.setAttribute('data-page', id); if (window.__dkRail) window.__dkRail(); } catch (e) {}
     /* نعيد ضبط تبويب SYW الفرعي (شورت/فيديوهات/استكشف/لايف) فقط لما يكون فيه تنقّل حقيقي ومقصود
        لهذي الصفحة (ضغطة على تبويب SYW بالأسفل، أو تحويل من بث مباشر). لو سوّيناها مع أي تصحيح
        بسيط للسكرول (مثلاً إصبع المستخدم يلمس تبويب "Short SYW" الداخلي ويهتز السكرول الأفقي شعرة)
@@ -15348,6 +15454,21 @@ window.addEventListener('pageshow', function (e) {
       });
     }
     $('au-form').addEventListener('submit', function (e) { e.preventDefault(); applyRememberChoice(); doAuth('login', contactTxt(), passTxt(), $('au-c1'), $('au-e1'), $('au-em'), $('au-pw')); });
+    $('au-guest').addEventListener('click', function () { window.__pendingAuthCb = null; enterGuest(); au.hidden = true; });
+    $('guest-login').addEventListener('click', function () { window.requireAuth(null, ' '); });
+    /* شبكة أمان: لو زائر ضغط شي يحتاج حساب وما انتبهنا له، بدل خطأ صامت نطلب منه يسجّل دخول */
+    window.addEventListener('error', function (e) {
+      if (window.authUser || !document.body.classList.contains('guest')) return;
+      if (/reading 'id'|authUser/.test(String(e && e.message || ''))) { try { window.requireAuth(); } catch (x) {} }
+    });
+    /* الزائر: صفحتي الشخصية، الكاميرا والإنشاء، والبريد تحتاج حساب */
+    document.addEventListener('click', function (e) {
+      if (window.authUser || !document.body.classList.contains('guest')) return;
+      var t = e.target && e.target.closest && e.target.closest('.tab[data-view="me"], #add-btn, #msg-open, #hcomp, .vela-tb-me, #vela-drawer-add, #vela-drawer-title');
+      if (!t) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.requireAuth(function () { try { t.click(); } catch (x) {} });
+    }, true);
     $('au-new').addEventListener('click', function (e) {
       e.preventDefault();
       $('su-em').value = ''; $('su-pw').value = ''; $('su-e1').hidden = true;
@@ -15540,20 +15661,38 @@ window.addEventListener('pageshow', function (e) {
       });
       b.scrollTop = 0; $('au-doc').hidden = false;
     }
+    [].forEach.call(document.querySelectorAll('#dk-rail [data-doc]'), function (b) { b.addEventListener('click', function (e) { e.preventDefault(); openDoc(b.getAttribute('data-doc')); }); });
     [].forEach.call(au.querySelectorAll('[data-doc]'), function (b) { b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openDoc(b.getAttribute('data-doc')); }); });
     $('au-dx').addEventListener('click', function () { $('au-doc').hidden = true; });
     $('au-go').addEventListener('click', function () { if (!$('au-go').disabled) done(); });
     window.__auth = { show: showAuth };
     $('lg-btn').addEventListener('click', function () { showAuth('login'); });
     $('lg-new').addEventListener('click', function () { pic = ''; $('au-pv').innerHTML = SILHOUETTE; ['au-em','au-pw','su-em','su-pw','au-code','au-nm','au-us'].forEach(function (i) { $(i).value = ''; }); window.__bdReset(); $('au-ag').checked = false; syncC(); syncP(); showAuth('new'); });
-    function showWelcome() { authResolved = true; AUTH_SETTLED = true; window.authUser = null; $('au-art').innerHTML = brandArt(8800, 4, 8); au.hidden = false; step('welcome'); }
+    /* [جديد] وضع الزائر: بدون حساب يقدر يتفرّج على المحتوى العام (مثل المنصات العالمية)، وأي تفاعل يطلب تسجيل دخول */
+    var guestStarted = false;
+    function enterGuest() {
+      authResolved = true; AUTH_SETTLED = true; window.authUser = null;
+      document.body.classList.add('guest'); au.hidden = true; $('login').hidden = true;
+      if (!guestStarted) {
+        guestStarted = true;
+        try { show('home'); } catch (e) {}
+        try { loadGlobalFeedPosts(function () { try { renderFeed(true); } catch (e) {} }); } catch (e) {}
+        try { renderAll(true); } catch (e) {}
+      }
+    }
+    window.enterGuest = enterGuest;
+    function showWelcome() {
+      if (!guestStarted) { enterGuest(); return; }
+      authResolved = true; AUTH_SETTLED = true; window.authUser = null; document.body.classList.add('guest');
+      $('au-art').innerHTML = brandArt(8800, 4, 8); au.hidden = false; step('welcome');
+    }
     window.showWelcome = showWelcome;
     /* بوابة الدخول: أي إجراء يحتاج حساب يمر من هنا. لو فيه جلسة دخول ينفذ الإجراء فوراً، غير
        كذا يفتح شاشة الدخول ويحفظ الإجراء عشان يكمله تلقائياً بعد ما يسجل/يدخل. */
     window.requireAuth = function (cb, msg) {
       if (sb && window.authUser) { if (cb) cb(); return true; }
       window.__pendingAuthCb = (typeof cb === 'function') ? cb : null;
-      toast(msg || 'سجّل دخولك عشان تكمل هالخطوة');
+      if (msg !== ' ') toast(msg || 'سجّل دخولك عشان تكمل هالخطوة');
       $('au-art').innerHTML = brandArt(8800, 4, 8); step('welcome');
       au.hidden = false; $('login').hidden = true;
       return false;
@@ -15581,7 +15720,7 @@ window.addEventListener('pageshow', function (e) {
         try { renderMyShorts(); } catch (e) {}
         try { renderMyVideos(); } catch (e) {}
       }
-      authUser = session.user; window.authUser = authUser;
+      authUser = session.user; window.authUser = authUser; document.body.classList.remove('guest');
       sb.from('profiles').select('name,username,verified,avatar_url,cover_url').eq('id', authUser.id).maybeSingle().then(function (r) {
         if (r.data && r.data.username) {
           state.name = r.data.name || state.name;
