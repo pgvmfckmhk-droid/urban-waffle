@@ -4056,6 +4056,9 @@ body.sp-off #v-spot { display: none !important; }
 .m-fr .m-meta{justify-content:center}
 .m-fr-ic{display:grid;place-items:center;width:34px;height:34px;border-radius:12px;color:var(--muted)}
 .m-fr-ic .ai{width:24px;height:24px}
+
+/* موجة التسجيل الحية */
+.t-rw.live i{animation:none !important;transition:height .07s linear;align-self:center}
 </style>
 
 <div class="rot-lock" aria-hidden="true">
@@ -4947,7 +4950,7 @@ body.sp-off #v-spot { display: none !important; }
     function clear() { if (cur) { cur.style.position = ''; cur.style.top = ''; cur.style.height = ''; cur.style.bottom = ''; cur.style.left = ''; cur.style.right = ''; cur = null; } }
     function fit() {
       var a = document.activeElement, w = a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.closest && (a.closest('.sheet-wrap') || a.closest('#msgs'));
-      if (!w || w.hidden || document.body.classList.contains('trading-mode')) { clear(); return; }
+      if (!w || w.hidden) { clear(); return; }
       if (cur && cur !== w) clear();
       cur = w;
       w.style.position = 'fixed'; w.style.left = '0'; w.style.right = '0'; w.style.bottom = 'auto';
@@ -7759,7 +7762,8 @@ window.addEventListener('pageshow', function (e) {
     sb.from('conversations').select('streak,streak_credited_date').eq('id', c.convId).maybeSingle().then(function (r) {
       if (!r.data) return;
       var newStreak = r.data.streak || 0, lit = r.data.streak_credited_date ? dateToDayNo(r.data.streak_credited_date) : null;
-      var ignited = newStreak > (c.streak || 0);
+      /* [إصلاح] كان يطلع "اشتعل الزاجل" مع أي رسالة لأن السيرفر محتفظ بسلسلة قديمة منتهية. الحين بس لو اشتعلت اليوم فعلاً بزواجل */
+      var ignited = newStreak > (c.streak || 0) && lit === dayNo() && c.litDay !== lit;
       c.streak = newStreak; c.litDay = lit;
       if (ignited) ntFire({ t: 'stk', ch: c, text: 'اشتعل الزاجل بينكم · ' + c.streak + (c.streak === 1 ? ' يوم' : ' أيام'), go: function () { show('follow'); openMsgs(); openThread(c); } });
       if (threadLive(c)) { var tn = $('t-name'), old = tn.querySelector('.stk'); if (old) old.remove(); var sk = stkEl(c); if (sk) tn.appendChild(sk); }
@@ -9615,6 +9619,40 @@ window.addEventListener('pageshow', function (e) {
   /* تسجيل صوتي: أول ضغطة تبدأ، الإرسال ينهي ويرسل، والسلة تلغي */
   var vRecT = 0, vRecSec = 0, vRecStream = null, vRecMR = null, vRecChunks = [];
   function vRecBars() { var w = tForm.querySelector('.t-rw'); if (w.children.length) return; for (var i = 0; i < 26; i++) { var b = document.createElement('i'); b.style.animationDelay = (-(i * 0.137) % 0.9) + 's'; w.appendChild(b); } }
+  /* [جديد] الخطوط تتحرك مع صوتك الحقيقي وأنت تسجّل (ترتفع لما ترفع صوتك وتنزل لما تسكت)،
+     ونفس الموجة تنحفظ على فقاعة الرسالة */
+  var vRecLevels = [], vRecAC = null, vRecRaf = 0;
+  function vRecMeter(st) {
+    vRecLevels = [];
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var ac = new AC(); vRecAC = ac; if (ac.resume) ac.resume();
+      var src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 512; src.connect(an);
+      var buf = new Uint8Array(an.fftSize), w = tForm.querySelector('.t-rw'), bars = [].slice.call(w.children), hist = [], last = 0;
+      w.classList.add('live');
+      (function tick(t) {
+        if (!tForm.classList.contains('rec')) return;
+        vRecRaf = requestAnimationFrame(tick);
+        if (t - last < 70) return; last = t;
+        an.getByteTimeDomainData(buf);
+        var sum = 0; for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+        var lv = Math.min(1, Math.sqrt(sum / buf.length) * 4.5);
+        hist.push(lv); if (hist.length > bars.length) hist.shift();
+        vRecLevels.push(lv);
+        for (var j = 0; j < bars.length; j++) { var h = hist[hist.length - bars.length + j]; bars[j].style.height = (h == null ? 3 : Math.max(3, Math.round(3 + h * 25))) + 'px'; }
+      })(0);
+    } catch (e) {}
+  }
+  function vRecMeterStop() {
+    cancelAnimationFrame(vRecRaf); vRecRaf = 0;
+    try { if (vRecAC) vRecAC.close(); } catch (e) {} vRecAC = null;
+    var w = tForm.querySelector('.t-rw'); if (w) { w.classList.remove('live'); [].forEach.call(w.children, function (b) { b.style.height = ''; }); }
+  }
+  function vRecBarsFromLevels() {
+    var L = vRecLevels, n = 30; if (!L || L.length < 4) return mkBars();
+    var out = []; for (var i = 0; i < n; i++) { var a = Math.floor(i * L.length / n), b = Math.max(a + 1, Math.floor((i + 1) * L.length / n)), m = 0; for (var k = a; k < b; k++) m = Math.max(m, L[k]); out.push(Math.round(14 + 86 * m)); }
+    return out;
+  }
   function vStartRec() {
     if (!openItem) return;
     attmOpen(false); vRecBars(); tForm.classList.add('rec'); $('t-rec').hidden = false; vRecSec = 0; $('t-rt').textContent = '0:00';
@@ -9626,6 +9664,7 @@ window.addEventListener('pageshow', function (e) {
           /* [إصلاح الصوت] الآيفون يعطي التسجيل بس لحظة الإيقاف، وكنا نكون صفّرنا القائمة قبلها، فيضيع الصوت.
              الحين كل تسجيل له قائمته الخاصة */
           var myChunks = []; vRecStream = st; vRecChunks = myChunks; vRecMR = new MediaRecorder(st);
+          vRecMeter(st);
           vRecMR.ondataavailable = function (ev) { if (ev.data && ev.data.size) myChunks.push(ev.data); };
           vRecMR.start();
         }).catch(function () {});
@@ -9633,20 +9672,21 @@ window.addEventListener('pageshow', function (e) {
     } catch (e) {}
   }
   function vEndRec(send) {
-    clearInterval(vRecT); tForm.classList.remove('rec'); $('t-rec').hidden = true;
+    clearInterval(vRecT); tForm.classList.remove('rec'); $('t-rec').hidden = true; vRecMeterStop();
+    var recBars = vRecBarsFromLevels();
     var dur = Math.max(1, vRecSec), c = openItem, mr = vRecMR, st = vRecStream, chunks = vRecChunks;
     vRecMR = null; vRecStream = null; vRecChunks = [];
     function done(url) {
-      if (send && c && (c.own || c.wr === 'members') && c.seed) { chSubmit(c, '', null, { k: 'voice', dur: fmtDur(dur), secs: dur, bars: mkBars(), url: url || null }, true); toast(c.own ? (c.rh === 'now' ? 'وصل مشتركينك' : 'انضاف للدفعة') : (c.rv ? 'انتظر قبول صاحب القناة' : (c.rh === 'now' ? 'وصل مشتركينك' : 'انضاف للدفعة'))); if (openItem === c) openThread(c); }
+      if (send && c && (c.own || c.wr === 'members') && c.seed) { chSubmit(c, '', null, { k: 'voice', dur: fmtDur(dur), secs: dur, bars: recBars, url: url || null }, true); toast(c.own ? (c.rh === 'now' ? 'وصل مشتركينك' : 'انضاف للدفعة') : (c.rv ? 'انتظر قبول صاحب القناة' : (c.rh === 'now' ? 'وصل مشتركينك' : 'انضاف للدفعة'))); if (openItem === c) openThread(c); }
       else if (send && c && c.real && url) {
-        var att = { k: 'voice', dur: fmtDur(dur), secs: dur, bars: mkBars(), url: url };
+        var att = { k: 'voice', dur: fmtDur(dur), secs: dur, bars: recBars, url: url };
         var mm = ['out', '', nowText(), att, null, null]; c.m.push(mm);
         c.last = '🎙️ رسالة صوتية'; c.t = nowText();
         c.ts = Date.now(); toTop(c);
         addBubble('out', '', nowText(), att, null, mm);
         if (c.g) sendRealGroupVoice(c, url, dur, function (id) { if (id) mm.mid = id; });
         else sendRealVoice(c, url, dur, function (id) { if (id) mm.mid = id; });
-      } else if (send && c) sendAtt(c, { k: 'voice', dur: fmtDur(dur), secs: dur, bars: mkBars(), url: url || null }, 'رسالة صوتية · ' + fmtDur(dur));
+      } else if (send && c) sendAtt(c, { k: 'voice', dur: fmtDur(dur), secs: dur, bars: recBars, url: url || null }, 'رسالة صوتية · ' + fmtDur(dur));
     }
     if (mr && mr.state !== 'inactive') {
       mr.onstop = function () { if (st) st.getTracks().forEach(function (t) { t.stop(); }); done(send && chunks.length ? URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || 'audio/webm' })) : null); };
