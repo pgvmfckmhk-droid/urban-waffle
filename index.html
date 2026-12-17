@@ -4076,6 +4076,26 @@ body.sp-off #v-spot { display: none !important; }
   <p>رجاءً أرجع جوالك للوضع العمودي عشان يشتغل التطبيق صح</p>
 </div>
 <style id="yw-polish">
+/* [جديد] شاشة التحقق بخطوتين */
+.mfa-p { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+.mfa-qr { display: grid; place-items: center; margin: 4px 0 10px; }
+.mfa-qr img { width: 168px; height: 168px; background: #fff; border-radius: 16px; padding: 8px; }
+.mfa-acts { display: flex; gap: 8px; justify-content: center; margin-bottom: 8px; flex-wrap: wrap; }
+.mfa-acts a, .mfa-acts button { height: 36px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; font: inherit; font-size: 13px; font-weight: 700; border: 0; background: var(--surface-2); color: var(--fg); text-decoration: none; }
+.mfa-acts a { background: var(--tint); color: var(--orange-t); }
+.mfa-key { direction: ltr; text-align: center; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--muted); margin: 0 0 12px; word-break: break-all; }
+.mfa-in { width: 100%; height: 54px; border-radius: 14px; border: 1.5px solid var(--hair); background: var(--surface-2); color: var(--fg); text-align: center; font: inherit; font-size: 26px; letter-spacing: 10px; direction: ltr; outline: 0; box-sizing: border-box; }
+.mfa-in:focus { border-color: var(--orange); }
+.mfa-err { margin: 6px 0 0; color: var(--vela-down); font-size: 13px; text-align: center; }
+.mfa-gate { position: fixed; inset: 0; z-index: 200; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 12px; text-align: center; }
+.mfa-gate h2 { margin: 0; font-size: 22px; } .mfa-gate .mfa-in { max-width: 320px; }
+.mfa-gate .mfa-go { width: 100%; max-width: 320px; height: 48px; border-radius: 14px; border: 0; background: var(--orange); color: #fff; font: inherit; font-weight: 800; font-size: 16px; }
+.mfa-gate .mfa-out { background: none; border: 0; color: var(--muted); font: inherit; text-decoration: underline; }
+
+/* [جديد] Chart YW مقفل: أيقونة عالمك رمادية وكأنها طافية */
+body.chart-off .tabbar .tab[data-view="follow"] { filter: grayscale(1); opacity: .35; }
+body.chart-off .tabbar .tab[data-view="follow"] * { color: var(--muted) !important; }
+
 /* [جديد] أيقونة المشاهدات: عين الصقر (لون واحد = لون النص اللي جنبها) */
 svg.yw-eye-i, svg.yw-eye-i use, svg.yw-eye-i path { fill: currentColor !important; stroke: none !important; }
 .xcnt svg.yw-eye-i { width: 15px; height: 15px; }
@@ -8262,8 +8282,13 @@ window.addEventListener('pageshow', function (e) {
         if (up.error) { toast('تعذر رفع الزاجلة: ' + up.error.message); return; }
         var pub = mediaStore().getPublicUrl(path);
         return sb.from('doves').insert({ conversation_id: c.convId, sender_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).then(function (r) {
-          if (r.error) toast('تعذر إرسال الزاجلة: ' + r.error.message);
-          else refreshDoveProgress(c);
+          if (r.error) {
+            var em = String(r.error.message || '');
+            if (/DOVE_NONE/.test(em)) toast(c.n + ' قفل استقبال الزواجل');
+            else if (/DOVE_SUBS/.test(em)) toast(c.n + ' يستقبل الزواجل من مشتركينه بس — تابعه أول');
+            else toast('تعذر إرسال الزاجلة: ' + em);
+          }
+          else { refreshDoveProgress(c); if (c.otherId) sendPush(c.otherId, state.name || 'Your World', '🕊️ أرسل لك زاجلة', 'dove'); }
         });
       });
     }).catch(function () { toast('تعذر رفع الزاجلة'); });
@@ -8312,7 +8337,7 @@ window.addEventListener('pageshow', function (e) {
       if (!row || row.sender_id === window.authUser.id) return;
       var c = null;
       for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === row.conversation_id) { c = CHATS[i]; break; } }
-      if (c) { addIncomingDove(c, row); return; }
+      if (c) { var had = (c.zq || []).length; addIncomingDove(c, row); if ((c.zq || []).length > had && !threadLive(c)) { try { ntFire({ t: 'zaj', ch: c, text: row.kind === 'video' ? 'أرسل لك زاجلة فيديو' : 'أرسل لك زاجلة صورة', go: ntThread(c), dot: 'follow' }); } catch (e) {} } return; }
       sb.from('conversations').select('id,user1,user2,streak,streak_credited_date').eq('id', row.conversation_id).maybeSingle().then(function (r) {
         if (!r.data) return;
         var crow = r.data, otherId = crow.user1 === window.authUser.id ? crow.user2 : crow.user1;
@@ -10325,7 +10350,11 @@ window.addEventListener('pageshow', function (e) {
   }
   function show(id) {
     if (finApi && finApi.on()) finApi.close();
-    if (id === 'follow') { openFollow(); return; }
+    if (id === 'follow') {
+      /* [جديد] لو صاحب الحساب قفل "Chart YW" من الإعدادات، تبويب عالمك ما ينفتح */
+      if (typeof sets !== 'undefined' && sets.chartOn === false) { toast('Chart YW مقفل — فعّله من الإعدادات'); return; }
+      openFollow(); return;
+    }
     if (currentPage === 'follow') closeFollow();
     if (id === 'info' && currentPage === 'info') { retap(); return; }
     if (id === 'home' && currentPage === 'home') { homeView.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -10520,7 +10549,7 @@ window.addEventListener('pageshow', function (e) {
   function drawCover(g, src, sw, sh, x, y, w, h) {
     var r = Math.max(w / sw, h / sh), dw = sw * r, dh = sh * r; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); g.restore();
   }
-  function camOut(cv) { cv.toBlob(function (b) { if (b) showPre({ type: 'photo', url: URL.createObjectURL(b), from: 'camera' }); }, 'image/jpeg', 0.92); }
+  function camOut(cv) { cv.toBlob(function (b) { if (b) showPre({ type: 'photo', url: URL.createObjectURL(b), blob: b, from: 'camera' }); }, 'image/jpeg', 0.92); }
   function paintProg() {
     var pr = $('cam-prog'); pr.hidden = !camGrid; pr.innerHTML = '';
     for (var k = 0; k < camGrid; k++) pr.appendChild(el('i', k < camGridF.length ? 'on' : ''));
@@ -10727,7 +10756,8 @@ window.addEventListener('pageshow', function (e) {
   })();
   function startRec() {
     if (!live || !stream || !window.MediaRecorder || rec) return false;
-    try { rec = new MediaRecorder(stream); } catch (e) { rec = null; return false; }
+    /* [جديد] تسجيل الكاميرا بجودة عالية (معدل بيانات عالي) */
+    try { rec = new MediaRecorder(stream, { videoBitsPerSecond: 8000000, audioBitsPerSecond: 128000 }); } catch (e) { try { rec = new MediaRecorder(stream); } catch (e2) { rec = null; return false; } }
     recChunks = [];
     rec.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
     var r = rec;
@@ -10735,7 +10765,7 @@ window.addEventListener('pageshow', function (e) {
       var keep = !r._drop;
       if (keep && recChunks.length) {
         var b = new Blob(recChunks, { type: r.mimeType || 'video/webm' });
-        showPre({ type: 'video', url: URL.createObjectURL(b), from: 'camera' });
+        showPre({ type: 'video', url: URL.createObjectURL(b), blob: b, from: 'camera' });
       }
     };
     rec.start();
@@ -10783,7 +10813,7 @@ window.addEventListener('pageshow', function (e) {
       var vid = /^video\//.test(f.type);
       var pre = albumPre ? 'post' : ''; albumPre = false;
       var from = (src === 'album' && camAlb) ? 'camera' : src; camAlb = false;
-      showPre({ type: vid ? 'video' : 'photo', url: URL.createObjectURL(f), from: from, pre: pre });
+      showPre({ type: vid ? 'video' : 'photo', url: URL.createObjectURL(f), blob: f, from: from, pre: pre });
     };
   }
   $('f-photo').addEventListener('change', onFile('camera'));
@@ -10834,9 +10864,23 @@ window.addEventListener('pageshow', function (e) {
     camTo = c; camKind = 'zaj'; openCam(false);
   }
   $('t-cam').addEventListener('click', camChoose);
+  /* [جديد] "حفظ ما أرسله في الألبوم": نفتح خيار الحفظ بالجهاز (صور الآيفون) لحظة الإرسال */
+  function ywSaveSent(m) {
+    try {
+      if (typeof sets === 'undefined' || !sets.saveSent || !m || !m.blob) return;
+      var isV = m.type === 'video', ty = m.blob.type || (isV ? 'video/mp4' : 'image/jpeg');
+      var ext = /webm/.test(ty) ? 'webm' : /quicktime/.test(ty) ? 'mov' : isV ? 'mp4' : 'jpg';
+      var fn = 'YourWorld-' + Date.now() + '.' + ext;
+      var file = null; try { file = new File([m.blob], fn, { type: ty }); } catch (e) {}
+      function dl() { try { var a = document.createElement('a'); a.href = URL.createObjectURL(m.blob); a.download = fn; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 1000); } catch (e) {} }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) navigator.share({ files: [file] }).catch(function (e) { if (!e || e.name !== 'AbortError') dl(); });
+      else dl();
+    } catch (e) {}
+  }
   function camSend() {
     var c = camTo, m = cur, t = nowText(); if (!c || !m) return;
     camTo = null;
+    ywSaveSent(m);
     if (camKind === 'photo') {
       sendAtt(c, { k: m.type === 'video' ? 'vid' : 'img', url: m.url, name: m.type === 'video' ? 'فيديو' : 'صورة' }, m.type === 'video' ? 'فيديو' : 'صورة');
       toast('انرسلت لـ ' + c.n);
@@ -11005,6 +11049,7 @@ window.addEventListener('pageshow', function (e) {
     picks.forEach(function (d) { d.fn(); });
     var msgs = batchMsgs; batchMsgs = null;
     var sendTo = snpPick.slice();
+    if (sendTo.length) ywSaveSent(cur);
     var kind = cur.type === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t = nowText();
     sendTo.forEach(function (c) {
       c.m.push(['out', kind, t, null, { type: cur.type, url: cur.url, ms: zms() }]); c.last = kind; c.t = t;
@@ -11903,7 +11948,7 @@ window.addEventListener('pageshow', function (e) {
           else { syncMyShortsFromServer(); if (cb) cb(true); }
         });
       }
-      return compressVideoBlob(blob).then(function (outBlob) {
+      /* [جديد] جودة عالية دايماً: نرفع الفيديو الأصلي بدون ضغط */ return Promise.resolve(blob).then(function (outBlob) {
         outBlob = outBlob || blob;
         var ct = outBlob.type || 'video/mp4', ext = ct.indexOf('webm') >= 0 ? 'webm' : 'mp4';
         var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-short.' + ext;
@@ -11959,7 +12004,7 @@ window.addEventListener('pageshow', function (e) {
           else { toast('✓ انتشر الفيديو'); st('done'); syncMyVideosFromServer(); }
         });
       }
-      return compressVideoBlob(blob).then(function (outBlob) {
+      /* [جديد] جودة عالية دايماً: نرفع الفيديو الأصلي بدون ضغط */ return Promise.resolve(blob).then(function (outBlob) {
         outBlob = outBlob || blob;
         var ct = outBlob.type || 'video/mp4', ext = ct.indexOf('webm') >= 0 ? 'webm' : 'mp4';
         var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-video.' + ext;
@@ -12047,8 +12092,9 @@ window.addEventListener('pageshow', function (e) {
     if (!sb || !window.authUser || !recipientId || recipientId === window.authUser.id) return;
     var row = { recipient_id: recipientId, actor_id: window.authUser.id, type: type, text: text || '', read: false };
     if (extra) { for (var k in extra) row[k] = extra[k]; }
-    sb.from('notifications').insert(row).then(function () {}, function () {});
-    sendPush(recipientId, state.name || 'Your World', text || '');
+    /* [إصلاح] المتابعة والإعجاب والتعليق تنسجل تلقائياً بالسيرفر، فكانت تتكرر مرتين */
+    if (!{ follow: 1, like: 1, comment: 1 }[type]) sb.from('notifications').insert(row).then(function () {}, function () {});
+    sendPush(recipientId, state.name || 'Your World', text || '', type);
   }
   /* ---------- إشعارات Push حقيقية (تصل حتى لو التطبيق مقفول، مثل واتساب) ---------- */
   var VAPID_PUBLIC_KEY = 'BA_-wNaY5BB59hQVuf6dgFf-n84ujuBmPQ6Ao2DMTPvntU3EmEtsmeA4FA-CjuzUMR0eEvHstw3weUV9mZ34Qok';
@@ -12059,8 +12105,8 @@ window.addEventListener('pageshow', function (e) {
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  function sendPush(recipientId, title, body) {
-    try { if (sb && window.authUser && recipientId && recipientId !== window.authUser.id) sb.functions.invoke('send-push', { body: { recipient_id: recipientId, title: title, body: body } }).then(function () {}, function () {}); } catch (e) {}
+  function sendPush(recipientId, title, body, kind) {
+    try { if (sb && window.authUser && recipientId && recipientId !== window.authUser.id) sb.functions.invoke('send-push', { body: { recipient_id: recipientId, title: title, body: body, kind: kind || 'msg' } }).then(function () {}, function () {}); } catch (e) {}
   }
   function checkIosAddToHome() {
     try {
@@ -12172,7 +12218,10 @@ window.addEventListener('pageshow', function (e) {
           return;
         }
         NOTES.unshift(n); ahwBadge(); if (!$('m-notes').hidden) notesRender();
-        if (sets.nBanner !== false && !sets.nDnd) { NTQ.push({ ch: n.ch, t: n.t, text: n.text, go: n.go, ttl: n.ttl }); if (NTQ.length > 3) NTQ.shift(); if (!NTBUSY) ntNext(); }
+        /* [جديد] لو نوع هذا الإشعار مطفي بالإعدادات: يبقى بالقائمة بس بدون تنبيه منبثق ولا صوت */
+        var nk = (window.__ntKey || {})[row.type] || (window.__ntKey || {})[n.t];
+        if (nk && sets[nk] === false) return;
+        if (!sets.nDnd) { NTQ.push({ ch: n.ch, t: n.t, text: n.text, go: n.go, ttl: n.ttl }); if (NTQ.length > 3) NTQ.shift(); if (!NTBUSY) ntNext(); }
         ntBeep();
       }
       if (row.actor_id) sb.from('profiles').select('id,name,username,avatar_url,verified').eq('id', row.actor_id).maybeSingle().then(function (r) { var map = {}; if (r.data) map[r.data.id] = r.data; announce(map); });
@@ -14486,7 +14535,7 @@ window.addEventListener('pageshow', function (e) {
   function pfAct(card, on) {
     var it = card._it, hold = it.real || it, med = card._med;
     card.classList.toggle('pfa', on);
-    if (med && med.tagName === 'VIDEO') { try { if (on) { var pr = med.play(); if (pr && pr.catch) pr.catch(function () {}); } else med.pause(); } catch (e) {} }
+    if (med && med.tagName === 'VIDEO') { try { if (on && sets.autoplay === false) { med.controls = true; } else if (on) { var pr = med.play(); if (pr && pr.catch) pr.catch(function () {}); } else med.pause(); } catch (e) {} }
     else if (on) { if (hold.mus) MUS.play(hold.mus, 'v'); else MUS.stop(); }
     if (on && hold && hold.id != null && !hold._viewed) {
       hold._viewed = true; hold.view_count = (hold.view_count || 0) + 1;
@@ -14726,17 +14775,25 @@ window.addEventListener('pageshow', function (e) {
   /* ---------- الإعدادات: زر «أنا» مرتين يتحول إلى «الإعدادات» وتنزلق لوحة من اليمين ---------- */
   var NTK = ['nZ', 'nStk', 'nStory', 'nLike', 'nFollow', 'nAds', 'nVid'];
   var SKEY = 'zawiya-settings';
-  var SDEF = { priv: false, whoZ: 'all', whoS: 'all', nZ: true, nStk: true, nStory: true, nLike: true, nFollow: true, nAds: true, nVid: true, nBanner: true, nSound: true, nTone: 'drop', nDnd: false, nAll: true, autoplay: true, quality: 'std', saveSent: false, twofa: false, spOff: false, meHid: false, chatPins: {} };
+  var SDEF = { priv: false, whoZ: 'all', whoS: 'all', nZ: true, nStk: true, nStory: true, nLike: true, nFollow: true, nAds: true, nVid: true, nBanner: true, nSound: true, nTone: 'drop', nDnd: false, nAll: true, autoplay: true, quality: 'hd', chartOn: true, saveSent: false, twofa: false, spOff: false, meHid: false, chatPins: {} };
   var sets = {};
   (function () { for (var k in SDEF) sets[k] = SDEF[k]; try { var o = JSON.parse(localStorage.getItem(SKEY) || '{}'); for (var k2 in SDEF) if (o[k2] !== undefined) sets[k2] = o[k2]; } catch (e) {} })();
   sets.nAll = NTK.every(function (k) { return sets[k]; });
   function applySpOff() { document.body.classList.toggle('sp-off', !!sets.spOff); }
   applySpOff();
+  /* [جديد] Chart YW: لما يكون مطفي، أيقونة عالمك تصير رمادية وما تنفتح */
+  function applyChartOn() {
+    var off = sets.chartOn === false;
+    document.body.classList.toggle('chart-off', off);
+    if (off && typeof currentPage !== 'undefined' && currentPage === 'follow') { try { show('home'); } catch (e) {} }
+  }
+  applyChartOn();
+  window.__applyChartOn = applyChartOn;
   function saveSets() { try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} syncSetsUp(); }
   var setsTimer = null, setsLoaded = false, privLoaded = false;
   function loadPriv(uid) { try { privLoaded = false; sb.from('profiles').select('is_private').eq('id', uid).maybeSingle().then(function (r) { if (!r || r.error || !r.data || !window.authUser || window.authUser.id !== uid) return; var s = r.data.is_private; if (s === true || s === false) { if (sets.priv !== s) { sets.priv = s; try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} } } privLoaded = true; if (s !== true && s !== false && sets.priv === true) { sb.from('profiles').update({ is_private: true }).eq('id', uid).then(function () {}, function () {}); } }, function () {}); } catch (e) {} }
   function syncSetsUp() { clearTimeout(setsTimer); setsTimer = setTimeout(function () { try { if (!sb || !window.authUser || !setsLoaded) return; var o = {}; for (var k in SDEF) o[k] = sets[k]; try { if (typeof FAVS !== 'undefined' && FAVS && FAVS.length) { var fv = FAVS.slice(0, 200); if (JSON.stringify(fv).length < 150000) o.__favs = fv; } } catch (e) {} sb.from('user_settings').upsert({ user_id: window.authUser.id, settings: o, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).then(function () {}, function () {}); if (privLoaded) sb.from('profiles').update({ is_private: !!sets.priv }).eq('id', window.authUser.id).then(function () {}, function () {}); } catch (e) {} }, 800); }
-  function loadMySettings() { try { if (!sb || !window.authUser) return; var uid = window.authUser.id; setsLoaded = false; loadPriv(uid); sb.from('user_settings').select('settings').eq('user_id', uid).maybeSingle().then(function (r) { if (!r || r.error || !window.authUser || window.authUser.id !== uid) return; if (!r.data || !r.data.settings) { setsLoaded = true; return; } var o = r.data.settings; try { if (Array.isArray(o.__favs) && o.__favs.length && (!FAVS || !FAVS.length)) { FAVS = o.__favs; localStorage.setItem('zawiya-favs', JSON.stringify(FAVS)); } } catch (e) {} setsLoaded = true; for (var k in SDEF) if (o[k] !== undefined && k !== 'priv') sets[k] = o[k]; sets.nAll = NTK.every(function (x) { return sets[x]; }); try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} try { applySpOff(); } catch (e) {} try { renderItems(); } catch (e) {} }, function () {}); } catch (e) {} }
+  function loadMySettings() { try { if (!sb || !window.authUser) return; var uid = window.authUser.id; setsLoaded = false; loadPriv(uid); sb.from('user_settings').select('settings').eq('user_id', uid).maybeSingle().then(function (r) { if (!r || r.error || !window.authUser || window.authUser.id !== uid) return; if (!r.data || !r.data.settings) { setsLoaded = true; return; } var o = r.data.settings; try { if (Array.isArray(o.__favs) && o.__favs.length && (!FAVS || !FAVS.length)) { FAVS = o.__favs; localStorage.setItem('zawiya-favs', JSON.stringify(FAVS)); } } catch (e) {} setsLoaded = true; for (var k in SDEF) if (o[k] !== undefined && k !== 'priv') sets[k] = o[k]; sets.nAll = NTK.every(function (x) { return sets[x]; }); try { localStorage.setItem(SKEY, JSON.stringify(sets)); } catch (e) {} try { applySpOff(); } catch (e) {} try { applyChartOn(); } catch (e) {} try { renderItems(); } catch (e) {} }, function () {}); } catch (e) {} }
   window.loadMySettings = loadMySettings;
   function stIcon(p) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>'; }
   var SI = {
@@ -14766,6 +14823,7 @@ window.addEventListener('pageshow', function (e) {
     info: stIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.8" r=".5"/>'),
     broom: stIcon('<path d="M14 3l7 7M13 7l-9 9 4 4 9-9"/><path d="M8 12l4 4"/>'),
     out: stIcon('<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H9"/>'),
+    chart: stIcon('<path d="M4 19h16"/><path d="M7 15v-4M7 9V7M12 15V8M12 6V5M17 15v-2M17 11V9"/><rect x="5.5" y="9" width="3" height="6" rx="1"/><rect x="10.5" y="6" width="3" height="9" rx="1"/><rect x="15.5" y="11" width="3" height="4" rx="1"/>'),
     mail: stIcon('<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M4.500 7l7.500 6 7.500-6"/>')
   };
   var CHEV = '<svg class="chev" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg>';
@@ -14782,6 +14840,114 @@ window.addEventListener('pageshow', function (e) {
     return '<span class="pl ' + (cls || '') + '" aria-hidden="true"><span class="msgico"></span><svg class="pl-k" viewBox="0 0 24 24"><path class="pl-sh" d="M8 11V8a4 4 0 0 1 8 0v3"/><rect class="pl-lb" x="5" y="11" width="14" height="10" rx="3"/></svg></span>';
   }
   function plSet(n, shut, on, hide) { n.classList.toggle('lk', !!shut); n.classList.toggle('on', !!on); n.classList.toggle('nl', !!hide); }
+
+  /* [جديد] بوابة التحقق بخطوتين عند تسجيل الدخول: لو الحساب مفعّل له التحقق والجلسة ما تأكدت بالرمز */
+  window.__mfaGate = function (session, cont) {
+    try {
+      if (!sb || !sb.auth || !sb.auth.mfa || !session || !session.user) return false;
+      var f = (session.user.factors || []).filter(function (x) { return x.factor_type === 'totp' && x.status === 'verified'; });
+      if (!f.length) return false;
+      var aal = ''; try { aal = JSON.parse(decodeURIComponent(escape(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))).aal || ''; } catch (e) {}
+      if (aal === 'aal2') return false;
+      if (document.querySelector('.mfa-gate')) return true;
+      var g = el('div', 'mfa-gate', '<span style="font-size:40px">🔐</span><h2>التحقق بخطوتين</h2><p class="mfa-p">اكتب الرمز المكوّن من 6 أرقام من تطبيق المصادقة</p><input class="mfa-in" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="الرمز"><p class="mfa-err" hidden></p><button class="mfa-go" type="button">تأكيد</button><button class="mfa-out" type="button">تسجيل الخروج</button>');
+      g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true');
+      var inp = g.querySelector('input'), err = g.querySelector('.mfa-err'), busy = false;
+      inp.addEventListener('input', function () { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length === 6) go(); });
+      function go() {
+        if (busy || inp.value.length !== 6) return; busy = true;
+        sb.auth.mfa.challengeAndVerify({ factorId: f[0].id, code: inp.value }).then(function (v) {
+          busy = false;
+          if (v.error) { err.hidden = false; err.textContent = 'الرمز غير صحيح، جرّب مرة ثانية'; inp.value = ''; return; }
+          g.remove(); sb.auth.getSession().then(function (r) { cont(r && r.data && r.data.session); });
+        }, function () { busy = false; err.hidden = false; err.textContent = 'تعذر التحقق، تأكد من الاتصال'; });
+      }
+      g.querySelector('.mfa-go').addEventListener('click', go);
+      g.querySelector('.mfa-out').addEventListener('click', function () { sb.auth.signOut().then(function () { location.reload(); }, function () { location.reload(); }); });
+      document.body.appendChild(g); setTimeout(function () { try { inp.focus(); } catch (e) {} }, 200);
+      return true;
+    } catch (e) { return false; }
+  };
+  /* ---------- [جديد] مسح الذاكرة المؤقتة (حقيقي) ---------- */
+  function ywClearCache() {
+    /* نمسح الملفات المؤقتة بس (صور/بيانات محفوظة للسرعة) — ما نلمس حسابك ولا إعداداتك ولا بياناتك */
+    try { Object.keys(localStorage).forEach(function (k) { if (/cache|rates/i.test(k) && !/^sb-/.test(k)) { try { localStorage.removeItem(k); } catch (e) {} } }); } catch (e) {}
+    try { sessionStorage.clear(); } catch (e) {}
+    var jobs = [];
+    try { if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+    toast('جاري مسح الذاكرة المؤقتة…');
+    Promise.all(jobs).then(function () { toast('تم مسح الذاكرة المؤقتة ✓'); setTimeout(function () { location.reload(); }, 900); }, function () { location.reload(); });
+  }
+  /* ---------- [جديد] التحقق بخطوتين (حقيقي) عن طريق تطبيق المصادقة (TOTP) ---------- */
+  function mfaFactors() { return sb.auth.mfa.listFactors().then(function (r) { var all = (r && r.data && r.data.all) || []; return { verified: all.filter(function (f) { return f.factor_type === 'totp' && f.status === 'verified'; }), pending: all.filter(function (f) { return f.status !== 'verified'; }) }; }); }
+  function mfaCodeBox(sheet, label) {
+    var box = el('div', 'mfa-box', '<input class="mfa-in" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="الرمز"><p class="mfa-err" hidden></p>');
+    var inp = box.querySelector('input'); inp.addEventListener('input', function () { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); });
+    sheet.appendChild(box); return box;
+  }
+  function mfaRow() {
+    var b = el('button', 'st-row', '<span class="ri">' + SI.shield + '</span><span class="rt"><span>التحقق بخطوتين</span><small>رمز من تطبيق المصادقة كل ما تسجّل دخول</small></span><span class="sw"></span>');
+    b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(!!sets.twofa));
+    function paint(on) { sets.twofa = !!on; b.setAttribute('aria-checked', String(!!on)); }
+    if (sb && window.authUser && sb.auth.mfa) mfaFactors().then(function (f) { if (!!f.verified.length !== !!sets.twofa) { paint(!!f.verified.length); saveSets(); } }, function () {});
+    b.addEventListener('click', function () {
+      if (!(sb && window.authUser)) { window.requireAuth(); return; }
+      if (!sb.auth.mfa) { toast('التحقق بخطوتين غير متاح حالياً'); return; }
+      mfaFactors().then(function (f) { if (f.verified.length) mfaDisable(f.verified[0], function () { paint(false); saveSets(); }); else mfaEnable(f.pending, function () { paint(true); saveSets(); }); }, function () { toast('تعذر الاتصال، جرّب مرة ثانية'); });
+    });
+    return b;
+  }
+  function mfaEnable(pending, done) {
+    Promise.all((pending || []).map(function (p) { return sb.auth.mfa.unenroll({ factorId: p.id }).catch(function () {}); })).then(function () {
+      return sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Your World ' + Date.now().toString(36) });
+    }).then(function (r) {
+      if (!r || r.error || !r.data) { toast('تعذر تفعيل التحقق: ' + (r && r.error ? r.error.message : '')); return; }
+      var fid = r.data.id, t = r.data.totp || {};
+      openMngRaw(function (sheet, close) {
+        sheet.classList.add('mfa-sh');
+        sheet.appendChild(el('h3')).textContent = 'تفعيل التحقق بخطوتين';
+        sheet.appendChild(el('p', 'mfa-p')).textContent = 'أضف حسابك في تطبيق المصادقة (Google Authenticator، أو "كلمات السر" بالآيفون)، وبعدها اكتب الرمز اللي يطلع لك.';
+        var qr = el('div', 'mfa-qr'); if (t.qr_code) { var im = document.createElement('img'); im.alt = 'QR'; im.src = t.qr_code; qr.appendChild(im); } sheet.appendChild(qr);
+        var act = el('div', 'mfa-acts', '<a class="mfa-open" target="_blank" rel="noopener">افتح في تطبيق المصادقة</a><button type="button" class="mfa-copy">نسخ المفتاح</button>');
+        act.querySelector('a').href = t.uri || '#';
+        act.querySelector('.mfa-copy').addEventListener('click', function () { try { navigator.clipboard.writeText(t.secret || ''); toast('انسخ المفتاح ✓'); } catch (e) { toast(t.secret || ''); } });
+        sheet.appendChild(act);
+        var key = el('p', 'mfa-key'); key.textContent = (t.secret || '').replace(/(.{4})/g, '$1 ').trim(); sheet.appendChild(key);
+        var box = mfaCodeBox(sheet);
+        var btns = el('div', 'mng-btns', '<button class="pri">تفعيل</button><button>إلغاء</button>'); sheet.appendChild(btns);
+        var busy = false;
+        btns.querySelector('.pri').addEventListener('click', function () {
+          var code = box.querySelector('input').value; if (code.length !== 6 || busy) { box.querySelector('.mfa-err').hidden = false; box.querySelector('.mfa-err').textContent = 'اكتب الرمز المكوّن من 6 أرقام'; return; }
+          busy = true;
+          sb.auth.mfa.challengeAndVerify({ factorId: fid, code: code }).then(function (v) {
+            busy = false;
+            if (v.error) { box.querySelector('.mfa-err').hidden = false; box.querySelector('.mfa-err').textContent = 'الرمز غير صحيح، جرّب مرة ثانية'; return; }
+            close(); done(); toast('تفعّل التحقق بخطوتين ✓');
+          }, function () { busy = false; toast('تعذر التحقق'); });
+        });
+        btns.querySelectorAll('button')[1].addEventListener('click', function () { sb.auth.mfa.unenroll({ factorId: fid }).catch(function () {}); close(); });
+      });
+    }, function () { toast('تعذر تفعيل التحقق'); });
+  }
+  function mfaDisable(factor, done) {
+    openMngRaw(function (sheet, close) {
+      sheet.appendChild(el('h3')).textContent = 'إيقاف التحقق بخطوتين';
+      sheet.appendChild(el('p', 'mfa-p')).textContent = 'اكتب الرمز الحالي من تطبيق المصادقة عشان نتأكد إنه أنت.';
+      var box = mfaCodeBox(sheet);
+      var btns = el('div', 'mng-btns', '<button class="pri">إيقاف</button><button>إلغاء</button>'); sheet.appendChild(btns);
+      btns.querySelector('.pri').addEventListener('click', function () {
+        var code = box.querySelector('input').value; if (code.length !== 6) return;
+        sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code: code }).then(function (v) {
+          if (v.error) { box.querySelector('.mfa-err').hidden = false; box.querySelector('.mfa-err').textContent = 'الرمز غير صحيح'; return; }
+          return sb.auth.mfa.unenroll({ factorId: factor.id }).then(function (u) {
+            if (u.error) { toast('تعذر الإيقاف: ' + u.error.message); return; }
+            close(); done(); toast('انطفى التحقق بخطوتين');
+          });
+        }, function () { toast('تعذر التحقق'); });
+      });
+      btns.querySelectorAll('button')[1].addEventListener('click', close);
+    });
+  }
   function zajLockRow() {
     var b = stRowLink('shield', 'قفل الزاجل', PIN ? 'مفعّل' : 'غير مفعّل', function () { openPin(PIN ? 'verify' : 'set1', refresh); });
     var ri = b.querySelector('.ri'); ri.innerHTML = pinIcon(PIN ? 'lk on' : 'nl');
@@ -15449,6 +15615,7 @@ window.addEventListener('pageshow', function (e) {
       stRowLink('mail', 'البريد الإلكتروني', '', function () { closeSettings(); setTimeout(function () { window.__emch(); }, 260); }),
       stRowLink('key', 'تغيير كلمة السر', '', function () { closeSettings(); setTimeout(function () { window.__pwch(); }, 260); }),
       stRowToggle('lock', 'حساب خاص', 'بس المشتركين يشوفون منشوراتك', 'priv'),
+      (function () { var b = stRowToggle('chart', 'Chart YW', 'تبويب عالمك — لو طفيته ما ينفتح', 'chartOn'); b.addEventListener('click', function () { applyChartOn(); toast(sets.chartOn === false ? 'انقفل تبويب عالمك' : 'انفتح تبويب عالمك'); }); return b; })(),
       (function () { var b = stRowToggle('spot', 'إغلاق صفحة الشغل والإعلانات', 'تختفي من يمين صفحة أنا وما تظهر لك', 'spOff'); b.addEventListener('click', function () { applySpOff(); toast(sets.spOff ? 'انغلقت صفحة الشغل والإعلانات' : 'رجعت صفحة الشغل والإعلانات'); }); return b; })()
     ]));
 
@@ -15457,9 +15624,6 @@ window.addEventListener('pageshow', function (e) {
     var r1 = stRowLink('bird', 'مين يرسل لي زاجلة', '', function () {}); r1.style.pointerEvents = 'none'; r1.querySelector('.rv').remove();
     pc.appendChild(r1);
     pc.appendChild(stSeg([['all', 'الكل'], ['subs', 'المشتركين'], ['none', 'ما أحد']], sets.whoZ, function (v) { sets.whoZ = v; saveSets(); }));
-    var r2 = stRowLink('eye', 'مين يشوف قصتي', '', function () {}); r2.style.pointerEvents = 'none'; r2.querySelector('.rv').remove();
-    pc.appendChild(r2);
-    pc.appendChild(stSeg([['all', 'الكل'], ['subs', 'المشتركين'], ['close', 'المقرّبين']], sets.whoS, function (v) { sets.whoS = v; saveSets(); }));
     pc.appendChild(stRowLink('block', 'الحسابات المحظورة', String(BLK.length), openBlocked));
     stBody.appendChild(priv);
 
@@ -15488,14 +15652,11 @@ window.addEventListener('pageshow', function (e) {
           if (sets[NTK[i]]) ntPerm();
         });
       });
-      var test = stRowLink('bell', 'جرّب إشعار', '', function () { if (!NTK.some(function (k) { return sets[k]; })) { toast('فعّل نوع إشعار وحد على الأقل'); return; } ntRun(true); });
-      stBody.appendChild(stSec('الإشعارات', [master].concat(cats, [test])));
-      stBody.appendChild(stSec('طريقة التنبيه', [
-        stRowToggle('bell', 'إشعارات منبثقة', 'تطلع من فوق وإنت داخل التطبيق', 'nBanner'),
-        stRowToggle('spk', 'صوت التنبيه', 'نغمة هادئة مع كل إشعار', 'nSound'),
-        stSeg([['drop', 'قطرة'], ['bird', 'زاجل'], ['glass', 'رنين']], sets.nTone || 'drop', function (v) { sets.nTone = v; saveSets(); ntSound(v, true); }),
-        stRowToggle('moon', 'عدم الإزعاج', 'يوقف المنبثقة والصوت، والإشعارات توصلك بالقائمة', 'nDnd')
-      ]));
+      /* [مبسّط] مثل التطبيقات العالمية: صوت + عدم إزعاج بس (التنبيه داخل الموقع شغّال دايماً) */
+      var snd = stRowToggle('spk', 'صوت التنبيه', 'نغمة هادئة مع كل إشعار', 'nSound');
+      snd.addEventListener('click', function () { if (sets.nSound) ntSound(sets.nTone || 'drop', true); });
+      var dnd = stRowToggle('moon', 'عدم الإزعاج', 'يوقف التنبيهات والصوت وإشعارات الجوال، وتوصلك بالقائمة بس', 'nDnd');
+      stBody.appendChild(stSec('الإشعارات', [master].concat(cats, [snd, dnd])));
     })();
 
     var look = stSec('المظهر', []);
@@ -15509,14 +15670,11 @@ window.addEventListener('pageshow', function (e) {
     var mc = media.querySelector('.st-card');
     mc.appendChild(stRowToggle('play', 'تشغيل الفيديو تلقائياً', '', 'autoplay'));
     mc.appendChild(stRowToggle('save', 'حفظ ما أرسله في الألبوم', 'الزواجل نفسها تختفي دايماً', 'saveSent'));
-    var r4 = stRowLink('hd', 'جودة الفيديو', '', function () {}); r4.style.pointerEvents = 'none'; r4.querySelector('.rv').remove();
-    mc.appendChild(r4);
-    mc.appendChild(stSeg([['std', 'عادية'], ['hd', 'عالية']], sets.quality, function (v) { sets.quality = v; saveSets(); }));
     stBody.appendChild(media);
 
     stBody.appendChild(stSec('الأمان', [
-      stRowToggle('shield', 'التحقق بخطوتين', 'رمز يوصلك عند الدخول من جهاز جديد', 'twofa'),
-      stRowLink('broom', 'مسح الذاكرة المؤقتة', '', function () { toast('تم مسح الذاكرة المؤقتة'); }),
+      mfaRow(),
+      stRowLink('broom', 'مسح الذاكرة المؤقتة', '', ywClearCache),
       zajLockRow()
     ]));
 
@@ -15528,7 +15686,16 @@ window.addEventListener('pageshow', function (e) {
         openMngRaw(function (sheet, close) {
           sheet.appendChild(el('h3')).textContent = 'الإبلاغ عن مشكلة';
           var box = el('div', 'mng-edit', '<input type="text" maxlength="160" placeholder="وش المشكلة؟" aria-label="وصف المشكلة"><div class="mng-btns"><button class="pri">إرسال</button><button>إلغاء</button></div>');
-          box.querySelector('.pri').addEventListener('click', function () { close(); toast('وصلنا بلاغك، شكراً'); });
+          box.querySelector('.pri').addEventListener('click', function () {
+            var tx = box.querySelector('input').value.trim();
+            if (!tx) { toast('اكتب وش المشكلة أول'); return; }
+            if (!(sb && window.authUser)) { close(); window.requireAuth(); return; }
+            var info = (navigator.userAgent || '').slice(0, 110);
+            sb.from('reports').insert({ reporter_id: window.authUser.id, kind: 'app', who: 'مشكلة بالموقع', target_key: info, reason: 'بلاغ مشكلة', note: tx.slice(0, 200) }).then(function (r) {
+              if (r.error) { toast('تعذر إرسال البلاغ، جرّب مرة ثانية'); return; }
+              close(); toast('وصلنا بلاغك، شكراً');
+            }, function () { toast('تعذر إرسال البلاغ'); });
+          });
           box.querySelectorAll('button')[1].addEventListener('click', close);
           sheet.appendChild(box);
         });
@@ -15911,6 +16078,7 @@ window.addEventListener('pageshow', function (e) {
     function handleSession(session, isFresh) {
       authResolved = true; AUTH_SETTLED = true;
       if (!session || !session.user) { showWelcome(); return; }
+      if (window.__mfaGate && window.__mfaGate(session, function (ns) { if (ns) handleSession(ns, isFresh); })) return;
       if (authUser && authUser.id && authUser.id !== session.user.id) {
         ACCT_GEN++;
         CHATS.length = 0; REAL_PEOPLE = []; WORLD_STORIES = []; __rtSub = false; __rtGroupSub = false; __rtNotifSub = false; __rtMentionSub = false; REAL_GROUPS_LOADED = false;
@@ -16503,8 +16671,12 @@ window.addEventListener('pageshow', function (e) {
     void b.offsetWidth; b.classList.add('on');
     clearTimeout(NTHIDE); NTHIDE = setTimeout(ntHide, 4600);
   }
+  /* [جديد] كل نوع إشعار مربوط بالإعداد حقه */
+  var NT_KEY = { follow: 'nFollow', like: 'nLike', comment: 'nLike', mnt: 'nLike', mention: 'nLike', stk: 'nStk', streak: 'nStk', story: 'nStory', video: 'nVid', post: 'nVid', zaj: 'nZ', dove: 'nZ' };
+  window.__ntKey = NT_KEY;
   function ntFire(o) {
-    if (o.key && !sets[o.key]) return;
+    var nk = o.key || NT_KEY[o.t];
+    if (nk && sets[nk] === false) return;
     /* رسائل الدردشة العادية (t:'msg') إلها شارة غير مقروء خاصة فيها على أيقونة "البريد الزاجل" نفسها
        (c.u++‎/updateBadges) — فما نكررها كمان بقائمة إشعارات "أحوال الزاجل" المنفصلة، لأنها مو إشعار عام
        زي متابعة/إعجاب/تعليق، هي أصلاً داخل المحادثة نفسها. نسوي لها فقط التنبيه اللحظي (الصوت + النافذة
@@ -16516,7 +16688,7 @@ window.addEventListener('pageshow', function (e) {
     if (o.dot) ntDot(o.dot, true);
     var ttl = o.ch ? o.ch.n : o.h && personByHandle(o.h) ? personByHandle(o.h)[0] : o.ttl || 'Your World';
     var inVid = typeof VP !== 'undefined' && VP.fs;
-    if (sets.nBanner !== false && !sets.nDnd && !inVid) { NTQ.push(o); if (NTQ.length > 3) NTQ.shift(); if (!NTBUSY) ntNext(); }
+    if (!sets.nDnd && !inVid) { NTQ.push(o); if (NTQ.length > 3) NTQ.shift(); if (!NTBUSY) ntNext(); }
     ntBeep();
     try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted' && !sets.nDnd) new Notification(ttl, { body: o.text }); } catch (e) {}
   }
@@ -16524,7 +16696,7 @@ window.addEventListener('pageshow', function (e) {
      الإشعارات الحقيقية توصل من قاعدة البيانات. زر "جرّب إشعار" يطلع إشعار تجربة واضح فقط. */
   function ntRun(force) {
     if (!force) return;
-    ntFire({ key: 'test', t: 'sys', ttl: 'Your World', text: 'إشعار تجربة: الإشعارات شغّالة ✓', go: function () {}, dot: 'me' });
+    ntFire({ t: 'sys', ttl: 'Your World', text: 'إشعار تجربة: الإشعارات شغّالة ✓', go: function () {}, dot: 'me' });
   }
 
   /* ---------- البث المباشر: خط أحمر تحت الغلاف، جمهور محدد، وتعليقات ---------- */
@@ -17112,7 +17284,9 @@ window.addEventListener('pageshow', function (e) {
     [].forEach.call($('shv-list').querySelectorAll('.shv-it'), function (n, i) {
       n.classList.toggle('cur', i === cu);
       var v = n.querySelector('video'); if (!v) return;
-      if (i !== cu) { v._up = false; n.classList.remove('pz'); }
+      if (i !== cu) { v._up = false; v._tap = false; n.classList.remove('pz'); }
+      /* [جديد] لو "تشغيل الفيديو تلقائياً" مطفي: الشورت يوقف لين تضغط عليه */
+      if (i === cu && ok && !v._up && !v._tap && typeof sets !== 'undefined' && sets.autoplay === false) { v._up = true; try { v.pause(); } catch (e) {} n.classList.add('pz'); }
       try { var want = (i === cu || i === cu + 1) ? 'auto' : (i === cu - 1 ? 'metadata' : 'none'); if (v.preload !== want) v.preload = want; } catch (e) {}
       if (i !== cu || !ok) { v.muted = true; }
       if (i === cu && ok && !v._up) {
@@ -17232,7 +17406,7 @@ window.addEventListener('pageshow', function (e) {
       clearTimeout(shvTapT);
       shvTapT = setTimeout(function () {
         var v = node.querySelector('video'); if (!v) return;
-        if (v.paused) { v._up = false; node.classList.remove('pz'); shvSync(); }
+        if (v.paused) { v._up = false; v._tap = true; node.classList.remove('pz'); shvSync(); }
         else { v._up = true; v.pause(); node.classList.add('pz'); }
       }, 300);
     }
@@ -17591,7 +17765,7 @@ window.addEventListener('pageshow', function (e) {
     }
     body.appendChild(rel); body.scrollTop = 0;
     /* [جديد] يبدأ التشغيل فوراً من نفس الضغطة (مثل يوتيوب) بدل ما تحتاج تضغط تشغيل وتنتظر */
-    if (vdpVid) { pl.classList.add('playing'); vdpSync(); }
+    if (vdpVid && sets.autoplay !== false) { pl.classList.add('playing'); vdpSync(); }
   }
   function openVdp(it, q) { vdpQ = q || null; vdpEl.hidden = false; vdpRender(it); $('vdp-back').focus({ preventScroll: true }); }
   function closeVdp() { if (VP.fs) vpExitFs(); vdpQ = null; vdpEl.hidden = true; $('vdp-pl').classList.remove('playing'); vdpSync(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (x) {} }
