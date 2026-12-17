@@ -695,7 +695,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .m-zn.video { color: #6FB1EE; }
 .m-zn.photo { color: #F597BA; }
 .m-zn[hidden] { display: none; }
-.zaj { position: absolute; inset: 0; z-index: 31; background: #0B0B0C; color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; animation: zin 0.22s ease; }
+.zaj { position: absolute; inset: 0; z-index: 31; background: #0B0B0C; color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .zaj[hidden] { display: none; }
 @keyframes zin { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
 .zaj-art { position: absolute; inset: 0; }
@@ -7971,6 +7971,8 @@ window.addEventListener('pageshow', function (e) {
       clearTimeout(zajT); zajT = null; if (zajV) { try { zajV.pause(); } catch (e) {} }
       /* إغلاق فيديو بدون سحب يدوي: تلاشي شفافية بسيط بدون تكبير/تصغير (transform)، عشان ما
          يصير "برق" أثناء إغلاق العنصر اللي فيه الفيديو. السحب اليدوي يبقى زي ما هو لأنه سلس أصلاً. */
+      /* [تعديل] الإغلاق بالضغط بدون أي حركة: تنسكر مباشرة مثل سناب (السحب لتحت يبقى يتبع صبعك) */
+      if (!fromDrag) { closeZaj(); reset(); return; }
       if (!fromDrag && zajKind === 'vid') {
         z.classList.remove('dg'); z.classList.add('dr');
         z.style.transition = 'opacity .22s ease-out'; z.style.opacity = '0';
@@ -8489,6 +8491,8 @@ window.addEventListener('pageshow', function (e) {
     var t = fmtMsgTime(row.created_at), media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
     var msg = ['in', row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t, null, media];
     media.msg = msg; c.zq = c.zq || []; c.zq.push(media); c.m.push(msg);
+    /* [إصلاح] لو انت داخل المحادثة، الزاجلة تطلع قدامك على طول وتقدر تفتحها من داخل أو من برا */
+    if (threadLive(c)) { try { addDoveRow(media.type === 'video', t, media, 'in', msg); } catch (e) {} }
     c.k = c.zq[0].type; c.zn = c.zq.length; c.t = t;
     c.last = row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة';
     if (!threadLive(c)) c.u = (c.u || 0) + 1;
@@ -8539,7 +8543,11 @@ window.addEventListener('pageshow', function (e) {
       if (!c) return;
       var md = findDoveMedia(c, row.id); if (!md) return;
       var mine = row.sender_id === window.authUser.id;
-      if (row.opened_at && !md.opened) { md.opened = true; if (md.msg) md.msg.opened = true; if (!row.media_url) md.url = null; if (md.paint) md.paint(); if (mine) { c.last = 'انفتحت زاجلتك'; renderItems(); } }
+      if (row.opened_at && !md.opened) {
+        md.opened = true; if (md.msg) md.msg.opened = true; if (!row.media_url) md.url = null; if (md.paint) md.paint();
+        if (mine) { c.last = 'انفتحت زاجلتك'; renderItems(); }
+        else if (c.zq) { /* فتحتها من جهاز ثاني: تختفي من هنا بعد */ var qi = c.zq.indexOf(md); if (qi > -1) c.zq.splice(qi, 1); if (c.zq.length) { c.k = c.zq[0].type; c.zn = c.zq.length; } else c.k = null; updateBadges(); renderItems(); }
+      }
       if (row.screenshot_at && !md.shot) {
         md.shot = true; var tx = doveShotText(mine, c), t = fmtMsgTime(row.screenshot_at);
         c.m.push(['sys', tx, t]); if (threadLive(c)) addBubble('sys', tx, t);
