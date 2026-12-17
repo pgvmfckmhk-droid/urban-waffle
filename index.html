@@ -6077,10 +6077,20 @@ window.addEventListener('pageshow', function (e) {
       if (r.error || !r.data || !r.data.length) { cb([]); return; }
       var rows = r.data;
       var uids = rows.map(function (p) { return p.user_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-      sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', uids).then(function (rp) {
-        var prof = {}; (rp.data || []).forEach(function (q) { prof[q.id] = q; });
-        var keep = rows.filter(function (p) { return !(window.authUser && p.user_id === window.authUser.id); });
-        var ids = keep.map(function (p) { return p.id; });
+      /* [سرعة] كل الطلبات (الحسابات، الخيوط، الإعجابات، التعليقات) تنرسل مع بعض بنفس اللحظة بدل وحدة ورا وحدة */
+      var keep = rows.filter(function (p) { return !(window.authUser && p.user_id === window.authUser.id); });
+      var ids = keep.map(function (p) { return p.id; });
+      var PAR = { prof: null, parts: null, likes: null, cms: null }, parN = 0;
+      function parDone(k, v) { PAR[k] = v || {}; if (++parN === 4) assemble(); }
+      sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', uids).then(function (rp) { var m = {}; (rp.data || []).forEach(function (q) { m[q.id] = q; }); parDone('prof', m); }, function () { parDone('prof', {}); });
+      function bulkCount0(table, k) {
+        if (!ids.length) { parDone(k, {}); return; }
+        sb.from(table).select('post_id').in('post_id', ids).then(function (rr) { var m = {}; (rr.data || []).forEach(function (x) { m[x.post_id] = (m[x.post_id] || 0) + 1; }); parDone(k, m); }, function () { parDone(k, {}); });
+      }
+      loadRealThreadParts(ids, function (pm) { parDone('parts', pm); });
+      bulkCount0('post_likes', 'likes'); bulkCount0('post_comments', 'cms');
+      function assemble() {
+        var prof = PAR.prof;
         /* خوارزمية ترتيب حقيقية للرئيسية: نجيب عدد اللايكات والتعليقات الفعلي لكل منشور دفعة
            وحدة (مو رقم وهمي)، ونحسب "نقطة سخونة" تجمع التفاعل الحقيقي مع حداثة المنشور -
            نفس فكرة خوارزميات الترتيب المعروفة (منشور حديث بتفاعل عالي يسبق منشور أقدم وتفاعله أقل)
@@ -6092,9 +6102,9 @@ window.addEventListener('pageshow', function (e) {
             done(m);
           }, function () { done({}); });
         }
-        loadRealThreadParts(ids, function (partsMap) {
-          bulkCount('post_likes', function (likeMap) {
-            bulkCount('post_comments', function (cmMap) {
+        (function (partsMap, likeMap, cmMap) {
+          (function () {
+            (function () {
               var items = keep.map(function (p, idx) {
                 var pr = prof[p.user_id] || {};
                 var by = [pr.name || pr.username || 'مستخدم', pr.username || '', 0];
@@ -6113,15 +6123,20 @@ window.addEventListener('pageshow', function (e) {
                 };
               });
               cb(items, rows);
-            });
-          });
-        });
-      }).catch(function () { cb([]); });
-    }).catch(function () { cb([]); });
+            })();
+          })();
+        })(PAR.parts, PAR.likes, PAR.cms);
+      }
+    }, function () { cb([]); });
   }
   /* تحميل أول صفحة (يستبدل REAL_FEED بالكامل) - يُستخدم عند فتح الرئيسية أو تسجيل الدخول */
+  /* [سرعة] نحفظ آخر منشورات الرئيسية بالجهاز ونعرضها فوراً أول ما يفتح الموقع، وبعدين تتحدّث من السيرفر */
+  var FEED_CK = 'yw-feed-cache';
+  try { var _fc = JSON.parse(localStorage.getItem(FEED_CK) || 'null'); if (_fc && _fc.items && _fc.items.length && Date.now() - _fc.t < 3 * 864e5) { REAL_FEED = _fc.items; setTimeout(function () { try { if (!$('feed').children.length) renderFeed(true); } catch (e) {} }, 0); } } catch (e) {}
+  function saveFeedCache(items) { try { localStorage.setItem(FEED_CK, JSON.stringify({ t: Date.now(), items: items.slice(0, 20) }, function (k, v) { return k && k.charAt(0) === '_' ? undefined : v; })); } catch (e) {} }
   function loadGlobalFeedPosts(cb) {
     fetchFeedPage(null, FEED_PAGE, function (items, rows) {
+      if (rows && rows.length) saveFeedCache(items);
       REAL_FEED = items;
       feedCursor = rows && rows.length ? rows[rows.length - 1].created_at : null;
       feedHasMore = !!(rows && rows.length === FEED_PAGE);
@@ -15261,7 +15276,14 @@ window.addEventListener('pageshow', function (e) {
   }
   /* [إصلاح] قبل: أي بروفايل ينفتح كان يحفظ نفسه كـ"مكان الرجوع"، فزر الرجوع بالبروفايل يفتح لك محادثة مع الشخص
      بدل ما يرجعك مكانك. الحين يرجّعك للمحادثة بس إذا فعلاً فتحت البروفايل من داخل المحادثة. */
+  /* [جديد] لو فتحت حسابك أنت (من قائمة مشتركين أو تعليق...) يوديك لصفحتك "أنا" بدل صفحة زائر فيها إضافة ودردشة */
+  function goMyProfile() {
+    try { closeMsgs(); } catch (e) {} try { closeAllSp(); } catch (e) {} try { if (!panel.hidden) closePanel(); } catch (e) {} try { closeUpf(); } catch (e) {}
+    try { if (typeof currentPage !== 'undefined' && currentPage !== 'me') show('me'); } catch (e) {}
+  }
   function openRealProfile(c, fromThread) {
+    var meId = window.authUser && window.authUser.id;
+    if (meId && c && (c.otherId === meId || (c.real && c.id === meId))) { goMyProfile(); return; }
     upfRet = fromThread ? c : null; closeMsgs(); closeAllSp();
     if (!panel.hidden) closePanel();
     upfEl.style.bottom = (window.matchMedia('(min-width: 1024px)').matches ? 0 : document.querySelector('.tabbar').offsetHeight) + 'px';
@@ -15271,6 +15293,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function openRealProfileById(uid) {
     if (!sb || !uid) return;
+    if (window.authUser && uid === window.authUser.id) { goMyProfile(); return; }
     sb.from('profiles').select('id,name,username,avatar_url,verified,bio,cover_url').eq('id', uid).maybeSingle().then(function (r) {
       if (!r.data) { toast('الحساب غير متاح'); return; }
       var p = r.data;
@@ -15381,6 +15404,10 @@ window.addEventListener('pageshow', function (e) {
     var st = el('div', 'stats upf-st'), inner2 = el('div', 'inner');
     function statBox(lbl) { var b = el('div', 'stat'), s = el('span', 'num'); s.textContent = '0'; b.appendChild(s); var l = el('span', 'lbl'); l.textContent = lbl; b.appendChild(l); return b; }
     var stG = statBox('مشترك'), stF = statBox('مشتركين'), stI = statBox('التفاعلات');
+    /* [جديد] الأرقام ما تبدأ من صفر وتتحرك: نعرض آخر رقم نعرفه (أو شرطة خفيفة) لين يوصل الرقم الحقيقي */
+    var PROF_CNT = window.__PROF_CNT || (window.__PROF_CNT = {}), pc0 = uid ? PROF_CNT[uid] : null;
+    [[stG, 'g'], [stF, 'f'], [stI, 'i']].forEach(function (x) { var nEl = x[0].querySelector('.num'); if (pc0 && pc0[x[1]] != null) nEl.textContent = pc0[x[1]]; else { nEl.textContent = '–'; nEl.style.opacity = '.35'; } });
+    function setCnt(box, key, val) { var nEl = box.querySelector('.num'); nEl.textContent = val; nEl.style.opacity = ''; if (uid) { PROF_CNT[uid] = PROF_CNT[uid] || {}; PROF_CNT[uid][key] = val; } }
     if (uid) { stF.setAttribute('role', 'button'); stF.setAttribute('tabindex', '0'); stF.style.cursor = 'pointer'; stF.addEventListener('click', function () { openRealFollowList(uid, 'followers', c.n); }); }
     if (uid) { stG.setAttribute('role', 'button'); stG.setAttribute('tabindex', '0'); stG.style.cursor = 'pointer'; stG.addEventListener('click', function () { openRealFollowList(uid, 'following', c.n); }); }
     st.appendChild(stG); st.appendChild(stF); st.appendChild(stI);
@@ -15451,9 +15478,9 @@ window.addEventListener('pageshow', function (e) {
     var entry = upfStack[upfStack.length - 1];
     function live() { return upfStack[upfStack.length - 1] === entry && holder.isConnected; }
     if (sb && uid) {
-      function refreshFollowerCount() { sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', uid).then(function (r) { if (live()) stF.querySelector('.num').textContent = fk(r.count || 0); }); }
+      function refreshFollowerCount() { sb.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', uid).then(function (r) { if (live()) setCnt(stF, 'f', fk(r.count || 0)); }); }
       refreshFollowerCount();
-      sb.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', uid).then(function (r) { if (live()) stG.querySelector('.num').textContent = fk(r.count || 0); });
+      sb.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', uid).then(function (r) { if (live()) setCnt(stG, 'g', fk(r.count || 0)); });
       /* [إصلاح] كان الزر يطلع "إضافة" لحظة ثم يتحول ✓ بعد ما يرد السيرفر، كأنه فك الإضافة ورجعها.
          الحين نبدأ من المتابعات المحفوظة عندنا (FOL)، ونخفي الزر لين يرد السيرفر إذا ما نعرف الحالة. */
       var amFollowing = !!(c && c.h && FOL[c.h]), theyFollowMe = false, followPending = 2;
@@ -15491,7 +15518,7 @@ window.addEventListener('pageshow', function (e) {
         if (!live()) return;
         var row = (r.data && r.data[0]) || { likes: 0, comments: 0, shares: 0, views: 0 };
         interRow = { likes: row.likes | 0, comments: row.comments | 0, shares: row.shares | 0, views: row.views | 0 };
-        stI.querySelector('.num').textContent = fk(interRow.likes + interRow.comments + interRow.shares);
+        setCnt(stI, 'i', fk(interRow.likes + interRow.comments + interRow.shares));
       });
     }
     refreshInterStat();
