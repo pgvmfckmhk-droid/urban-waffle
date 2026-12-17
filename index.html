@@ -4076,6 +4076,16 @@ body.sp-off #v-spot { display: none !important; }
   <p>رجاءً أرجع جوالك للوضع العمودي عشان يشتغل التطبيق صح</p>
 </div>
 <style id="yw-polish">
+/* [جديد] منتقي الأصدقاء */
+.fp-chips { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
+.fp-chips::-webkit-scrollbar { display: none; }
+.fp-chip { flex: none; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; color: var(--fg); font: inherit; }
+.fp-ca { position: relative; width: 50px; height: 50px; border-radius: 50%; overflow: visible; display: block; }
+.fp-ca > img, .fp-ca > svg, .fp-ca > span { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; display: block; overflow: hidden; }
+.fp-x { position: absolute; top: -2px; inset-inline-end: -2px; width: 20px; height: 20px; border-radius: 50%; background: var(--fg); color: var(--bg); font-style: normal; font-size: 14px; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
+.fp-cn { font-size: 11.5px; max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-l { margin-top: 10px; }
+
 /* [إصلاح] شريط تبويبات SYW ثابت بمكانه بكل التبويبات (كان ينزاح لما تفتح Short SYW بسبب زر البحث) */
 .syw-top, .syw-top.dk { padding-inline-start: 8px; padding-inline-end: 8px; }
 
@@ -9091,8 +9101,9 @@ window.addEventListener('pageshow', function (e) {
       hd.querySelector('b').textContent = c.n;
       hd.querySelector('small').textContent = (mem.length + 1) + ' أعضاء · ' + onl + ' متواجدين الآن';
       sheet.appendChild(hd);
-      if (c.majlis) sheet.appendChild(zjRow(zjOn(c), true, function (on) {
+      if (c.majlis) sheet.appendChild(zjRow(zjOn(c), !c.real || !!c.realAdmin, function (on) {
         c.zj = on; var t = nowText(), tx = on ? 'فعّل المشرف الزواجل في المجموعة' : 'أوقف المشرف الزواجل في المجموعة';
+        if (c.real && c.groupId && sb) sb.from('groups').update({ doves_on: on }).eq('id', c.groupId).then(function (r) { if (r.error) toast('تعذر الحفظ: ' + r.error.message); }, function () {});
         c.m.push(['sys', tx, t]); c.last = tx; c.t = t; if (openItem === c) addBubble('sys', tx, t);
         zjApply(c); toast(on ? 'فعّلت الزواجل' : 'أوقفت الزواجل');
       }));
@@ -9159,31 +9170,34 @@ window.addEventListener('pageshow', function (e) {
       paintDr(); sheet.appendChild(cw);
       var zjv = true; sheet.appendChild(zjRow(true, true, function (on) { zjv = on; }));
       var lh = el('div', 'mj-l', 'الأعضاء'); var cnt = el('span', 'mj-n', '0'); lh.appendChild(cnt); sheet.appendChild(lh);
-      var ls = el('div', 'nc-ls mj-ls'); sheet.appendChild(ls);
-      all.forEach(function (x, i) {
-        var b = el('button', 'nc-r mj-r', '<span class="nc-av">' + personAvatar(x.ai) + '</span><span class="nc-t"><b></b><small></small></span><i class="mj-ck" aria-hidden="true"></i>'); b.type = 'button';
-        b.querySelector('b').textContent = x.n; b.querySelector('small').textContent = x.h ? '@' + x.h : '';
-        b.addEventListener('click', function () { if (sel[i]) delete sel[i]; else sel[i] = 1; b.classList.toggle('on', !!sel[i]); cnt.textContent = Object.keys(sel).length; go.disabled = !ok(); });
-        ls.appendChild(b);
-      });
+      var gsel = {};
+      if (sb && window.authUser) sheet.appendChild(ywFriendPicker(gsel, function () { cnt.textContent = Object.keys(gsel).length; }));
+      else {
+        var ls = el('div', 'nc-ls mj-ls'); sheet.appendChild(ls);
+        all.forEach(function (x, i) {
+          var b = el('button', 'nc-r mj-r', '<span class="nc-av">' + personAvatar(x.ai) + '</span><span class="nc-t"><b></b><small></small></span><i class="mj-ck" aria-hidden="true"></i>'); b.type = 'button';
+          b.querySelector('b').textContent = x.n; b.querySelector('small').textContent = x.h ? '@' + x.h : '';
+          b.addEventListener('click', function () { if (sel[i]) delete sel[i]; else sel[i] = 1; b.classList.toggle('on', !!sel[i]); cnt.textContent = Object.keys(sel).length; });
+          ls.appendChild(b);
+        });
+      }
       var go = el('button', 'mj-go', 'أنشئ المجموعة'); go.type = 'button'; go.disabled = true;
-      function ok() { return nm.value.trim() && Object.keys(sel).length; }
+      function ok() { return !!nm.value.trim(); }
       nm.addEventListener('input', function () { go.disabled = !ok(); });
       sheet.appendChild(go);
       go.addEventListener('click', function () {
         if (!ok()) return;
         var name = nm.value.trim();
         if (sb && window.authUser) {
-          var memberIds = Object.keys(sel).map(function (i) { return all[i]; }).filter(function (x) { return x.real && x.id; }).map(function (x) { return x.id; });
-          if (!memberIds.length) { toast('اختر عضو حقيقي واحد على الأقل'); return; }
+          var memberIds = Object.keys(gsel);
           go.disabled = true;
           createRealGroup(name, memberIds, function (c) {
             go.disabled = false;
-            if (!c) { toast('تعذر إنشاء المجموعة'); return; }
+            if (!c) { return; }
             close(); mTab = 'chats';
             [].forEach.call(document.querySelectorAll('[data-tab]'), function (x) { x.setAttribute('aria-selected', String(x.getAttribute('data-tab') === 'chats')); });
             renderItems(); openThread(c); toast('انشأت مجموعتك');
-          });
+          }, { emb: emb, col: col, img: photo, dur: dur, zj: zjv });
           return;
         }
         var mem = Object.keys(sel).map(function (i) { return all[i].n; });
@@ -9448,10 +9462,71 @@ window.addEventListener('pageshow', function (e) {
     paint(); return box;
   }
   /* اختيار الناس: sel = { اسم: 1 } */
+  /* [جديد] منتقي الأصدقاء (مثل واتساب): أصدقاءك أول (اللي تتابعهم واللي تكلمهم)، والباقين بالبحث بس،
+     واللي تختارهم يطلعون فوق كصور صغيرة تقدر تشيلها. selMap: { id: شخص } */
+  function ywFriendPicker(selMap, onChange) {
+    var box = el('div', 'fp');
+    var chips = el('div', 'fp-chips'); chips.hidden = true;
+    var q = el('input', 'nc-q fp-q'); q.type = 'search'; q.placeholder = 'ابحث عن أي أحد بالاسم أو اسم المستخدم'; q.autocomplete = 'off'; q.setAttribute('aria-label', 'بحث');
+    var lbl = el('div', 'mj-l fp-l', 'أصدقاؤك');
+    var ls = el('div', 'nc-ls mj-ls fp-ls');
+    box.appendChild(chips); box.appendChild(q); box.appendChild(lbl); box.appendChild(ls);
+    var friends = [], loaded = false, results = null, seq = 0, tmr = 0;
+    var me = window.authUser && window.authUser.id;
+    function av(x) { return x.avatarUrl ? '<img alt="" loading="lazy" src="' + String(x.avatarUrl).replace(/"/g, '&quot;') + '">' : (x.ai > 0 ? personAvatar(x.ai) : SILHOUETTE); }
+    function toggle(x) { if (selMap[x.id]) delete selMap[x.id]; else selMap[x.id] = x; paintChips(); paintList(); if (onChange) onChange(); }
+    function paintChips() {
+      chips.innerHTML = ''; var keys = Object.keys(selMap); chips.hidden = !keys.length;
+      keys.forEach(function (id) { var x = selMap[id]; var c = el('button', 'fp-chip', '<span class="fp-ca">' + av(x) + '<i class="fp-x" aria-hidden="true">×</i></span><span class="fp-cn"></span>'); c.type = 'button'; c.querySelector('.fp-cn').textContent = x.n; c.setAttribute('aria-label', 'إزالة ' + x.n); c.addEventListener('click', function () { toggle(x); }); chips.appendChild(c); });
+    }
+    function row(x) {
+      var b = el('button', 'nc-r mj-r' + (selMap[x.id] ? ' on' : ''), '<span class="nc-av">' + av(x) + '</span><span class="nc-t"><b></b><small></small></span><i class="mj-ck" aria-hidden="true"></i>'); b.type = 'button';
+      b.querySelector('b').textContent = x.n; if (x.ver) b.querySelector('b').appendChild(vbEl()); b.querySelector('small').textContent = x.h ? '@' + x.h : '';
+      b.addEventListener('click', function () { toggle(x); }); return b;
+    }
+    function paintList() {
+      ls.innerHTML = '';
+      var list = results !== null ? results : friends;
+      lbl.textContent = results !== null ? 'نتائج البحث' : 'أصدقاؤك';
+      list.forEach(function (x) { ls.appendChild(row(x)); });
+      if (!list.length) ls.appendChild(el('p', 'usr-empty', results !== null ? 'ما لقينا أحد بهالاسم' : (loaded ? 'ما عندك أصدقاء للحين — ابحث فوق عن أي أحد' : 'جاري التحميل…')));
+    }
+    function mk(p) { return { real: true, id: p.id, n: p.name || p.username || 'مستخدم', h: p.username || '', ai: 0, avatarUrl: p.avatar_url || '', ver: !!p.verified }; }
+    q.addEventListener('input', function () {
+      clearTimeout(tmr); var v = q.value.trim().replace(/^@/, '');
+      if (!v) { results = null; paintList(); return; }
+      var loc = friends.filter(function (x) { return norm(x.n + ' ' + x.h).indexOf(norm(v)) > -1; });
+      results = loc; paintList();
+      if (!sb) return;
+      var my = ++seq;
+      tmr = setTimeout(function () {
+        var pat = '%' + v.replace(/[%_,()]/g, '') + '%';
+        sb.from('profiles').select('id,name,username,avatar_url,verified').or('username.ilike.' + pat + ',name.ilike.' + pat).neq('id', me).limit(25).then(function (r) {
+          if (my !== seq) return;
+          var have = {}; loc.forEach(function (x) { have[x.id] = 1; });
+          results = loc.concat((r.data || []).filter(function (p) { return !have[p.id]; }).map(mk)); paintList();
+        }, function () {});
+      }, 250);
+    });
+    if (sb && me) {
+      var ids = {};
+      CHATS.forEach(function (c) { if (c.real && c.otherId) ids[c.otherId] = 1; });
+      sb.from('follows').select('following_id').eq('follower_id', me).then(function (r) {
+        (r.data || []).forEach(function (x) { ids[x.following_id] = 1; });
+        var list = Object.keys(ids).filter(function (id) { return id && id !== me; });
+        if (!list.length) { loaded = true; paintList(); return; }
+        sb.from('profiles').select('id,name,username,avatar_url,verified').in('id', list).then(function (rp) {
+          friends = (rp.data || []).map(mk).sort(function (a, b) { return a.n.localeCompare(b.n, 'ar'); }); loaded = true; paintList();
+        }, function () { loaded = true; paintList(); });
+      }, function () { loaded = true; paintList(); });
+    } else { loaded = true; }
+    paintList();
+    return box;
+  }
   function peoplePicker(sel, pool, onChange) {
     var ls = el('div', 'nc-ls mj-ls');
     pool.forEach(function (x) {
-      var b = el('button', 'nc-r mj-r' + (sel[x.n] ? ' on' : ''), '<span class="nc-av">' + personAvatar(x.ai) + '</span><span class="nc-t"><b></b><small></small></span><i class="mj-ck" aria-hidden="true"></i>'); b.type = 'button';
+      var b = el('button', 'nc-r mj-r' + (sel[x.n] ? ' on' : ''), '<span class="nc-av">' + (x.avatarUrl ? '<img alt="" loading="lazy" src="' + String(x.avatarUrl).replace(/"/g, '&quot;') + '">' : personAvatar(x.ai)) + '</span><span class="nc-t"><b></b><small></small></span><i class="mj-ck" aria-hidden="true"></i>'); b.type = 'button';
       b.querySelector('b').textContent = x.n; b.querySelector('small').textContent = x.h ? '@' + x.h : '';
       b.addEventListener('click', function () { if (sel[x.n]) delete sel[x.n]; else sel[x.n] = 1; b.classList.toggle('on', !!sel[x.n]); if (onChange) onChange(); });
       ls.appendChild(b);
@@ -9601,14 +9676,16 @@ window.addEventListener('pageshow', function (e) {
       var ws = { wr: 'owner', rv: true }; sheet.appendChild(writerPicker(ws));
       var mh = el('div', 'mj-l', 'أضف مشتركين'), mc = el('span', 'mj-n', '0'); mh.appendChild(mc); sheet.appendChild(mh);
       var realMode = !!(sb && window.authUser);
-      var pool = realMode ? ncPeople().filter(function (x) { return x.real && x.id; }) : ncPeople();
-      var msel = {}; sheet.appendChild(peoplePicker(msel, pool, function () { mc.textContent = String(Object.keys(msel).length); }));
+      var pool = realMode ? [] : ncPeople(), csel = {};
+      var msel = {};
+      if (realMode) sheet.appendChild(ywFriendPicker(csel, function () { mc.textContent = String(Object.keys(csel).length); }));
+      else sheet.appendChild(peoplePicker(msel, pool, function () { mc.textContent = String(Object.keys(msel).length); }));
       var go = el('button', 'mj-go', 'أنشئ القناة'); go.type = 'button'; go.disabled = true; sheet.appendChild(go);
       nm.addEventListener('input', function () { go.disabled = !nm.value.trim(); });
       go.addEventListener('click', function () {
         var name = nm.value.trim(); if (!name) return;
         if (realMode) {
-          var picked = pool.filter(function (x) { return msel[x.n]; });
+          var picked = Object.keys(csel).map(function (id) { return csel[id]; });
           go.disabled = true;
           createRealChannel(name, ds.value.trim(), photo, emb, col, ws.wr, ws.rv, st.rh, st.hr, st.wd, picked, function (c) {
             go.disabled = false;
@@ -12282,22 +12359,32 @@ window.addEventListener('pageshow', function (e) {
   }
   /* ---------- مجموعات حقيقية: محادثة جماعية حقيقية مدعومة بجداول groups/group_members/group_messages ---------- */
   var REAL_GROUPS_LOADED = false;
-  function createRealGroup(name, memberIds, cb) {
-    if (!sb || !window.authUser || !memberIds.length) { cb(null); return; }
-    sb.from('groups').insert({ name: name, created_by: window.authUser.id }).select('id').single().then(function (r) {
-      if (r.error || !r.data) { cb(null); return; }
-      var gid = r.data.id;
-      var rows = [{ group_id: gid, user_id: window.authUser.id, role: 'admin' }].concat(memberIds.map(function (uid) { return { group_id: gid, user_id: uid, role: 'member' }; }));
-      sb.from('group_members').insert(rows).then(function () {
-        sb.from('profiles').select('id,name,username,avatar_url').in('id', memberIds).then(function (rp) {
-          var mem = (rp.data || []).map(function (p) { return { n: p.name || p.username, h: p.username, ai: 0, on: true, id: p.id }; });
-          var t = nowText();
-          var c = { n: name, g: 1, real: true, realAdmin: true, groupId: gid, mem: mem.map(function (m) { return m.n; }), memReal: mem, u: 0, t: t, last: 'أنشأت المجموعة', m: [['sys', 'أنشأت «' + name + '» وأنت مشرف المجموعة', t]], ts: Date.now() };
-          CHATS.splice(CHATS[0] && CHATS[0].me ? 1 : 0, 0, c);
-          cb(c);
-        });
-      });
-    }).catch(function () { cb(null); });
+  function grpDurToTs(d) {
+    d = String(d || ''); var n = parseInt(d.replace(/[^0-9]/g, ''), 10) || 0; if (!n) return null;
+    var h = /ساع/.test(d) ? n : (/يوم|أيام|ايام/.test(d) ? n * 24 : 0); if (!h) return null;
+    return new Date(Date.now() + h * 3600e3).toISOString();
+  }
+  function createRealGroup(name, memberIds, cb, ex) {
+    if (!sb || !window.authUser) { cb(null); return; }
+    memberIds = memberIds || []; ex = ex || {};
+    ywUploadDataImg(ex.img, 'group').then(function (imgUrl) {
+      if (imgUrl && /^(data:|blob:)/.test(String(imgUrl))) imgUrl = null;
+      sb.from('groups').insert({ name: name, created_by: window.authUser.id, emoji_idx: ex.emb || 0, color_idx: ex.col || 0, img_url: imgUrl || null, expires_at: grpDurToTs(ex.dur), doves_on: ex.zj !== false }).select('id').single().then(function (r) {
+        if (r.error || !r.data) { toast('تعذر إنشاء المجموعة' + (r.error ? ': ' + r.error.message : '')); cb(null); return; }
+        var gid = r.data.id;
+        var rows = [{ group_id: gid, user_id: window.authUser.id, role: 'admin' }].concat(memberIds.map(function (uid) { return { group_id: gid, user_id: uid, role: 'member' }; }));
+        sb.from('group_members').insert(rows).then(function (rm) {
+          if (rm && rm.error) toast('تعذر إضافة الأعضاء: ' + rm.error.message);
+          (memberIds.length ? sb.from('profiles').select('id,name,username,avatar_url').in('id', memberIds) : Promise.resolve({ data: [] })).then(function (rp) {
+            var mem = (rp.data || []).map(function (p) { return { n: p.name || p.username, h: p.username, ai: 0, on: true, id: p.id, avatarUrl: p.avatar_url || '' }; });
+            var t = nowText();
+            var c = { n: name, g: 1, majlis: true, emb: ex.emb || 0, col: ex.col || 0, img: imgUrl || ex.img || null, exp: ex.dur || '', zj: ex.zj !== false, real: true, realAdmin: true, groupId: gid, mem: mem.map(function (m) { return m.n; }), memReal: mem, u: 0, t: t, last: 'أنشأت المجموعة', m: [['sys', 'أنشأت «' + name + '» وأنت مشرف المجموعة', t]], ts: Date.now() };
+            CHATS.splice(CHATS[0] && CHATS[0].me ? 1 : 0, 0, c);
+            cb(c);
+          }, function () { cb(null); });
+        }, function () { toast('تعذر إضافة الأعضاء'); cb(null); });
+      }, function () { toast('تعذر إنشاء المجموعة'); cb(null); });
+    });
   }
   function loadGroupMessages(c) {
     if (!sb || !c.groupId) return;
@@ -12316,7 +12403,7 @@ window.addEventListener('pageshow', function (e) {
     REAL_GROUPS_LOADED = true;
     sb.from('group_members').select('group_id').eq('user_id', window.authUser.id).then(function (r) {
       var gids = (r.data || []).map(function (x) { return x.group_id; }); if (!gids.length) return;
-      sb.from('groups').select('id,name,created_at,created_by').in('id', gids).then(function (rg) {
+      sb.from('groups').select('id,name,created_at,created_by,emoji_idx,color_idx,img_url,expires_at,doves_on').in('id', gids).then(function (rg) {
         var groups = rg.data || [];
         sb.from('group_members').select('group_id,user_id').in('group_id', gids).then(function (rm) {
           var byGroup = {}; (rm.data || []).forEach(function (x) { (byGroup[x.group_id] = byGroup[x.group_id] || []).push(x.user_id); });
@@ -12325,7 +12412,7 @@ window.addEventListener('pageshow', function (e) {
             groups.forEach(function (g) {
               if (CHATS.some(function (x) { return x.groupId === g.id; })) return;
               var mem = (byGroup[g.id] || []).filter(function (u) { return u !== window.authUser.id; }).map(function (u) { var p = profMap[u] || {}; return { n: p.name || p.username || 'عضو', h: p.username || '', ai: 0, on: true, id: u }; });
-              var c = { n: g.name || 'مجموعة', g: 1, real: true, realAdmin: g.created_by === window.authUser.id, groupId: g.id, mem: mem.map(function (m) { return m.n; }), memReal: mem, u: 0, t: '', m: [], last: 'ابدأ المحادثة', ts: Date.parse(g.created_at) || Date.now() };
+              var c = { n: g.name || 'مجموعة', g: 1, majlis: true, emb: g.emoji_idx || 0, col: g.color_idx || 0, img: g.img_url || null, exp: g.expires_at ? 'حتى ' + new Date(g.expires_at).toLocaleDateString('ar') : '', zj: g.doves_on !== false, real: true, realAdmin: g.created_by === window.authUser.id, groupId: g.id, mem: mem.map(function (m) { return m.n; }), memReal: mem, u: 0, t: '', m: [], last: 'ابدأ المحادثة', ts: Date.parse(g.created_at) || Date.now() };
               CHATS.splice(CHATS[0] && CHATS[0].me ? 1 : 0, 0, c);
               loadGroupMessages(c);
             });
@@ -14053,7 +14140,7 @@ window.addEventListener('pageshow', function (e) {
      الحين نرفعها لـ Cloudflare (مضغوطة) ونحفظ الرابط بس. */
   function ywUploadDataImg(u, tag) {
     return new Promise(function (resolve) {
-      if (!u || String(u).indexOf('data:') !== 0 || !(sb && window.authUser)) { resolve(u || null); return; }
+      if (!u || !/^(data:|blob:)/.test(String(u)) || !(sb && window.authUser)) { resolve(u || null); return; }
       fetch(u).then(function (r) { return r.blob(); }).then(function (blob) {
         var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-' + (tag || 'mk') + '.jpg';
         return mediaStore().upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
