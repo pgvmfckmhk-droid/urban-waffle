@@ -8223,7 +8223,10 @@ window.addEventListener('pageshow', function (e) {
         });
         function finish() {
           var merged = msgRows.concat(doveRows).concat(shotRows).sort(function (a, b) { return a.ts - b.ts; });
+          var sigOf = function (arr) { return (arr || []).map(function (m) { return (m.mid || (m[4] && m[4].doveId) || m[0] + m[1]) + (m.read ? 'r' : '') + (m.opened ? 'o' : '') + (m.del ? 'd' : '') + ((m.rx && m.rx.length) || 0); }).join('|'); };
+          var before = sigOf(c.m);
           c.m = merged.map(function (x) { return x.arr; });
+          c.__same = before === sigOf(c.m);
           c.zq = zq; if (zq.length) { c.k = zq[0].type; c.zn = zq.length; }
           var lastX = merged[merged.length - 1];
           if (lastX) {
@@ -8260,6 +8263,14 @@ window.addEventListener('pageshow', function (e) {
           loadPendingDoves();
         });
       }; sb.from('chat_clears').select('conversation_id,cleared_at').eq('user_id', window.authUser.id).then(function (cl) { (cl.data || []).forEach(function (x) { CHAT_CLEARS[x.conversation_id] = Date.parse(x.cleared_at) || 0; }); proceed(r0); }, function () { proceed(r0); }); }).catch(function () {});
+  }
+  /* [إصلاح] هذي الدالة كانت مستخدمة بس ما كانت معرّفة أبداً، فكان تنبيه الرسالة/الزاجلة اللي يطلع فوق يطيح قبل لا يظهر */
+  function ntThread(c) {
+    return function () {
+      try { openMsgs(); } catch (e) {}
+      openThread(c);
+      if (c && c.real) loadConvMessages(c, function () { if (openItem === c && !c.__same) openThread(c); });
+    };
   }
   var __rtSub = false;
   function setupRealtimeMessages() {
@@ -8404,14 +8415,18 @@ window.addEventListener('pageshow', function (e) {
       return mediaStore().upload(path, blob, { contentType: kind === 'video' ? 'video/mp4' : 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
         if (up.error) { toast('تعذر رفع الزاجلة: ' + up.error.message); return; }
         var pub = mediaStore().getPublicUrl(path);
-        return sb.from('doves').insert({ conversation_id: c.convId, sender_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).then(function (r) {
+        return sb.from('doves').insert({ conversation_id: c.convId, sender_id: window.authUser.id, kind: kind === 'video' ? 'video' : 'photo', media_url: pub.data.publicUrl }).select('id').single().then(function (r) {
           if (r.error) {
             var em = String(r.error.message || '');
             if (/DOVE_NONE/.test(em)) toast(c.n + ' قفل استقبال الزواجل');
             else if (/DOVE_SUBS/.test(em)) toast(c.n + ' يستقبل الزواجل من مشتركينه بس — تابعه أول');
             else toast('تعذر إرسال الزاجلة: ' + em);
           }
-          else { refreshDoveProgress(c); if (c.otherId) sendPush(c.otherId, state.name || 'Your World', 'أرسل لك زاجلة', 'dove'); }
+          else {
+            /* [إصلاح] نربط الزاجلة اللي ظاهرة عندك بنسختها الحقيقية في السيرفر: تقدر تفتحها وتحذفها، وما تتكرر */
+            try { var lm = null; (c.m || []).forEach(function (x) { if (x[0] === 'out' && x[4] && !x[4].doveId && x[4].url === dataUrl) lm = x; }); if (lm && r.data) { lm[4].real = true; lm[4].doveId = r.data.id; lm[4].url = pub.data.publicUrl; lm.rm = true; } } catch (e) {}
+            refreshDoveProgress(c); if (c.otherId) sendPush(c.otherId, state.name || 'Your World', 'أرسل لك زاجلة', 'dove');
+          }
         });
       });
     }).catch(function () { toast('تعذر رفع الزاجلة'); });
@@ -8493,7 +8508,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function startRealChat(x) {
     /* [سرعة] نفتح المحادثة فوراً، والرسائل تتحدّث أول ما توصل (قبل كان ينتظر كل الطلبات) */
-    function fastOpen(ch) { renderItems(); openThread(ch); loadConvMessages(ch, function () { if (openItem === ch) openThread(ch); }); }
+    function fastOpen(ch) { renderItems(); openThread(ch); loadConvMessages(ch, function () { if (openItem === ch && !ch.__same) openThread(ch); }); }
     if (x.chat) { fastOpen(x.chat); return; }
     if (!sb || !window.authUser) return;
     var already = null;
@@ -8632,7 +8647,7 @@ window.addEventListener('pageshow', function (e) {
              الضغطة ويضغط مرة ثانية. نفتح شاشة المحادثة فوراً من أول ضغطة (حتى لو فاضية أو برسائل قديمة
              مؤقتاً)، وبعدين نحدّثها بالرسائل الحقيقية أول ما توصل. */
           openThread(c);
-          loadConvMessages(c, function () { if (openItem === c) openThread(c); });
+          loadConvMessages(c, function () { if (openItem === c && !c.__same) openThread(c); });
           return;
         }
         openThread(c);
@@ -11278,6 +11293,8 @@ window.addEventListener('pageshow', function (e) {
       c.m.push(['out', kind, t, null, { type: cur.type, url: cur.url, ms: zms() }]); c.last = kind; c.t = t;
       sentTo(c);
       if (c.me) { c.zq.push({ type: cur.type, url: cur.url, ms: zms() }); c.k = c.zq[0].type; c.zn = c.zq.length; }
+      /* [إصلاح] هذا الطريق كان يضيف الزاجلة عندك بس وما يرسلها للسيرفر أبداً */
+      if (c.real) sendRealDove(c, cur.url, cur.type);
       var i = CHATS.indexOf(c); CHATS.splice(i, 1); CHATS.unshift(c);
     });
     if (sendTo.length) { msgs.push(dstOn.q ? 'انرسلت قصتك ستريك إلى ' + sendTo.length : 'انرسلت ' + kind + ' إلى ' + sendTo.length); renderItems(); }
@@ -12364,8 +12381,19 @@ window.addEventListener('pageshow', function (e) {
           });
         }
         if (!('Notification' in window)) return;
+        window.__ywPushSub = subscribe;
         if (Notification.permission === 'granted') subscribe();
-        else if (Notification.permission === 'default') { Notification.requestPermission().then(function (p) { if (p === 'granted') subscribe(); }); }
+        else if (Notification.permission === 'default') {
+          /* [إصلاح] المتصفحات (سفاري وكروم وفايرفوكس) ترفض طلب الإذن إذا ما كان بعد ضغطة من المستخدم، فكان الطلب ينرفض بصمت وما يشترك أحد.
+             الحين نطلب الإذن مع أول ضغطة للمستخدم في الموقع */
+          var asked = false;
+          var ask = function () {
+            if (asked) return; asked = true;
+            document.removeEventListener('click', ask, true); document.removeEventListener('touchend', ask, true);
+            try { var pr = Notification.requestPermission(function (p) { if (p === 'granted') subscribe(); }); if (pr && pr.then) pr.then(function (p) { if (p === 'granted') subscribe(); }, function () {}); } catch (e) {}
+          };
+          document.addEventListener('click', ask, true); document.addEventListener('touchend', ask, true);
+        }
       }).catch(function () {});
     } catch (e) {}
   }
@@ -15008,6 +15036,8 @@ window.addEventListener('pageshow', function (e) {
       c.m.push(['out', kind, t, null, { type: cur.type, url: cur.url, ms: zms() }]); c.last = kind; c.t = t;
       sentTo(c);
       if (c.me) { c.zq.push({ type: cur.type, url: cur.url, ms: zms() }); c.k = c.zq[0].type; c.zn = c.zq.length; }
+      /* [إصلاح] هذا الطريق كان يضيف الزاجلة عندك بس وما يرسلها للسيرفر أبداً */
+      if (c.real) sendRealDove(c, cur.url, cur.type);
       var i = CHATS.indexOf(c); CHATS.splice(i, 1); CHATS.unshift(c);
     });
     pickEl.hidden = true;
@@ -17108,7 +17138,7 @@ window.addEventListener('pageshow', function (e) {
 
   /* ---------- نظام الإشعارات: منبثقة وقائمة ونقاط وصوت وتنبيه النظام ---------- */
   var NTQ = [], NTBUSY = false, NTEL = null, NTHIDE = 0, ntAC = null, NTLAST = -1;
-  function ntPerm() { try { if ('Notification' in window && Notification.permission === 'default') { var p = Notification.requestPermission(); if (p && p.catch) p.catch(function () {}); } } catch (e) {} }
+  function ntPerm() { try { if ('Notification' in window && Notification.permission === 'granted' && window.__ywPushSub) window.__ywPushSub(); if ('Notification' in window && Notification.permission === 'default') { var p = Notification.requestPermission(); if (p && p.then) p.then(function (r) { if (r === 'granted' && window.__ywPushSub) window.__ywPushSub(); }, function () {}); } } catch (e) {} }
   /* فتح مجرى الصوت من أول لمسة حقيقية بالصفحة، حتى تكون جاهزة لما يجيني إشعار حقيقي من السيرفر (الإشعارات ما توصل من داخل لمسة المستخدم، فلازم الصوت يتفتح قبلها) */
   document.addEventListener('pointerdown', function ntUnlockOnce() {
     document.removeEventListener('pointerdown', ntUnlockOnce, true);
