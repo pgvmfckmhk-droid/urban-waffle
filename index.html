@@ -8053,12 +8053,13 @@ window.addEventListener('pageshow', function (e) {
   /* بعد الحذف أو الحظر: الرسائل تنحذف، لكن الزواجل والستريك الحي يبقون */
   function wipeChat(c) {
     persistClear(c);
-    if ((c.streak || 0) > 0) {
-      c.m = (c.m || []).filter(function (m) { return isDoveMsg(m) && m[0] === 'in' && m[4] && !m[4].opened && !m.opened; });
-      var l = c.m[c.m.length - 1]; c.last = l ? l[1] : 'الستريك باقي'; c.u = 0; c._sg = chatSig(c);
-      return true;
-    }
+    var live = (c.streak || 0) > 0 && stkState(c) && stkState(c) !== 'prog';
+    c.m = (c.m || []).filter(function (m) { return isDoveMsg(m) && m[0] === 'in' && m[4] && !m[4].opened && !m.opened; });
+    c.u = 0;
+    /* لو فيه زاجلة وصلتك وما فتحتها، تبقى بالدردشات لين تفتحها */
+    if (c.m.length) { var l = c.m[c.m.length - 1]; c.last = l[1]; c._sg = chatSig(c); return true; }
     var i = CHATS.indexOf(c); if (i > -1) CHATS.splice(i, 1);
+    if (live && c.real && HIDDEN_CHATS.indexOf(c) === -1) { c.last = 'ابدأ المحادثة'; HIDDEN_CHATS.push(c); }
     return false;
   }
   function afterBlockChat(c) { wipeChat(c); updateBadges(); renderItems(); }
@@ -8114,16 +8115,22 @@ window.addEventListener('pageshow', function (e) {
       var live = (c.streak || 0) > 0;
       sheet.appendChild(mrow('حذف المحادثة', MI.del, 'danger', function () {
         close(); var kept = wipeChat(c); updateBadges(); renderItems();
-        toast(kept ? 'انحذفت المحادثة، والستريك باقي' : 'انحذفت المحادثة');
+        toast(kept ? 'انحذفت المحادثة، والزاجلة اللي ما فتحتها باقية' : ((c.streak || 0) > 0 && HIDDEN_CHATS.indexOf(c) > -1 ? 'انحذفت المحادثة · الستريك باقي في أصدقائي' : 'انحذفت المحادثة'));
       }));
       sheet.appendChild(mrow('حظر ' + c.n, MI.block || MI.del, 'danger', function () {
         close(); setTimeout(function () { openBlockAsk({ kind: 'حساب', who: c.n, bk: bkOf(c.h, c.n), bl: c.h ? '@' + c.h : c.n, afterBlock: function () { afterBlockChat(c); } }); }, 30);
       }));
-      if (live) sheet.appendChild(el('p', 'mng-q')).textContent = 'عندك ستريك مع ' + c.n + '، الحذف يمسح المحادثة عندك، والستريك يبقى لين ينتهي.';
+      if (live) sheet.appendChild(el('p', 'mng-q')).textContent = 'عندك ستريك مع ' + c.n + '، الحذف يمسح المحادثة عندك، والستريك يبقى وتلقاه في أصدقائي.';
     });
   }
   /* ---------- شات حقيقي: بيانات حقيقية من Supabase ---------- */
   var CHAT_CLEARS = {};
+  /* [جديد] المحادثات المحذوفة اللي بينكم فيها ستريك: تنشال من الدردشات، وتبقى في "أصدقائي" مع الستريك */
+  var HIDDEN_CHATS = [];
+  function liveStreakRow(row) { if (!row || !(row.streak > 0) || !row.streak_credited_date) return false; var d = dateToDayNo(row.streak_credited_date); return d != null && d >= dayNo() - STK_GRACE; }
+  function unhideChat(c) { var i = HIDDEN_CHATS.indexOf(c); if (i > -1) HIDDEN_CHATS.splice(i, 1); if (CHATS.indexOf(c) === -1) CHATS.unshift(c); return c; }
+  function unhideByConv(convId) { for (var i = 0; i < HIDDEN_CHATS.length; i++) if (HIDDEN_CHATS[i].convId === convId) return unhideChat(HIDDEN_CHATS[i]); return null; }
+  function hiddenByOther(uid) { for (var i = 0; i < HIDDEN_CHATS.length; i++) if (HIDDEN_CHATS[i].otherId === uid) return HIDDEN_CHATS[i]; return null; }
   function persistClear(c) {
     try {
       if (!c || !c.real || !c.convId || !sb || !window.authUser) return;
@@ -8148,7 +8155,8 @@ window.addEventListener('pageshow', function (e) {
       if (!r.data) return;
       var sm = 0, sr = 0;
       r.data.forEach(function (m) {
-        if ((m.created_at || '').slice(0, 10) !== todayStr) return;
+        /* [إصلاح] اليوم بتوقيتك انت، مو بتوقيت غرينتش */
+        if (Math.floor(((Date.parse(m.created_at) || 0) - new Date().getTimezoneOffset() * 6e4) / 864e5) !== dayNo()) return;
         if (m.sender_id === window.authUser.id) sm++; else sr++;
       });
       c.sm = Math.min(sm, 2); c.sr = Math.min(sr, 2);
@@ -8254,10 +8262,11 @@ window.addEventListener('pageshow', function (e) {
             var otherId = row.user1 === window.authUser.id ? row.user2 : row.user1;
             var exists = false;
             CHATS.forEach(function (x) { if (x.real && x.convId === row.id) exists = true; });
-            if (exists) return; var clr0 = CHAT_CLEARS[row.id]; if (clr0 && (row.streak || 0) === 0 && (!row.last_message_at || Date.parse(row.last_message_at) <= clr0)) return;
+            HIDDEN_CHATS.forEach(function (x) { if (x.convId === row.id) exists = true; });
+            if (exists) return; var clr0 = CHAT_CLEARS[row.id]; var hideIt = !!(clr0 && (!row.last_message_at || Date.parse(row.last_message_at) <= clr0)); if (hideIt && !liveStreakRow(row)) return;
             var prof = pmap[otherId] || { name: 'مستخدم', username: '' };
             var c = { real: true, convId: row.id, otherId: otherId, n: prof.name || ('@' + prof.username) || 'مستخدم', h: prof.username, avatarUrl: prof.avatar_url || '', bio: prof.bio || '', coverUrl: prof.cover_url || '', verified: !!prof.verified, u: 0, t: row.last_message_at ? fmtMsgTime(row.last_message_at) : '', m: [], streak: row.streak || 0, litDay: row.streak_credited_date ? dateToDayNo(row.streak_credited_date) : null, sm: 0, sr: 0, last: 'ابدأ المحادثة', ts: row.last_message_at ? Date.parse(row.last_message_at) : Date.now() };
-            CHATS.push(c);
+            if (hideIt) { c.last = 'ابدأ المحادثة'; HIDDEN_CHATS.push(c); } else CHATS.push(c);
           });
           if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
           loadPendingDoves();
@@ -8291,6 +8300,7 @@ window.addEventListener('pageshow', function (e) {
         if (!threadLive(c)) ntFire({ t: 'msg', ch: c, text: attMsgLabel(m), go: ntThread(c), dot: 'follow' });
       }
       var c = null;
+      unhideByConv(m.conversation_id);
       for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === m.conversation_id) { c = CHATS[i]; break; } }
       if (c) { handleIncoming(c); return; }
       sb.from('conversations').select('id,user1,user2,streak,streak_credited_date').eq('id', m.conversation_id).maybeSingle().then(function (r) {
@@ -8478,6 +8488,7 @@ window.addEventListener('pageshow', function (e) {
       var row = payload.new;
       if (!row || row.sender_id === window.authUser.id) return;
       var c = null;
+      if (row.sender_id !== window.authUser.id && row.media_url) unhideByConv(row.conversation_id);
       for (var i = 0; i < CHATS.length; i++) { if (CHATS[i].real && CHATS[i].convId === row.conversation_id) { c = CHATS[i]; break; } }
       if (c) { var had = (c.zq || []).length; addIncomingDove(c, row); if ((c.zq || []).length > had && !threadLive(c)) { try { ntFire({ t: 'zaj', ch: c, text: row.kind === 'video' ? 'أرسل لك زاجلة فيديو' : 'أرسل لك زاجلة صورة', go: ntThread(c), dot: 'follow' }); } catch (e) {} } return; }
       sb.from('conversations').select('id,user1,user2,streak,streak_credited_date').eq('id', row.conversation_id).maybeSingle().then(function (r) {
@@ -8509,7 +8520,8 @@ window.addEventListener('pageshow', function (e) {
   function startRealChat(x) {
     /* [سرعة] نفتح المحادثة فوراً، والرسائل تتحدّث أول ما توصل (قبل كان ينتظر كل الطلبات) */
     function fastOpen(ch) { renderItems(); openThread(ch); loadConvMessages(ch, function () { if (openItem === ch && !ch.__same) openThread(ch); }); }
-    if (x.chat) { fastOpen(x.chat); return; }
+    if (x.chat) { fastOpen(unhideChat(x.chat)); return; }
+    var hid0 = x.id ? hiddenByOther(x.id) : null; if (hid0) { fastOpen(unhideChat(hid0)); return; }
     if (!sb || !window.authUser) return;
     var already = null;
     CHATS.forEach(function (ch) { if (ch.real && ch.otherId === x.id) already = ch; });
@@ -8572,6 +8584,7 @@ window.addEventListener('pageshow', function (e) {
     var b = el('button', 'm-row m-fr', '<span class="m-av" data-ring="' + String(x.id).replace(/"/g, '') + '">' + avatarHtml({ real: true, avatarUrl: x.avatarUrl }) + '</span><span class="m-mid"><span class="m-name"></span><span class="m-last"></span></span><span class="m-meta"><span class="m-fr-ic">' + ZAJ_ICO + '</span></span>');
     b.type = 'button';
     b.querySelector('.m-name').textContent = x.n; if (x.verified) b.querySelector('.m-name').appendChild(vbEl());
+    try { var sc = x.chat || hiddenByOther(x.id); if (!sc) CHATS.forEach(function (ch) { if (ch.real && !ch.g && ch.otherId === x.id) sc = ch; }); var st0 = sc ? stkState(sc) : null; if (st0 && st0 !== 'prog') { var sk = stkEl(sc); if (sk) b.querySelector('.m-name').appendChild(sk); } } catch (e) {}
     b.querySelector('.m-last').textContent = x.h ? '@' + x.h : '';
     b.addEventListener('click', function () { startRealChat(x); });
     li.appendChild(b); ul.appendChild(li);
@@ -8610,6 +8623,8 @@ window.addEventListener('pageshow', function (e) {
         });
         mli.appendChild(mb); ul.appendChild(mli);
       }
+      var fIds = {}; fs.forEach(function (x) { fIds[x.id] = 1; });
+      HIDDEN_CHATS.forEach(function (c) { if (fIds[c.otherId] || isBlocked(bkOf(c.h, c.n))) return; if (q && norm(c.n).indexOf(q) === -1 && norm(c.h || '').indexOf(q) === -1) return; fs.push({ real: true, id: c.otherId, n: c.n, h: c.h, avatarUrl: c.avatarUrl, verified: c.verified, chat: c }); });
       fs.forEach(function (x) { friendRow(x, ul); });
       if (!fs.length && !friendsAt) { var ld = document.createElement('li'); ld.className = 'sempty'; ld.textContent = 'جاري التحميل…'; ul.appendChild(ld); $('m-empty').hidden = true; }
       else $('m-empty').hidden = fs.length > 0;
@@ -15707,9 +15722,10 @@ window.addEventListener('pageshow', function (e) {
       var amFollowing = !!(c && c.h && FOL[c.h]), theyFollowMe = false, followPending = 2;
       function paintFollow() {
         fb.style.visibility = (followPending > 0 && !amFollowing) ? 'hidden' : '';
-        var on = amFollowing || theyFollowMe;
+        /* [إصلاح] الزر كان يطلع ✓ إذا هو متابعك حتى لو انت لغيت إضافته، فيبين كأن الإضافة رجعت. الحين ✓ بس إذا انت مضيفه */
+        var on = amFollowing;
         fb.innerHTML = on ? OK_ICO : ADD_ICO; fb.className = 'pbtn' + (on ? ' on' : ' add'); fb.setAttribute('aria-pressed', String(on));
-        fb.setAttribute('aria-label', amFollowing ? 'تمت الإضافة' : (theyFollowMe ? 'يتابعك' : 'إضافة'));
+        fb.setAttribute('aria-label', amFollowing ? 'تمت الإضافة' : (theyFollowMe ? 'رد الإضافة' : 'إضافة'));
       }
       if (window.authUser) {
         paintFollow();
