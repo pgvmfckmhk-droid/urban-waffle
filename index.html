@@ -8249,6 +8249,35 @@ window.addEventListener('pageshow', function (e) {
       }).catch(function () { c.m = msgRows.map(function (x) { return x.arr; }); refreshDoveProgress(c); if (cb) cb(); });
     }).catch(function () { if (cb) cb(); });
   }
+  /* [جديد] تحت اسم كل محادثة يطلع آخر شي انرسل فيها (مثل واتساب)، و"ابدأ المحادثة" بس للمحادثة الجديدة الفاضية */
+  function loadChatPreviews() {
+    if (!sb || !window.authUser) return;
+    var list = CHATS.filter(function (c) { return c.real && c.convId && !c.g; }), ids = list.map(function (c) { return c.convId; });
+    if (!ids.length) return;
+    var me = window.authUser.id;
+    var pm = sb.from('messages').select('conversation_id,sender_id,content,image_url,voice_url,video_url,file_url,file_name,created_at,deleted_all,read_at').in('conversation_id', ids).order('created_at', { ascending: false }).limit(400).then(function (r) { return r.data || []; }, function () { return []; });
+    var pd = sb.from('doves').select('conversation_id,sender_id,kind,created_at').in('conversation_id', ids).order('created_at', { ascending: false }).limit(200).then(function (r) { return r.data || []; }, function () { return []; });
+    Promise.all([pm, pd]).then(function (res) {
+      var last = {}, unread = {};
+      res[0].forEach(function (m) {
+        var clr = CHAT_CLEARS[m.conversation_id] || 0, ts = Date.parse(m.created_at) || 0; if (clr && ts <= clr) return;
+        if (!last[m.conversation_id] || last[m.conversation_id].ts < ts) last[m.conversation_id] = { ts: ts, text: m.deleted_all ? 'تم حذف هذه الرسالة' : attMsgLabel(m), mine: m.sender_id === me, iso: m.created_at };
+        if (m.sender_id !== me && !m.read_at && !m.deleted_all) unread[m.conversation_id] = (unread[m.conversation_id] || 0) + 1;
+      });
+      res[1].forEach(function (d) {
+        var clr = CHAT_CLEARS[d.conversation_id] || 0, ts = Date.parse(d.created_at) || 0; if (clr && ts <= clr) return;
+        if (!last[d.conversation_id] || last[d.conversation_id].ts < ts) last[d.conversation_id] = { ts: ts, text: d.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', mine: d.sender_id === me, iso: d.created_at };
+      });
+      list.forEach(function (c) {
+        if (c.m && c.m.length) return; /* محمّلة بالكامل أصلاً */
+        var L = last[c.convId];
+        if (L) { c.last = (L.mine ? 'أنت: ' : '') + L.text; c.t = fmtMsgTime(L.iso); c.ts = L.ts; c._sg = chatSig(c); }
+        if (unread[c.convId] && !threadLive(c)) c.u = Math.max(c.u || 0, unread[c.convId]);
+      });
+      try { updateBadges(); } catch (e) {}
+      if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
+    });
+  }
   function loadRealChats() {
     if (!sb || !window.authUser) return;
     sb.from('conversations').select('id,user1,user2,streak,streak_credited_date,last_message_at')
@@ -8270,6 +8299,7 @@ window.addEventListener('pageshow', function (e) {
           });
           if (!msgsEl.hidden && !$('m-list').hidden) renderItems();
           loadPendingDoves();
+          loadChatPreviews();
         });
       }; sb.from('chat_clears').select('conversation_id,cleared_at').eq('user_id', window.authUser.id).then(function (cl) { (cl.data || []).forEach(function (x) { CHAT_CLEARS[x.conversation_id] = Date.parse(x.cleared_at) || 0; }); proceed(r0); }, function () { proceed(r0); }); }).catch(function () {});
   }
@@ -8602,9 +8632,30 @@ window.addEventListener('pageshow', function (e) {
     sets.chatPins = pins; saveSets();
   }
   function setMeHidden(v) { if (!stOK()) return; sets.meHid = !!v; saveSets(); }
+  /* [إصلاح] القائمة كانت تنرسم من جديد مع كل تحديث صغير من السيرفر حتى لو ما تغير شي، فالصور "ترمش".
+     الحين نحسب بصمة للي بينعرض، وإذا ما تغيرت ما نعيد الرسم */
+  var __riSig = '';
+  function riSig(list, q) {
+    try {
+      var parts = [mTab, q, (stOK() && sets.meHid) ? 1 : 0, state.name || ''];
+      if (mTab === 'friends') {
+        parts.push(friendsAt ? 1 : 0);
+        FRIENDS.forEach(function (x) { parts.push(x.id + ':' + x.n + ':' + (x.avatarUrl || '') + ':' + (x.verified ? 1 : 0)); });
+        HIDDEN_CHATS.forEach(function (c) { parts.push('h' + c.convId + ':' + (c.streak || 0) + ':' + c.litDay + ':' + c.sm + ':' + c.sr); });
+        CHATS.forEach(function (c) { if (c.real && !c.g) parts.push('c' + c.otherId + ':' + (c.streak || 0) + ':' + c.litDay); });
+      } else {
+        list.forEach(function (c) { var bl = false; try { bl = !c.me && !c.g && !c.seed && isBlocked(bkOf(c.h, c.n)); } catch (e) {} parts.push([c.convId || c.groupId || c.channelId || c.n, c.n, c.last, c.t, c.u, c.pin ? c.pinAt : 0, c.k || '', c.zn || 0, c.streak || 0, c.litDay, c.sm || 0, c.sr || 0, c.avatarUrl || '', c.verified ? 1 : 0, (c.otherId && VERIF[c.otherId]) ? 1 : 0, c.ts || 0, bl ? 1 : 0, c.lv ? 1 : 0].join('~')); });
+      }
+      return parts.join('|');
+    } catch (e) { return String(Math.random()); }
+  }
   function renderItems() {
     var q = norm($('mq').value), list = mTab === 'chats' ? CHATS : CHANNELS, ul = $('m-items');
     applyChatState(list);
+    if (mTab === 'friends') loadFriends(); else { try { CHANNELS.forEach(function (c) { if (c.own) { chRelease(c); chLast(c); } }); stampChats(list); } catch (e) {} }
+    var sg = riSig(list, q);
+    if (sg === __riSig && ul.children.length) { try { ringPaint(); } catch (e) {} return; }
+    __riSig = sg;
     ul.innerHTML = '';
     if (mTab === 'friends') {
       loadFriends();
@@ -12432,7 +12483,7 @@ window.addEventListener('pageshow', function (e) {
     } else if (row.type === 'streak') go = function () { show('follow'); openMsgs(); };
     else if (a && a.id) go = function () { closeMsgs(); openRealProfileById(a.id); };
     var mins = Math.max(0, Math.round((Date.now() - (Date.parse(row.created_at) || Date.now())) / 60000));
-    var out = { t: typ, ch: ch, ttl: 'Your World', text: row.text || '', min: mins, un: !row.read, go: go, real: true, ntId: row.id };
+    var out = { t: typ, ch: ch, ttl: 'Your World', text: row.text || '', min: mins, un: !row.read, go: go, real: true, ntId: row.id, actorId: row.actor_id || null };
     /* [جديد] إشعار رسالة: يفتح الدردشة مع الشخص مباشرة، ونجمع رسائل نفس الشخص في إشعار واحد */
     if (row.conv_id && a && a.id) {
       out.convId = row.conv_id; out.cnt = 1; out.ntIds = [row.id];
@@ -12458,6 +12509,14 @@ window.addEventListener('pageshow', function (e) {
       var ids = rows.map(function (x) { return x.actor_id; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
       function finish(actorMap) {
         NOTES = NOTES.filter(function (x) { return !x.real; });
+        /* [تنظيف] الرسائل والزواجل مكانها الدردشات (عليها عدّاد خاص)، فما نكررها في أحوال الزاجل.
+           والمتابعة من نفس الشخص تطلع مرة وحدة بس (الأحدث)، حتى لو ألغى وأضاف أكثر من مرة */
+        var seenF = {};
+        rows = rows.filter(function (row) {
+          if (row.conv_id) return false;
+          if (row.type === 'follow' && row.actor_id) { if (seenF[row.actor_id]) return false; seenF[row.actor_id] = 1; }
+          return true;
+        });
         var mapped = groupMsgNotes(rows.map(function (row) { return mapNotifRow(row, actorMap); }));
         NOTES = mapped.concat(NOTES);
         ahwBadge(); if (!$('m-notes').hidden) notesRender();
@@ -12476,8 +12535,9 @@ window.addEventListener('pageshow', function (e) {
       var row = payload.new; if (!row) return;
       function announce(actorMap) {
         var n = mapNotifRow(row, actorMap);
-        if (n.convId) {
-          /* رسالة: ندمجها مع إشعار نفس المحادثة (بدون تكرار)، والتنبيه اللحظي يطلع من الرسالة نفسها */
+        if (n.convId || row.conv_id) return; /* [تنظيف] الرسائل والزواجل تطلع في الدردشات، والتنبيه اللحظي يطلع من الرسالة نفسها */
+        if (row.type === 'follow' && row.actor_id) { for (var fi = NOTES.length - 1; fi >= 0; fi--) { if (NOTES[fi].real && NOTES[fi].t === 'follow' && NOTES[fi].actorId === row.actor_id) NOTES.splice(fi, 1); } }
+        if (false) {
           var ex = null; NOTES.forEach(function (x) { if (x.convId === n.convId) ex = x; });
           if (ex) { NOTES.splice(NOTES.indexOf(ex), 1); ex.cnt++; ex.ntIds.push(n.ntId); ex.un = true; ex.min = 0; ex.text = msgNoteText(ex); n = ex; } else n.text = msgNoteText(n);
           NOTES.unshift(n); ahwBadge(); if (!$('m-notes').hidden) notesRender();
