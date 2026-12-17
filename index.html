@@ -5933,10 +5933,43 @@ window.addEventListener('pageshow', function (e) {
   /* ===== حذف حقيقي مضمون (المرحلة 5) ===== */
   /* ===== تخزين الوسائط على Cloudflare R2 (المرحلة 2) مع رجوع تلقائي لسوبابيس ===== */
   var R2_PUBLIC = 'https://media.yourworld.ing', R2_OFF = false, R2_MAP = {};
+  /* [جديد] ضغط ذكي للصور قبل الرفع (مثل إنستقرام وواتساب): نصغّر أي صورة كبيرة لين أطول ضلع 2048 بكسل
+     ونحفظها بجودة عالية (85%). الحجم ينزل 70-90% بدون فرق واضح بالعين. الفيديو ما نلمسه (جودة أصلية). */
+  var YW_IMG_MAX = 2048, YW_IMG_Q = 0.85;
+  function ywShrinkImage(blob, opts) {
+    return new Promise(function (resolve) {
+      try {
+        var ct = (opts && opts.contentType) || blob.type || '';
+        if (!/^image\/(jpeg|jpg|png|webp|heic|heif)$/i.test(ct) || blob.size < 300 * 1024) { resolve({ blob: blob, opts: opts }); return; }
+        var url = URL.createObjectURL(blob), im = new Image();
+        var done = false; var tm = setTimeout(function () { fin(null); }, 15000);
+        function fin(out) { if (done) return; done = true; clearTimeout(tm); try { URL.revokeObjectURL(url); } catch (e) {} resolve(out || { blob: blob, opts: opts }); }
+        im.onerror = function () { fin(null); };
+        im.onload = function () {
+          try {
+            var w = im.naturalWidth, h = im.naturalHeight; if (!w || !h) { fin(null); return; }
+            var k = Math.min(1, YW_IMG_MAX / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+            var keepPng = /png/i.test(ct) && blob.size < 1.5 * 1024 * 1024 && k === 1;
+            if (keepPng) { fin(null); return; }
+            var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+            var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, W, H);
+            cv.toBlob(function (b) {
+              if (!b || b.size >= blob.size) { fin(null); return; }
+              var o2 = {}; for (var x in (opts || {})) o2[x] = opts[x]; o2.contentType = 'image/jpeg';
+              fin({ blob: b, opts: o2 });
+            }, 'image/jpeg', YW_IMG_Q);
+          } catch (e) { fin(null); }
+        };
+        im.src = url;
+      } catch (e) { resolve({ blob: blob, opts: opts }); }
+    });
+  }
+  window.__ywShrinkImage = ywShrinkImage;
   function mediaStore() {
     var sup = sb.storage.from('chat-images');
     return {
-      upload: function (path, blob, opts) {
+      upload: function (path, blob0, opts0) {
+        return ywShrinkImage(blob0, opts0).then(function (sr) { var blob = sr.blob, opts = sr.opts;
         var ct = (opts && opts.contentType) || blob.type || 'application/octet-stream';
         /* [جديد] الفيديو ما يرجع أبداً لتخزين Supabase لو R2 تعطّل: الفيديوهات هي اللي استهلكت الحد المجاني
            (Cached Egress) بـ Supabase. لو R2 فشل نرجع خطأ واضح ويقدر المستخدم يعيد المحاولة. */
@@ -5953,6 +5986,7 @@ window.addEventListener('pageshow', function (e) {
             return { data: { path: path }, error: null };
           }).catch(function () { R2_OFF = true; return viaSupabase(); });
         }, function () { R2_OFF = true; return viaSupabase(); });
+      });
       },
       getPublicUrl: function (path) { if (R2_MAP[path]) return { data: { publicUrl: R2_MAP[path] } }; return sup.getPublicUrl(path); },
       remove: function (paths) { return sup.remove(paths); }
