@@ -17146,6 +17146,19 @@ window.addEventListener('pageshow', function (e) {
   }, { once: true, capture: true });
   /* نغمات التنبيه: أصوات أصلية مركّبة بالكامل، أجراس ناعمة بجزيئات متناسقة وصدى خفيف */
   var ntBus = null;
+  /* [إصلاح] المتصفحات (خصوصاً سفاري والآيفون) تمنع أي صوت إذا ما "انفتح" الصوت بلمسة من المستخدم.
+     قبل كان يحاول يفتحه مرة وحدة بس، وبطريقة ما يقبلها الآيفون، ولو الجوال قفل الصوت بعد الخلفية يبقى مقفول ولا تطلع نغمة القطرة.
+     الحين نفتحه مع أي لمسة بالموقع، ونرجع نفتحه لو الجوال قفله بعد ما رجعت من الخلفية */
+  function ntUnlock() {
+    try {
+      var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      if (!ntAC) ntAC = new A();
+      if (ntAC.state !== 'running' && ntAC.resume) ntAC.resume();
+      if (!ntUnlock.done) { var b = ntAC.createBuffer(1, 1, 22050), src = ntAC.createBufferSource(); src.buffer = b; src.connect(ntAC.destination); src.start(0); ntUnlock.done = true; }
+    } catch (e) {}
+  }
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (!ntAC || ntAC.state !== 'running') ntUnlock(); }, true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && ntAC && ntAC.state !== 'running') { try { ntAC.resume(); } catch (e) {} } });
   function ntChain() {
     var A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
     if (!ntAC) ntAC = new A();
