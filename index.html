@@ -16710,7 +16710,11 @@ window.addEventListener('pageshow', function (e) {
         if (event === 'INITIAL_SESSION') handleSession(session, false);
         else if (event === 'SIGNED_IN') handleSession(session, true);
       });
-      setTimeout(function () { if (!authResolved) { dbgShow('auth timeout -> showWelcome'); showWelcome(); } }, 4000);
+      /* [إصلاح] لو فيه جلسة دخول محفوظة بالجهاز، ننتظرها أكثر (التطبيق من الشاشة الرئيسية يحتاج ثواني يجدد الدخول لما يرجع من الخلفية).
+         قبل كان بعد 4 ثواني يحوّلك "زائر" ويطلع شاشة الدخول، وبعدين يرجع يدخلك — فيبين كأنه سجّل خروج ودخول */
+      var hasSaved = false;
+      try { [localStorage, sessionStorage].forEach(function (st) { for (var i = 0; i < st.length; i++) { var k = st.key(i); if (k && /^sb-.*-auth-token$/.test(k) && st.getItem(k)) hasSaved = true; } }); } catch (e) {}
+      setTimeout(function () { if (!authResolved) { dbgShow('auth timeout -> showWelcome'); showWelcome(); } }, hasSaved ? 20000 : 4000);
     } else { dbgShow('sb is NULL -> showWelcome'); showWelcome(); }
   })();
   /* ---------- حذف الحساب ---------- */
