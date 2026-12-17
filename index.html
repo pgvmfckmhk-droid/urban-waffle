@@ -8444,7 +8444,7 @@ window.addEventListener('pageshow', function (e) {
     setTimeout(function () { el.classList.remove('yw-hz', 'yw-hz-s'); }, 900);
   }
   /* HZ_BIRD = false يرجّع الهزة العادية بدون الطير */
-  var HZ_BIRD = true;
+  var HZ_BIRD = false;
   function ywHazzaBird() {
     if (!HZ_BIRD) { ywShake(true); return; }
     var old = document.querySelector('.hz-fly'); if (old) old.remove();
