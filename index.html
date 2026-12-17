@@ -12186,7 +12186,7 @@ window.addEventListener('pageshow', function (e) {
   function mapNotifRow(row, actorMap) {
     var a = row.actor_id ? actorMap[row.actor_id] : null;
     var ch = a ? { n: a.name || ('@' + a.username), h: a.username, avatarUrl: a.avatar_url || '', verified: !!a.verified, real: true } : null;
-    var knownTypes = { mention: 1, streak: 1, follow: 1, like: 1, comment: 1, post: 1 };
+    var knownTypes = { mention: 1, streak: 1, follow: 1, like: 1, comment: 1, post: 1, ad: 1, story: 1, video: 1 };
     /* أي إشعار له صاحب (actor_id) معروف يُعرض باسمه وصورته هو، مثل باقي منصات التواصل —
        مو باسم "Your World" العام. "sys" (بدون صاحب) هو الوحيد اللي يظهر كإشعار نظام. */
     var typ = row.type === 'mention' ? 'mnt' : row.type === 'streak' ? 'stk' : knownTypes[row.type] ? (row.type === 'post' ? 'post' : row.type) : (ch ? 'msg' : 'sys');
@@ -13026,9 +13026,19 @@ window.addEventListener('pageshow', function (e) {
          بـ owner_id = window.authUser.id) - إضافة .eq('store_id', sid) هنا تمنع أي محاولة تعديل/حذف
          منتج تبع متجر ثاني حتى لو تلاعب أحد بـ rowId من الكونسول. */
       if (del) { if (p.rowId) sb.from('marketplace_products').delete().eq('id', p.rowId).eq('store_id', sid).then(function (r) { if (r.error) toast('تعذر حذف المنتج: ' + r.error.message); }); return; }
-      var payload = { store_id: sid, title: p.title, price: p.price, category: p.cat, description: p.desc, image_url: p.img || null, stock: p.stock || 0 };
-      if (p.rowId) sb.from('marketplace_products').update(payload).eq('id', p.rowId).eq('store_id', sid).then(function (r) { if (r.error) toast('تعذر حفظ المنتج: ' + r.error.message); });
-      else sb.from('marketplace_products').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر حفظ المنتج: ' + r.error.message); return; } p.rowId = r.data.id; p.id = r.data.id; SP_ALL[p.id] = p; });
+      if (p._syncing) { p._resync = true; return; } p._syncing = true;
+      ywUploadDataImg(p.img, 'prod').then(function (url) {
+        p.img = url || null;
+        var payload = { store_id: sid, title: p.title, price: p.price, category: p.cat, description: p.desc, image_url: p.img || null, stock: p.stock || 0 };
+        var q = p.rowId ? sb.from('marketplace_products').update(payload).eq('id', p.rowId).eq('store_id', sid) : sb.from('marketplace_products').insert(payload).select('id').single();
+        q.then(function (r) {
+          p._syncing = false;
+          if (r.error) { toast('تعذر حفظ المنتج: ' + r.error.message); return; }
+          if (!p.rowId && r.data) { p.rowId = r.data.id; p.id = r.data.id; SP_ALL[p.id] = p; }
+          try { var c = JSON.parse(JSON.stringify(MYSTORE, function (k, v) { return k === 'store' ? undefined : v; })); localStorage.setItem('zawiya-store', JSON.stringify(c)); } catch (e) {}
+          if (p._resync) { p._resync = false; syncProduct(p); }
+        }, function () { p._syncing = false; });
+      });
     });
   }
   function loadMarketplace() {
@@ -13162,11 +13172,25 @@ window.addEventListener('pageshow', function (e) {
         sheet.appendChild(el('div', 'sp-ct', '<span>الإجمالي</span><span class="sp-pp">' + priceHtml(tot) + '</span>'));
         var go = el('button', 'sp-cb', 'إتمام الطلب'); go.type = 'button';
         go.addEventListener('click', function () {
-          var names = {}; SP_CART.forEach(function (x) { names[x.p.store.n] = 1; });
-          var list = Object.keys(names).join('، ');
-          SP_CART = []; spCartBadge(); close();
-          pushNote({ t: 'sys', ttl: 'الشغل والإعلانات', text: 'وصل طلبك إلى ' + list + '، بنبلغك لما يتجهز' });
-          toast('انرسل طلبك');
+          /* [جديد] الطلب يوصل فعلياً لصاحب كل متجر كرسالة في الزاجل فيها المنتجات والكميات والإجمالي */
+          if (!(sb && window.authUser)) { close(); window.requireAuth(); return; }
+          var byStore = {};
+          SP_CART.forEach(function (x) { var st = x.p.store || {}; var k = st.ownerId || st.id || st.n; (byStore[k] = byStore[k] || { st: st, items: [] }).items.push(x); });
+          var jobs = [], names = [];
+          Object.keys(byStore).forEach(function (k) {
+            var g = byStore[k], st = g.st; if (!st.ownerId || st.mine) return;
+            var sum = 0, lines = g.items.map(function (x) { sum += (Number(x.p.price) || 0) * x.q; return '• ' + x.p.title + ' × ' + x.q + ' = ' + fmtP((Number(x.p.price) || 0) * x.q) + ' ر.س'; });
+            var msg = '🛒 طلب جديد من متجرك «' + (st.n || 'متجرك') + '»\n' + lines.join('\n') + '\nالإجمالي: ' + fmtP(sum) + ' ر.س';
+            names.push(st.n || 'المتجر'); jobs.push(ywSendDirect(st.ownerId, msg));
+          });
+          if (!jobs.length) { toast('ما فيه متجر حقيقي في السلة'); return; }
+          go.disabled = true;
+          Promise.all(jobs).then(function (res) {
+            var ok = res.filter(Boolean).length;
+            if (!ok) { go.disabled = false; toast('تعذر إرسال الطلب، جرّب مرة ثانية'); return; }
+            SP_CART = []; spCartBadge(); close();
+            toast('انرسل طلبك إلى ' + names.join('، ') + ' في الزاجل'); try { loadRealChats(); } catch (e) {}
+          });
         });
         sheet.appendChild(go);
       }
@@ -13376,9 +13400,19 @@ window.addEventListener('pageshow', function (e) {
       /* job_id = jid مضمون إنه سجل المستخدم الحالي نفسه (ensureJobRow يسوي upsert بـ owner_id) -
          .eq('job_id', jid) يمنع تعديل/حذف شغل تبع مستخدم ثاني حتى لو تلاعب أحد بـ rowId. */
       if (del) { if (it.rowId) sb.from('marketplace_job_items').delete().eq('id', it.rowId).eq('job_id', jid).then(function (r) { if (r.error) toast('تعذر حذف الشغل: ' + r.error.message); }); return; }
-      var payload = { job_id: jid, title: it.title, category: it.cat, price: it.price, unit: it.unit, description: it.desc, image_url: it.img || null };
-      if (it.rowId) sb.from('marketplace_job_items').update(payload).eq('id', it.rowId).eq('job_id', jid).then(function (r) { if (r.error) toast('تعذر حفظ الشغل: ' + r.error.message); });
-      else sb.from('marketplace_job_items').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر حفظ الشغل: ' + r.error.message); return; } it.rowId = r.data.id; it.id = r.data.id; });
+      if (it._syncing) { it._resync = true; return; } it._syncing = true;
+      ywUploadDataImg(it.img, 'job').then(function (url) {
+        it.img = url || null;
+        var payload = { job_id: jid, title: it.title, category: it.cat, price: it.price, unit: it.unit, description: it.desc, image_url: it.img || null };
+        var q = it.rowId ? sb.from('marketplace_job_items').update(payload).eq('id', it.rowId).eq('job_id', jid) : sb.from('marketplace_job_items').insert(payload).select('id').single();
+        q.then(function (r) {
+          it._syncing = false;
+          if (r.error) { toast('تعذر حفظ الشغل: ' + r.error.message); return; }
+          if (!it.rowId && r.data) { it.rowId = r.data.id; it.id = r.data.id; }
+          try { localStorage.setItem('zawiya-work', JSON.stringify(MYWORK)); } catch (e) {}
+          if (it._resync) { it._resync = false; syncJobItem(it); }
+        }, function () { it._syncing = false; });
+      });
     });
   }
   function loadJobs() {
@@ -13398,14 +13432,21 @@ window.addEventListener('pageshow', function (e) {
         if (mineRow) {
           if (!MYWORK) MYWORK = { on: true, avail: !!mineRow.avail, area: mineRow.area || '', req: 0, items: [] };
           MYWORK.rowId = mineRow.id; if (!MYWORK.area && mineRow.area) MYWORK.area = mineRow.area;
-          var haveRowIds = {}; MYWORK.items.forEach(function (x) { if (x.rowId) haveRowIds[x.rowId] = true; });
-          var recovered = false;
+          var srvW = byJob[mineRow.id] || [], srvIds = {}; srvW.forEach(function (x) { srvIds[x.id] = x; });
+          var haveRowIds = {};
+          MYWORK.items = MYWORK.items.filter(function (x) {
+            if (x.rowId) { if (!srvIds[x.rowId]) return false; haveRowIds[x.rowId] = true; return true; }
+            var m = srvW.filter(function (y) { return !haveRowIds[y.id] && y.title === x.title && (y.category || '') === (x.cat || ''); })[0];
+            if (m) { x.rowId = m.id; haveRowIds[m.id] = true; } else setTimeout(function () { syncJobItem(x); }, 50);
+            return true;
+          });
+          var recovered = true;
           (byJob[mineRow.id] || []).forEach(function (x) {
             if (haveRowIds[x.id]) return;
             MYWORK.items.unshift({ id: 'w' + x.id, rowId: x.id, title: x.title, price: Number(x.price) || 0, cat: x.category, unit: x.unit, desc: x.description || '', img: x.image_url || null });
             recovered = true;
           });
-          if (recovered) { try { localStorage.setItem('zawiya-work', JSON.stringify(MYWORK)); } catch (e) {} toast('استرجعنا أشغال كانت عندك بالسيرفر'); }
+          if (recovered) { try { localStorage.setItem('zawiya-work', JSON.stringify(MYWORK)); } catch (e) {} }
         }
         withProfiles(function (profMap) {
           JB_REAL = otherAvailRows.filter(function (row) { return (byJob[row.id] || []).length; }).map(function (row) {
@@ -13548,7 +13589,7 @@ window.addEventListener('pageshow', function (e) {
       sc.querySelector('.ad-sk em').textContent = p.mine ? 'شغلك' : (p.avail ? 'متاح · يستقبل رسائل الزاجل' : 'مشغول حالياً · يستقبل رسائل الزاجل'); sc.querySelector('.ad-sk').classList.toggle('off', !p.avail && !p.mine);
       var sb = sc.querySelector('.ad-sb');
       function sbtn(l, ic, fn) { var b = el('button', 'ad-sx', ic + '<span>' + l + '</span>'); b.type = 'button'; b.addEventListener('click', fn); sb.appendChild(b); }
-      if (!p.mine) { sbtn('راسله', SPI.chat, function () { adCompose(jbAd(p, it), [w.n, w.h, w.idx], 'buyer'); }); }
+      if (!p.mine) { sbtn('راسله', SPI.chat, function () { adCompose(jbAd(p, it), [w.n, w.h, w.idx, p.ownerId, (p.profile || {}).avatar_url], 'buyer'); }); }
       sbtn('ملفه', SPI.spark, function () { adGoUser(w.h); });
       sbtn('كل أشغاله', SPI.tag, function () { close(); setTimeout(function () { openProvider(p); }, 240); });
       inf.appendChild(sc);
@@ -13568,14 +13609,37 @@ window.addEventListener('pageshow', function (e) {
         });
       }
       pc();
-      var cb = el('div', 'ad-cb', '<input type="text" maxlength="140" placeholder="اكتب تعليقك"><button type="button">نشر</button>'); var ci = cb.querySelector('input');
+      /* [جديد] تعليقات الأشغال صارت حقيقية (توصل لصاحب الشغل) */
+      var jRid = it.rowId || (/^[0-9a-f-]{36}$/i.test(String(it.id)) ? it.id : null);
+      function loadJc() {
+        if (!(sb && jRid)) return;
+        sb.from('marketplace_job_comments').select('id,user_id,body,created_at').eq('job_item_id', jRid).order('created_at', { ascending: true }).then(function (r) {
+          if (r.error || !r.data) return;
+          var me = window.authUser && window.authUser.id, need = r.data.map(function (x) { return x.user_id; }).filter(function (v, i, a) { return a.indexOf(v) === i && !AD_PROF[v] && v !== me; });
+          function build() { it.cm = r.data.map(function (x) { var pr = AD_PROF[x.user_id] || {}; return [x.user_id === me ? '@me' : (pr.username || 'مستخدم'), x.body, Math.max(0, Math.round((Date.now() - Date.parse(x.created_at)) / MIN)), [], { id: x.id, uid: x.user_id, prof: pr }]; }); pc(); }
+          if (!need.length) { build(); return; }
+          sb.from('profiles').select('id,name,username,verified,avatar_url').in('id', need).then(function (rp) { (rp.data || []).forEach(function (q) { AD_PROF[q.id] = q; }); build(); }, build);
+        }, function () {});
+      }
+      loadJc();
+      var cb = el('div', 'ad-cb', '<input type="text" maxlength="300" placeholder="اكتب تعليقك"><button type="button">نشر</button>'); var ci = cb.querySelector('input');
       cb.querySelector('button').addEventListener('click', function () {
-        var v = ci.value.trim(); if (!v) return; if (!p.mine) fyRec('job', it.cat, p.area || '', 3); jbComments(p, it).push(['@me', v, 0]); ci.value = ''; if (p.mine) swSave(); pc();
+        var v = ci.value.trim(); if (!v) return; if (!p.mine) fyRec('job', it.cat, p.area || '', 3);
+        if (sb && jRid) {
+          if (!window.authUser) { window.requireAuth(); return; }
+          sb.from('marketplace_job_comments').insert({ job_item_id: jRid, user_id: window.authUser.id, body: v.slice(0, 500) }).then(function (r) {
+            if (r.error) { toast('تعذر نشر التعليق: ' + r.error.message); return; }
+            ci.value = ''; try { if (p.ownerId && p.ownerId !== window.authUser.id) sendPush(p.ownerId, state.name || 'Your World', 'علّق على شغلك: ' + v.slice(0, 60), 'ad'); } catch (e) {}
+            loadJc();
+          }, function () { toast('تعذر نشر التعليق'); });
+          return;
+        }
+        jbComments(p, it).push(['@me', v, 0]); ci.value = ''; if (p.mine) swSave(); pc();
         /* مزوّد حقيقي: ما نحط رد مفبرك باسمه، تعليقه يوصله ويرد بنفسه في الزاجل */
       });
       inf.appendChild(cb); body.appendChild(inf);
       var bar = el('div', 'sp-bar');
-      if (!p.mine) { var m = el('button', 'sp-b1', SPI.chat + '<span>راسله في الزاجل</span>'); m.type = 'button'; m.addEventListener('click', function () { adCompose(jbAd(p, it), [w.n, w.h, w.idx], 'buyer'); }); bar.appendChild(m); pg.appendChild(bar); }
+      if (!p.mine) { var m = el('button', 'sp-b1', SPI.chat + '<span>راسله في الزاجل</span>'); m.type = 'button'; m.addEventListener('click', function () { adCompose(jbAd(p, it), [w.n, w.h, w.idx, p.ownerId, (p.profile || {}).avatar_url], 'buyer'); }); bar.appendChild(m); pg.appendChild(bar); }
     });
   }
   function jbCard(p) {
@@ -13672,7 +13736,7 @@ window.addEventListener('pageshow', function (e) {
       var rs = rtStat(p), stEl = el('div', 'sp-stat', '<span><b>' + p.works.length + '</b><small>شغل</small></span><span><b>' + (rs.n || '—') + '</b><small>تقييم</small></span><span><b>' + (rs.n ? rs.avg.toFixed(1) : '—') + '</b><small>الدرجة</small></span>'); body.appendChild(stEl);
       if (!p.mine) {
         var ac = el('div', 'jp-ac');
-        var b1 = el('button', 'jp-b pri', SPI.chat + '<span>راسله في الزاجل</span>'); b1.type = 'button'; b1.addEventListener('click', function () { adCompose(jbAd(p, jbFrom(p)), [w.n, w.h, w.idx], 'buyer'); });
+        var b1 = el('button', 'jp-b pri', SPI.chat + '<span>راسله في الزاجل</span>'); b1.type = 'button'; b1.addEventListener('click', function () { adCompose(jbAd(p, jbFrom(p)), [w.n, w.h, w.idx, p.ownerId, (p.profile || {}).avatar_url], 'buyer'); });
         var b2 = el('button', 'jp-b', SPI.spark + '<span>ملفه الشخصي</span>'); b2.type = 'button'; b2.addEventListener('click', function () { adGoUser(w.h); });
         var b3 = el('button', 'jp-b rt-go', RT_STAR + '<span></span>'); b3.type = 'button';
         function lbl() { b3.querySelector('span').textContent = RATES[p.id] ? 'تقييمك ' + RATES[p.id].s + '/5 · تعديل' : 'قيّم هذا المزوّد'; b3.classList.toggle('done', !!RATES[p.id]); }
@@ -13851,7 +13915,7 @@ window.addEventListener('pageshow', function (e) {
     var L = [];
     adAll().forEach(function (a) {
       var w = a.by || adWho(a), h = jbHash(a.id), ageH = Math.max(0, (Date.now() - a.t) / 3600000);
-      var saves = SPFAV.filter(function (x) { return x.k === 'ad' && x.id === a.id; }).length + h % 18, cms = (a.cm || []).length;
+      var saves = SPFAV.filter(function (x) { return x.k === 'ad' && x.id === a.id; }).length, cms = (a.cm || []).length;
       var views = 60 + h % 420 + Math.min(300, Math.round(ageH * 1.5));
       var photos = (a.imgs && a.imgs.length) || (a.img ? 1 : 1), dl = (a.desc || '').length;
       L.push({ k: 'ad', a: a, id: a.id, owner: w.h, cat: a.cat, ageH: ageH, ok: !!a.title && ageH < FT_RULES.maxAgeH,
@@ -13956,13 +14020,86 @@ window.addEventListener('pageshow', function (e) {
   function adReg(a) { SP_ALL[a.id] = { id: a.id, title: a.title, price: a.price, cat: a.cat, seed: a.seed, desc: a.desc, stock: 1, img: a.img || null, store: AD_ST, ad: a }; }
   MYADS.items.forEach(adReg);
   function adSave() { try { localStorage.setItem('zawiya-ads', JSON.stringify(MYADS)); } catch (e) {} }
+  /* [جديد] رسالة حقيقية مباشرة لشخص (بدون ما نفتح المحادثة) — نستخدمها لطلبات المتاجر */
+  function ywSendDirect(uid, text) {
+    return new Promise(function (resolve) {
+      if (!(sb && window.authUser && uid) || uid === window.authUser.id) { resolve(false); return; }
+      var me = window.authUser.id, u1 = me < uid ? me : uid, u2 = me < uid ? uid : me;
+      function send(cid) { sb.from('messages').insert({ conversation_id: cid, sender_id: me, content: text }).then(function (r) { if (!r.error) { try { sendPush(uid, state.name || 'Your World', text.slice(0, 120), 'msg'); } catch (e) {} } resolve(!r.error); }, function () { resolve(false); }); }
+      sb.from('conversations').select('id').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r) {
+        if (r.data) { send(r.data.id); return; }
+        sb.from('conversations').upsert({ user1: u1, user2: u2 }, { onConflict: 'user1,user2', ignoreDuplicates: true }).then(function () {
+          sb.from('conversations').select('id').eq('user1', u1).eq('user2', u2).maybeSingle().then(function (r2) { if (r2.data) send(r2.data.id); else resolve(false); }, function () { resolve(false); });
+        }, function () { resolve(false); });
+      }, function () { resolve(false); });
+    });
+  }
+  /* [جديد] صور السوق كانت تنحفظ كنص base64 داخل قاعدة البيانات (ثقيلة وتستهلك الحد المجاني).
+     الحين نرفعها لـ Cloudflare (مضغوطة) ونحفظ الرابط بس. */
+  function ywUploadDataImg(u, tag) {
+    return new Promise(function (resolve) {
+      if (!u || String(u).indexOf('data:') !== 0 || !(sb && window.authUser)) { resolve(u || null); return; }
+      fetch(u).then(function (r) { return r.blob(); }).then(function (blob) {
+        var path = window.authUser.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-' + (tag || 'mk') + '.jpg';
+        return mediaStore().upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' }).then(function (up) {
+          if (up.error) { resolve(u); return; }
+          resolve(mediaStore().getPublicUrl(path).data.publicUrl);
+        });
+      }).catch(function () { resolve(u); });
+    });
+  }
+  window.__ywUploadDataImg = ywUploadDataImg;
+  window.__ywLoadAds = function () { loadAds(); };
+  window.__ywOpenAdDbg = function () { var a = MYADS.items[0]; if (a) openAd(a); };
+  window.__ywAdsDebug = function () { return MYADS.items.map(function (a) { return [a.title, a.rowId || null, String(a.img || '').slice(0, 12), a.zj]; }); };
   function syncAd(a, del) {
     if (!(sb && window.authUser)) return;
     /* .eq('owner_id', ...) إضافية فوق RLS على التعديل/الحذف - تمنع التلاعب بـ rowId من الكونسول. */
     if (del) { if (a.rowId) sb.from('marketplace_ads').delete().eq('id', a.rowId).eq('owner_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حذف الإعلان: ' + r.error.message); }); return; }
-    var payload = { owner_id: window.authUser.id, title: a.title, price: a.price || null, category: a.cat, city: a.city, description: a.desc, image_url: a.img || null };
-    if (a.rowId) sb.from('marketplace_ads').update(payload).eq('id', a.rowId).eq('owner_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر حفظ الإعلان: ' + r.error.message); });
-    else sb.from('marketplace_ads').insert(payload).select('id').single().then(function (r) { if (r.error) { toast('تعذر نشر الإعلان: ' + r.error.message); return; } a.rowId = r.data.id; a.id = r.data.id; adReg(a); });
+    /* [إصلاح التكرار] لو فيه حفظ شغّال لنفس الإعلان ننتظره، عشان ما ينضاف مرتين */
+    if (a._syncing) { a._resync = true; return; }
+    a._syncing = true;
+    var imgs = (a.imgs && a.imgs.length ? a.imgs : (a.img ? [a.img] : [])).slice(0, 8);
+    Promise.all(imgs.map(function (u) { return ywUploadDataImg(u, 'ad'); })).then(function (urls) {
+      urls = urls.filter(Boolean); a.imgs = urls; a.img = urls[0] || null; adSave();
+      var payload = { owner_id: window.authUser.id, title: a.title, price: a.price || null, category: a.cat, city: a.city, description: a.desc, image_url: a.img || null, images: urls, accept_dm: a.zj !== false };
+      var q = a.rowId ? sb.from('marketplace_ads').update(payload).eq('id', a.rowId).eq('owner_id', window.authUser.id) : sb.from('marketplace_ads').insert(payload).select('id').single();
+      return q.then(function (r) {
+        a._syncing = false;
+        if (r.error) { toast((a.rowId ? 'تعذر حفظ الإعلان: ' : 'تعذر نشر الإعلان: ') + r.error.message); return; }
+        if (!a.rowId && r.data) { a.rowId = r.data.id; a.id = r.data.id; adReg(a); }
+        adSave();
+        if (a._resync) { a._resync = false; syncAd(a); }
+      });
+    }).catch(function () { a._syncing = false; });
+  }
+  /* [جديد] تعليقات الإعلانات صارت حقيقية (توصل للبائع ويرد عليها من جهازه) */
+  var AD_PROF = {};
+  function loadAdComments(a, cb) {
+    if (!(sb && a && a.rowId)) { cb(); return; }
+    sb.from('marketplace_ad_comments').select('id,user_id,parent_id,body,created_at').eq('ad_id', a.rowId).order('created_at', { ascending: true }).then(function (r) {
+      if (r.error || !r.data) { cb(); return; }
+      var rows = r.data, me = window.authUser && window.authUser.id;
+      var need = rows.map(function (x) { return x.user_id; }).filter(function (v, i, arr) { return arr.indexOf(v) === i && !AD_PROF[v] && v !== me; });
+      function build() {
+        var top = [], byId = {};
+        function mk(x) { var mins = Math.max(0, Math.round((Date.now() - Date.parse(x.created_at)) / MIN)); var pr = AD_PROF[x.user_id] || {}; return [x.user_id === me ? '@me' : (pr.username || 'مستخدم'), x.body, mins, [], { id: x.id, uid: x.user_id, prof: pr }]; }
+        rows.forEach(function (x) { if (!x.parent_id) { var c = mk(x); byId[x.id] = c; top.push(c); } });
+        rows.forEach(function (x) { if (x.parent_id) { var par = byId[x.parent_id]; var rr = mk(x); if (par) par[3].push(rr); else { byId[x.id] = rr; top.push(rr); } } });
+        a.cm = top; a._cmReal = true; cb();
+      }
+      if (!need.length) { build(); return; }
+      sb.from('profiles').select('id,name,username,verified,avatar_url').in('id', need).then(function (rp) { (rp.data || []).forEach(function (p) { AD_PROF[p.id] = p; }); build(); }, build);
+    }, function () { cb(); });
+  }
+  function postAdComment(a, text, parent, cb) {
+    if (!(sb && window.authUser)) { window.requireAuth(); return false; }
+    sb.from('marketplace_ad_comments').insert({ ad_id: a.rowId, user_id: window.authUser.id, body: text.slice(0, 500), parent_id: parent && parent[4] ? parent[4].id : null }).then(function (r) {
+      if (r.error) { toast('تعذر نشر التعليق: ' + r.error.message); return; }
+      try { if (a.ownerId && a.ownerId !== window.authUser.id) sendPush(a.ownerId, state.name || 'Your World', 'علّق على إعلانك: ' + text.slice(0, 60), 'ad'); } catch (e) {}
+      loadAdComments(a, cb);
+    }, function () { toast('تعذر نشر التعليق'); });
+    return true;
   }
   function loadAds() {
     if (!(sb && window.authUser)) return;
@@ -13970,24 +14107,44 @@ window.addEventListener('pageshow', function (e) {
        محلياً (localStorage انمسح، جهاز/متصفح جديد، وضع تصفح خاص...) - قبل كذا كان الكود يعتمد
        بالكامل على التخزين المحلي لعرض "إعلاناتي" وما يرجع يجيبها من قاعدة البيانات أبداً، فلو
        انمسح الكاش يختفي الإعلان من واجهتك مع إنه باقٍ فعلياً بقاعدة البيانات. */
-    sb.from('marketplace_ads').select('id,owner_id,title,price,category,city,description,image_url,created_at').order('created_at', { ascending: false }).limit(300).then(function (r) {
+    sb.from('marketplace_ads').select('id,owner_id,title,price,category,city,description,image_url,images,accept_dm,renewed_at,created_at').order('created_at', { ascending: false }).limit(300).then(function (r) {
+      if (r.error) return;
       var rows = r.data || [];
       var mineRows = [], otherRows = [];
       rows.forEach(function (row) { (row.owner_id === window.authUser.id ? mineRows : otherRows).push(row); });
-      var haveRowIds = {}; MYADS.items.forEach(function (a) { if (a.rowId) haveRowIds[a.rowId] = true; });
-      var recovered = false;
+      /* [إصلاح التكرار] السيرفر هو المرجع لإعلاناتك: نطابق المحلي مع السيرفر بالـ id، والمحلي اللي ما انحفظ
+         رقمه نطابقه بالعنوان/القسم/السعر بدل ما ننسخه مرة ثانية */
+      var srv = {}; mineRows.forEach(function (row) { srv[row.id] = row; });
+      var claimed = {}, keep = [];
+      MYADS.items.forEach(function (a) {
+        if (a.rowId) { if (srv[a.rowId]) { claimed[a.rowId] = true; keep.push(a); } return; }
+        var m = mineRows.filter(function (row) { return !claimed[row.id] && row.title === a.title && (row.category || '') === (a.cat || '') && (Number(row.price) || 0) === (Number(a.price) || 0); })[0];
+        if (m) { claimed[m.id] = true; a.rowId = m.id; keep.push(a); }
+        else { keep.push(a); setTimeout(function () { syncAd(a); }, 50); }
+      });
+      keep.forEach(function (a) {
+        var row = a.rowId && srv[a.rowId]; if (!row) return;
+        a.title = row.title; a.price = Number(row.price) || 0; a.cat = row.category; a.city = row.city; a.desc = row.description || '';
+        var L = (row.images && row.images.length) ? row.images : (row.image_url ? [row.image_url] : []);
+        if (L.length) { a.imgs = L; a.img = L[0]; }
+        a.zj = row.accept_dm !== false; a.t = Date.parse(row.renewed_at || row.created_at) || a.t; if (row.renewed_at) a.rn = Date.parse(row.renewed_at);
+      });
+      MYADS.items = keep;
+      var haveRowIds = claimed;
+      var recovered = true;
       mineRows.forEach(function (row) {
         if (haveRowIds[row.id]) return;
         MYADS.items.unshift({ id: 'a' + row.id, rowId: row.id, t: Date.parse(row.created_at) || Date.now(), seed: spProdSeed(row.id), cm: [], title: row.title, price: Number(row.price) || 0, cat: row.category, city: row.city, desc: row.description || '', img: row.image_url || null, imgs: row.image_url ? [row.image_url] : [], zj: true });
         recovered = true;
       });
       if (recovered) { adSave(); MYADS.items.forEach(adReg); }
+      mineRows.forEach(function (row) { MYADS.items.forEach(function (a) { if (a.rowId === row.id) { var L = (row.images && row.images.length) ? row.images : (row.image_url ? [row.image_url] : []); if (L.length) { a.imgs = L; a.img = L[0]; } a.zj = row.accept_dm !== false; if (L.some(function (u) { return String(u).indexOf('data:') === 0; })) setTimeout(function () { syncAd(a); }, 300); } }); });
       var ownerIds = otherRows.map(function (x) { return x.owner_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-      function withProfiles(cb) { if (!ownerIds.length) { cb({}); return; } sb.from('profiles').select('id,name,username,verified').in('id', ownerIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p; }); cb(map); }); }
+      function withProfiles(cb) { if (!ownerIds.length) { cb({}); return; } sb.from('profiles').select('id,name,username,verified,avatar_url').in('id', ownerIds).then(function (rp) { var map = {}; (rp.data || []).forEach(function (p) { map[p.id] = p; }); cb(map); }); }
       withProfiles(function (profMap) {
         AD_REAL = otherRows.map(function (row) {
           var prof = profMap[row.owner_id] || {};
-          return { id: row.id, rowId: row.id, title: row.title, price: Number(row.price) || 0, cat: row.category, city: row.city, desc: row.description || '', img: row.image_url || null, seed: spProdSeed(row.id), t: Date.parse(row.created_at) || Date.now(), zj: true, cm: [], ownerId: row.owner_id, ownerProfile: prof };
+          return { id: row.id, rowId: row.id, title: row.title, price: Number(row.price) || 0, cat: row.category, city: row.city, desc: row.description || '', img: row.image_url || null, imgs: (row.images && row.images.length) ? row.images : null, zj: row.accept_dm !== false, seed: spProdSeed(row.id), t: Date.parse(row.renewed_at || row.created_at) || Date.now(), cm: [], ownerId: row.owner_id, ownerProfile: prof };
         });
         AD_REAL.forEach(adReg);
         try { if (spTab) spRender(); } catch (e) {}
@@ -13999,7 +14156,9 @@ window.addEventListener('pageshow', function (e) {
   function adRnText(ms) { var m = Math.ceil(ms / MIN), h = Math.floor(m / 60); m = m % 60; return h ? h + ' س' + (m ? ' و ' + m + ' د' : '') : m + ' د'; }
   function adRenew(a, btn, done) {
     var left = adRnLeft(a); if (left > 0) { toast('التجديد مرة كل 24 ساعة، متاح بعد ' + adRnText(left)); return; }
-    a.t = Date.now(); a.rn = a.t; adSave(); done(); }
+    a.t = Date.now(); a.rn = a.t; adSave();
+    if (sb && window.authUser && a.rowId) sb.from('marketplace_ads').update({ renewed_at: new Date(a.t).toISOString() }).eq('id', a.rowId).eq('owner_id', window.authUser.id).then(function (r) { if (r.error) toast('تعذر التجديد: ' + r.error.message); }, function () {});
+    done(); }
   function adRnPaint(a, btn) { var left = adRnLeft(a), sp = btn.querySelector('span'); btn.classList.toggle('rn-lock', left > 0); sp.textContent = left > 0 ? 'جدّد بعد ' + adRnText(left) : 'جدّد'; }
   function adAgo(t) { var m = Math.max(0, Math.round((Date.now() - t) / MIN)); if (m < 1) return 'الآن'; if (m < 60) return 'قبل ' + m + ' د'; var h = Math.round(m / 60); if (h < 24) return 'قبل ' + h + ' س'; return 'قبل ' + Math.round(h / 24) + ' يوم'; }
   function adAll() {
@@ -14011,11 +14170,12 @@ window.addEventListener('pageshow', function (e) {
   function adWho(a) {
     if (a.mineAd || (a.id && MYADS.items.indexOf(a) > -1)) return { n: state.name || 'اسمك', h: spUser(), idx: -1, ver: false, mine: true, zj: a.zj !== false };
     var prof = a.ownerProfile || {};
-    return { n: prof.name || 'مستخدم', h: prof.username || '', idx: -1, ver: !!prof.verified, mine: false, zj: !!a.zj, ownerId: a.ownerId };
+    return { n: prof.name || 'مستخدم', h: prof.username || '', idx: -1, ver: !!prof.verified, mine: false, zj: a.zj !== false, ownerId: a.ownerId, avUrl: prof.avatar_url || '' };
   }
-  function whoAv(w) { return w.mine ? (state.avatar ? '<img alt="" loading="lazy" src="' + state.avatar + '">' : SILHOUETTE) : personAvatar(w.idx); }
+  function whoAv(w) { return w.mine ? (state.avatar ? '<img alt="" loading="lazy" src="' + state.avatar + '">' : SILHOUETTE) : (w.avUrl ? '<img alt="" loading="lazy" src="' + String(w.avUrl).replace(/"/g, '&quot;') + '">' : (w.idx >= 0 ? personAvatar(w.idx) : SILHOUETTE)); }
   function cmWho(c) {
     if (c[0] === '@me') return { n: state.name || 'أنت', h: spUser(), idx: -1, ver: false, mine: true };
+    if (c[4] && c[4].prof) { var pr = c[4].prof; return { n: pr.name || pr.username || 'مستخدم', h: pr.username || '', idx: -1, ver: !!pr.verified, mine: false, avUrl: pr.avatar_url || '', uid: c[4].uid }; }
     var q = personByHandle(c[0]); if (q) return { n: q[0], h: q[1], idx: q[2], ver: isVer(q[1]), mine: false };
     return { n: c[0], h: '', idx: 3, ver: false, mine: false };
   }
@@ -14024,15 +14184,17 @@ window.addEventListener('pageshow', function (e) {
   function adTalk(a) {
     var w = a.by || adWho(a);
     if (!w.zj && !a.__rev) { toast('البائع يستقبل التعليقات فقط'); return; }
-    adCompose(a, [w.n, w.h, w.idx], 'buyer');
+    adCompose(a, [w.n, w.h, w.idx, w.ownerId, w.avUrl], 'buyer');
   }
   function adCompose(a, q, role, opts) {
-    var c0 = ensureChat(q), seller = role === 'seller', qt = opts && opts.quote;
-    if (!qt && c0.__ads && c0.__ads[a.id]) { closeAllSp(); messageUser(q); return; }
+    var realUid = q[3] && sb ? q[3] : null;
+    var c0 = realUid ? {} : ensureChat(q), seller = role === 'seller', qt = opts && opts.quote;
+    if (!realUid && !qt && c0.__ads && c0.__ads[a.id]) { closeAllSp(); messageUser(q); return; }
+    if (realUid && !(sb && window.authUser)) { window.requireAuth(); return; }
     openMngRaw(function (sheet, close) {
       sheet.appendChild(el('h3')).textContent = qt ? 'ردّ بالزاجل' : (a.job ? 'اطلب الشغل' : (seller ? 'كلّم المعلّق' : 'راسل البائع'));
       var who = el('div', 'cp-who', '<span class="cp-av"></span><span class="cp-id"><b></b><small></small></span><span class="cp-zj">الزاجل</span>');
-      who.querySelector('.cp-av').innerHTML = personAvatar(q[2]); var wb = who.querySelector('b'); wb.textContent = q[0]; if (isVer(q[1])) wb.appendChild(vbEl());
+      who.querySelector('.cp-av').innerHTML = q[4] ? '<img alt="" src="' + String(q[4]).replace(/"/g, '&quot;') + '">' : (q[2] >= 0 ? personAvatar(q[2]) : SILHOUETTE); var wb = who.querySelector('b'); wb.textContent = q[0]; if (isVer(q[1])) wb.appendChild(vbEl());
       who.querySelector('small').textContent = '@' + q[1]; sheet.appendChild(who);
       var pv = el('div', 'cp-pv'); pv.appendChild(adAtt({ k: 'ad', ref: a, q: qt })); sheet.appendChild(pv);
       var ta = el('textarea', 'cp-ta'); ta.rows = 3; ta.maxLength = 300; ta.placeholder = seller ? 'اكتب رسالتك للمعلّق (اختياري)' : 'اكتب رسالتك للبائع (اختياري)'; sheet.appendChild(ta);
@@ -14043,6 +14205,23 @@ window.addEventListener('pageshow', function (e) {
       function sync() { go.firstChild.textContent = ta.value.trim() ? 'أرسل البطاقة والرسالة' : 'أرسل البطاقة فقط'; } sync(); ta.addEventListener('input', sync);
       go.addEventListener('click', function () {
         var t = ta.value.trim(); close(); closeAllSp(); try { fyRec(a.job ? 'job' : 'ad', a.cat, a.city, 5); } catch (e) {}
+        /* [جديد] شخص حقيقي: نفتح محادثة حقيقية معه ونرسل رسالة فعلية (بدل محادثة تجريبية ورد مفبرك) */
+        if (realUid) {
+          var qtx = qt ? (typeof qt === 'string' ? qt : (qt[1] || qt.text || '')) : '';
+          var line = (qt ? 'ردّ على تعليقك «' + String(qtx).slice(0, 60) + '»' : (a.job ? 'بخصوص شغلك «' : 'بخصوص إعلانك «') + a.title + '»' + (a.price > 0 ? ' · ' + fmtP(a.price) + ' ر.س' : '')) + (t ? '\n' + t : '');
+          openMsgs(); startRealChat({ real: true, id: realUid, n: q[0], h: q[1], avatarUrl: q[4] || '' });
+          var tries = 0;
+          (function wait() {
+            var c = openItem;
+            if (c && c.real && c.otherId === realUid && !$('m-thread').hidden) {
+              var tx = $('t-text'); tx.value = line; try { tx.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+              var f = $('t-form'); if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true }));
+              return;
+            }
+            if (++tries < 50) setTimeout(wait, 150); else toast('تعذر فتح المحادثة، جرّب مرة ثانية');
+          })();
+          return;
+        }
         var c = ensureChat(q), tm = nowText(); c.__ads = c.__ads || {}; c.__ads[a.id] = 1;
         c.m.push(['out', t, tm, { k: 'ad', ref: a, q: qt }]); c.last = t || (qt ? 'ردّ على تعليقك' : 'إعلان: ' + a.title); c.t = tm;
         setTimeout(function () { var r = seller ? 'هلا والله، تمام نكمل هنا.' : (a.price > 0 ? 'وعليكم السلام، أهلاً! تفضل.' : 'هلا والله، تفضل سومك وأنا أرد عليك.'); c.m.push(['in', r, nowText()]); c.last = r; c.t = nowText(); if (openItem === c && !msgsEl.hidden) addBubble('in', r, nowText()); else { c.u++; updateBadges(); } }, 1800);
@@ -14058,7 +14237,7 @@ window.addEventListener('pageshow', function (e) {
       cd.querySelector('.cm-a').innerHTML = whoAv(u); var nb = cd.querySelector('b'); nb.textContent = u.n; if (u.ver) nb.appendChild(vbEl());
       cd.querySelector('small').textContent = '@' + u.h; cd.querySelector('.cm-q').textContent = txt;
       var bx = cd.querySelector('.cm-b');
-      var b1 = el('button', 'cm-x pri', SPI.chat + '<span>كلّمه في الزاجل</span>'); b1.type = 'button'; b1.addEventListener('click', function () { close(); setTimeout(function () { adCompose(a, [u.n, u.h, u.idx], 'seller'); }, 120); });
+      var b1 = el('button', 'cm-x pri', SPI.chat + '<span>كلّمه في الزاجل</span>'); b1.type = 'button'; b1.addEventListener('click', function () { close(); setTimeout(function () { adCompose(a, [u.n, u.h, u.idx, u.uid, u.avUrl], 'seller'); }, 120); });
       var b2 = el('button', 'cm-x', SPI.spark + '<span>ملفه الشخصي</span>'); b2.type = 'button'; b2.addEventListener('click', function () { close(); adGoUser(u.h); });
       bx.appendChild(b1); bx.appendChild(b2); sheet.appendChild(cd);
       sheet.appendChild(el('p', 'cm-n', 'ما يشوف أحد غيرك ملف المعلّق. إذا كلّمته تنرسل له بطاقة إعلانك مع رسالتك.'));
@@ -14100,7 +14279,7 @@ window.addEventListener('pageshow', function (e) {
     if (a.mineAd) {
       var ac = el('div', 'sw-ac ad-ac'); var b1 = el('button', '', '<span>جدّد</span>'), b2 = el('button', '', SPI.edit + '<span>تعديل</span>'), b3 = el('button', 'sw-x', '<span>حذف</span>'), b4 = el('button', 'ad-zt' + (a.zj !== false ? ' on' : ''), '<i></i><span>' + (a.zj !== false ? 'الزاجل مفعّل' : 'الزاجل مطفأ') + '</span>');
       [b1, b2, b4, b3].forEach(function (b) { b.type = 'button'; ac.appendChild(b); });
-      b4.addEventListener('click', function () { a.zj = a.zj === false; adSave(); spRender(); toast(a.zj ? 'المشترون يراسلونك في الزاجل' : 'الإعلان يستقبل التعليقات فقط'); });
+      b4.addEventListener('click', function () { a.zj = a.zj === false; adSave(); syncAd(a); spRender(); toast(a.zj ? 'المشترون يراسلونك في الزاجل' : 'الإعلان يستقبل التعليقات فقط'); });
       adRnPaint(a, b1); b1.addEventListener('click', function () { adRenew(a, b1, function () { spRender(); toast('جُدّد الإعلان وصعد لأول القائمة · التجديد القادم بعد 24 ساعة'); }); });
       b2.addEventListener('click', function () { openAdForm(a); });
       var armed = false, tm; b3.addEventListener('click', function () {
@@ -14222,7 +14401,7 @@ window.addEventListener('pageshow', function (e) {
             x.addEventListener('click', function (e) { if (mv || x.__sw) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
             var rb = el('button', 'ad-rb', SPI.chat + '<span>ردّ</span>'); rb.type = 'button'; rb.addEventListener('click', function (e) { e.stopPropagation(); openRp(); });
             var bx = el('div', 'ad-rbs'); bx.appendChild(rb);
-            if (w.mine) { var rz = el('button', 'ad-rb zj', '<i class="msgico" aria-hidden="true"></i><span>ردّ بالزاجل</span>'); rz.type = 'button'; rz.addEventListener('click', function (e) { e.stopPropagation(); adCompose(a, [u.n, u.h, u.idx], 'seller', { quote: c[1] }); }); bx.appendChild(rz); }
+            if (w.mine) { var rz = el('button', 'ad-rb zj', '<i class="msgico" aria-hidden="true"></i><span>ردّ بالزاجل</span>'); rz.type = 'button'; rz.addEventListener('click', function (e) { e.stopPropagation(); adCompose(a, [u.n, u.h, u.idx, u.uid, u.avUrl], 'seller', { quote: c[1] }); }); bx.appendChild(rz); }
             x.querySelector('.ad-cbd').appendChild(bx);
           }
           if (c[3] && c[3].length) {
@@ -14249,16 +14428,19 @@ window.addEventListener('pageshow', function (e) {
         rp.querySelector('.ad-rx').addEventListener('click', function () { rp.remove(); });
         rp.querySelector('.ad-rf button').addEventListener('click', function () {
           var v = inp.value.trim(); if (!v) return;
+          if (a.rowId && sb) { if (postAdComment(a, v, c, pc)) { inp.value = ''; rp.remove(); } return; }
           (c[3] = c[3] || []).push(['@me', v, 0]); if (a.mineAd) adSave(); pc();
           /* إعلان حقيقي: ما نفبرك رد البائع أو تواصله، التعليق يوصله فعلياً وهو يرد بنفسه */
         });
         wr.appendChild(rp); inp.focus({ preventScroll: true }); rp.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
-      pc();
-      var cb = el('div', 'ad-cb', '<input type="text" maxlength="140" placeholder="اكتب تعليقك"><button type="button">نشر</button>');
+      pc(); loadAdComments(a, pc);
+      var cb = el('div', 'ad-cb', '<input type="text" maxlength="300" placeholder="اكتب تعليقك"><button type="button">نشر</button>');
       var ci = cb.querySelector('input');
       cb.querySelector('button').addEventListener('click', function () {
-        var v = ci.value.trim(); if (!v) return; if (!a.mineAd) fyRec('ad', a.cat, a.city, 3); (a.cm = a.cm || []).push(['@me', v, 0]); ci.value = ''; if (a.mineAd) adSave(); pc();
+        var v = ci.value.trim(); if (!v) return; if (!a.mineAd) fyRec('ad', a.cat, a.city, 3);
+        if (a.rowId && sb) { if (postAdComment(a, v, null, pc)) ci.value = ''; return; }
+        (a.cm = a.cm || []).push(['@me', v, 0]); ci.value = ''; if (a.mineAd) adSave(); pc();
         /* إعلان حقيقي: ما نحط رد مفبرك باسم البائع الحقيقي، التعليق يوصله ويرد هو بنفسه */
       });
       inf.appendChild(cb);
@@ -16586,8 +16768,8 @@ window.addEventListener('pageshow', function (e) {
       if (x.ch) q = null;
       var av = el('span', 'n-av'), tx = el('span', 'n-tx'), tm = el('span', 'n-tm');
       if (x.ch) { av.innerHTML = avatarHtml(x.ch); av.appendChild(el('span', 'n-gl', NG[x.t] || '')); }
-      else if (x.t === 'sys') av.appendChild(el('span', 'n-sys', NSYS)); else { av.innerHTML = personAvatar(q[2]); av.appendChild(el('span', 'n-gl', NG[x.t])); }
-      var b = el('b'); b.textContent = x.ch ? x.ch.n : x.t === 'sys' ? x.ttl : q[0];
+      else if (x.t === 'sys' || !q) av.appendChild(el('span', 'n-sys', NSYS)); else { av.innerHTML = personAvatar(q[2]); av.appendChild(el('span', 'n-gl', NG[x.t] || '')); }
+      var b = el('b'); b.textContent = x.ch ? x.ch.n : (x.t === 'sys' || !q) ? (x.ttl || 'Your World') : q[0];
       var pp = el('p');
       pp.textContent = x.t === 'post' ? 'نزّل منشور جديد' : x.t === 'live' ? 'فتح بث مباشر الآن' : x.text;
       tx.appendChild(b);
@@ -16709,7 +16891,7 @@ window.addEventListener('pageshow', function (e) {
     clearTimeout(NTHIDE); NTHIDE = setTimeout(ntHide, 4600);
   }
   /* [جديد] كل نوع إشعار مربوط بالإعداد حقه */
-  var NT_KEY = { follow: 'nFollow', like: 'nLike', comment: 'nLike', mnt: 'nLike', mention: 'nLike', stk: 'nStk', streak: 'nStk', story: 'nStory', video: 'nVid', post: 'nVid', zaj: 'nZ', dove: 'nZ' };
+  var NT_KEY = { follow: 'nFollow', like: 'nLike', comment: 'nLike', mnt: 'nLike', mention: 'nLike', stk: 'nStk', streak: 'nStk', story: 'nStory', video: 'nVid', post: 'nVid', zaj: 'nZ', dove: 'nZ', ad: 'nAds' };
   window.__ntKey = NT_KEY;
   function ntFire(o) {
     var nk = o.key || NT_KEY[o.t];
