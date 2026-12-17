@@ -4065,7 +4065,7 @@ body.sp-off #v-spot { display: none !important; }
 #t-body .bub .matt video { pointer-events: none; }
 
 /* الزاجلة: نص تحميل بالنص */
-.zaj-ld { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: 14px; }
+.zaj-ld { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: 14px; z-index: 2; pointer-events: none; }
 /* [إصلاح] المحادثة كانت تتحرك يمين ويسار بالإصبع */
 #t-body { overflow-x: hidden !important; overscroll-behavior-x: none; }
 #m-thread { overflow-x: hidden; }
@@ -7908,7 +7908,7 @@ window.addEventListener('pageshow', function (e) {
     zajV = null;
     if (m0 && m0.url) {
       za.innerHTML = '<div class="zaj-ld">جاري التحميل…</div>'; var me0 = mediaEl(m0, false); me0.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000'; za.appendChild(me0); if (m0.type === 'video') zajV = me0;
-      var ld0 = za.querySelector('.zaj-ld'); function okL() { if (ld0) ld0.remove(); } function badL() { if (ld0) ld0.textContent = 'تعذر تحميل الزاجلة'; }
+      var ld0 = za.querySelector('.zaj-ld'); function okL() { if (ld0) ld0.remove(); me0.style.opacity = '1'; } function badL() { if (ld0) ld0.textContent = 'تعذر تحميل الزاجلة'; me0.style.opacity = '0'; } me0.style.opacity = '0';
       if (m0.type === 'video') { me0.addEventListener('loadeddata', okL); me0.addEventListener('error', badL); } else { me0.onload = okL; me0.onerror = badL; if (me0.complete && me0.naturalWidth) okL(); }
     }
     else if (m0 && m0.seed != null) za.innerHTML = vid ? storyArt(m0.seed * 17 + 3, 4, 8) : storyArt(m0.seed * 29 + 5, 3, 5);
@@ -8054,8 +8054,8 @@ window.addEventListener('pageshow', function (e) {
   function wipeChat(c) {
     persistClear(c);
     if ((c.streak || 0) > 0) {
-      c.m = (c.m || []).filter(isDoveMsg);
-      var l = c.m[c.m.length - 1]; c.last = l ? l[1] : 'الزواجل محفوظة'; c.u = 0; c._sg = chatSig(c);
+      c.m = (c.m || []).filter(function (m) { return isDoveMsg(m) && m[0] === 'in' && m[4] && !m[4].opened && !m.opened; });
+      var l = c.m[c.m.length - 1]; c.last = l ? l[1] : 'الستريك باقي'; c.u = 0; c._sg = chatSig(c);
       return true;
     }
     var i = CHATS.indexOf(c); if (i > -1) CHATS.splice(i, 1);
@@ -8114,12 +8114,12 @@ window.addEventListener('pageshow', function (e) {
       var live = (c.streak || 0) > 0;
       sheet.appendChild(mrow('حذف المحادثة', MI.del, 'danger', function () {
         close(); var kept = wipeChat(c); updateBadges(); renderItems();
-        toast(kept ? 'انحذفت الرسائل، والزواجل والستريك باقين' : 'انحذفت المحادثة');
+        toast(kept ? 'انحذفت المحادثة، والستريك باقي' : 'انحذفت المحادثة');
       }));
       sheet.appendChild(mrow('حظر ' + c.n, MI.block || MI.del, 'danger', function () {
         close(); setTimeout(function () { openBlockAsk({ kind: 'حساب', who: c.n, bk: bkOf(c.h, c.n), bl: c.h ? '@' + c.h : c.n, afterBlock: function () { afterBlockChat(c); } }); }, 30);
       }));
-      if (live) sheet.appendChild(el('p', 'mng-q')).textContent = 'عندك ستريك مع ' + c.n + '، الحذف أو الحظر يمسح الرسائل بس، والزواجل والستريك يبقون لين ينتهي.';
+      if (live) sheet.appendChild(el('p', 'mng-q')).textContent = 'عندك ستريك مع ' + c.n + '، الحذف يمسح المحادثة عندك، والستريك يبقى لين ينتهي.';
     });
   }
   /* ---------- شات حقيقي: بيانات حقيقية من Supabase ---------- */
@@ -8209,7 +8209,7 @@ window.addEventListener('pageshow', function (e) {
       });
       sb.from('doves').select('id,sender_id,kind,media_url,created_at,opened_at,screenshot_at').eq('conversation_id', c.convId).order('created_at', { ascending: true }).then(function (dr) {
         var zq = [], shotRows = [];
-        var doveRows = (dr.data || []).filter(function (row) { return !clr || (c.streak || 0) > 0 || (Date.parse(row.created_at) || 0) > clr; }).map(function (row) {
+        var doveRows = (dr.data || []).filter(function (row) { /* [إصلاح] بعد حذف المحادثة ما يرجع شي قديم: بس الزواجل اللي وصلتك وما فتحتها تبقى تنتظرك */ return !clr || (Date.parse(row.created_at) || 0) > clr || (row.sender_id !== window.authUser.id && !row.opened_at && row.media_url); }).map(function (row) {
           var mine = row.sender_id === window.authUser.id, t = fmtMsgTime(row.created_at);
           var media = { type: row.kind === 'video' ? 'video' : 'photo', url: row.media_url, real: true, doveId: row.id, ms: zms() };
           var msg = [mine ? 'out' : 'in', row.kind === 'video' ? 'زاجلة فيديو' : 'زاجلة صورة', t, null, media];
