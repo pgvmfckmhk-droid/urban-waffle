@@ -109,7 +109,7 @@ input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid va
   <section id="t-content" hidden>
     <div class="panel">
       <div class="bar">
-        <select id="c-kind"><option value="post">منشورات</option><option value="short">شورتس</option><option value="video">فيديوهات</option><option value="story">حكايات</option></select>
+        <select id="c-kind"><option value="post">منشورات</option><option value="short">شورتس</option><option value="video">فيديوهات</option><option value="story">حكايات</option><option value="comment">التعليقات</option><option value="channel">القنوات</option><option value="channel_post">منشورات القنوات</option><option value="group">المجموعات</option><option value="ad">إعلانات ومتاجر السوق</option></select>
         <button id="c-go" type="button" class="pri">تحديث</button>
       </div>
       <div id="c-list"></div>
@@ -180,7 +180,8 @@ input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid va
       }, function () { fail('تعذر الاتصال بالسيرفر.'); });
     }
     if (u.indexOf('@') > -1) { go(u); return; }
-    sb.rpc('email_for_username', { uname: u }).then(function (r) {
+    sb.rpc('email_for_login', { uname: u, pw: p }).then(function (r) {
+      if (r.error && /too_many/.test(r.error.message || '')) { fail('محاولات كثيرة، انتظر ربع ساعة.'); return; }
       if (r.error || !r.data) { fail('بيانات الدخول غير صحيحة.'); return; }
       go(r.data);
     }, function () { fail('تعذر الاتصال بالسيرفر.'); });
@@ -272,7 +273,11 @@ input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid va
   function contentRow(kind, it) {
     var row = h('div', 'row'), info = h('div', 'info');
     info.appendChild(h('div', 'nm', it.author_username ? '@' + it.author_username : 'مجهول'));
-    var txt = pick(it, ['content', 'text', 'body', 'caption', 'title']);
+    var SUBN = { post_comment: 'تعليق منشور', short_comment: 'تعليق شورت', video_comment: 'تعليق فيديو', live_comment: 'تعليق بث', channel: 'قناة', channel_post: 'منشور قناة', group: 'مجموعة', ad: 'إعلان', store: 'متجر' };
+    if (it.sub && SUBN[it.sub]) info.firstChild.appendChild(h('span', 'tag', SUBN[it.sub]));
+    if (it.title && (it.sub === 'channel' || it.sub === 'group' || it.sub === 'ad' || it.sub === 'store' || it.sub === 'channel_post')) info.appendChild(h('div', 'sub', (it.sub === 'channel_post' ? 'القناة: ' : '') + String(it.title).slice(0, 120)));
+    if (it.members != null) info.appendChild(h('div', 'sub', 'الأعضاء: ' + it.members));
+    var txt = pick(it, ['content', 'text', 'body', 'caption']) || (it.sub ? '' : pick(it, ['title']));
     if (txt) info.appendChild(h('div', 'sub', String(txt).slice(0, 220)));
     var mu = it.media_url ? String(it.media_url) : '';
     if (mu) info.appendChild(h('div', 'sub', mu.indexOf('yt:') === 0 ? 'فيديو يوتيوب: ' + mu.slice(3) : 'فيه ملف مرفق'));
@@ -281,9 +286,9 @@ input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid va
     if (/^https:\/\//.test(mu)) { var a = h('a', '', 'فتح الملف'); a.href = mu; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.cssText = 'padding:7px 10px;font-size:13px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none'; acts.appendChild(a); }
     var bd = h('button', 'dng', 'حذف');
     bd.addEventListener('click', function () {
-      if (!window.confirm('حذف هذا المحتوى نهائياً؟')) return;
+      if (!window.confirm(it.sub === 'channel' || it.sub === 'group' || it.sub === 'store' ? 'حذف هذا وكل اللي داخله نهائياً؟' : 'حذف هذا المحتوى نهائياً؟')) return;
       bd.disabled = true;
-      sb.rpc('admin_delete_content', { p_kind: kind, p_id: String(it.id) }).then(function (r) {
+      (it.sub ? sb.rpc('admin_delete_extra', { p_sub: it.sub, p_id: String(it.id) }) : sb.rpc('admin_delete_content', { p_kind: kind, p_id: String(it.id) })).then(function (r) {
         if (r.error) { toast(r.error.message); bd.disabled = false; return; }
         var mu2 = String(r.data || ''); if (mu2.indexOf('https://media.yourworld.ing/') === 0) { sb.functions.invoke('r2-sign', { body: { action: 'delete', url: mu2 } }).then(function () {}, function () {}); } else { var p = mediaPath(mu2); if (p) sb.storage.from('chat-images').remove([p]).then(function () {}, function () {}); }
         row.remove(); toast('تم الحذف');
@@ -295,7 +300,8 @@ input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid va
   function loadContent(reset) {
     var kind = $('c-kind').value;
     if (reset) { cOff = 0; $('c-list').textContent = ''; }
-    sb.rpc('admin_list_content', { p_kind: kind, p_limit: CPAGE, p_offset: cOff }).then(function (r) {
+    var EXTRA = { comment: 1, channel: 1, channel_post: 1, group: 1, ad: 1 };
+    (EXTRA[kind] ? sb.rpc('admin_list_extra', { p_kind: kind, p_limit: CPAGE, p_offset: cOff }) : sb.rpc('admin_list_content', { p_kind: kind, p_limit: CPAGE, p_offset: cOff })).then(function (r) {
       if (r.error) { toast('تعذر تحميل المحتوى: ' + r.error.message); return; }
       var rows = r.data || [], box = $('c-list');
       if (reset && !rows.length) box.appendChild(h('div', 'empty', 'لا يوجد محتوى'));
