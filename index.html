@@ -16366,8 +16366,26 @@ window.addEventListener('pageshow', function (e) {
     stBody.querySelector('.st-sec:last-of-type h3').remove();
     stBody.appendChild(el('div', 'st-foot')).textContent = 'Your World · الإصدار 1.0';
   }
+  /* [أمان/عزل] بيانات كل حساب المحفوظة بالجهاز تنحفظ باسمه، فما يشوف حساب ثاني أي شي منها لو دخل بنفس الجهاز.
+     ولو رجع صاحبها يدخل، ترجع له زي ما هي (ما ينحذف شي) */
+  var USER_KEYS = ['zawiya-profile-v2', 'zawiya-groups', 'zawiya-ads', 'zawiya-work', 'zawiya-store', 'zawiya-favs', 'zawiya-spfav', 'zawiya-interest', 'zawiya-rates'];
+  function ywSwapUserCache(oldUid, newUid) {
+    try {
+      USER_KEYS.forEach(function (k) {
+        var v = localStorage.getItem(k);
+        if (oldUid && v != null) localStorage.setItem(k + '@' + oldUid, v);
+        localStorage.removeItem(k);
+        if (newUid) { var sv = localStorage.getItem(k + '@' + newUid); if (sv != null) { localStorage.setItem(k, sv); localStorage.removeItem(k + '@' + newUid); } }
+      });
+      localStorage.setItem('yw-uid', newUid || '');
+    } catch (e) {}
+  }
+  window.__ywSwapUserCache = ywSwapUserCache;
   function logOut() {
-    try { if (sb) sb.auth.signOut(); } catch (e) {}
+    var outUid = window.authUser && window.authUser.id;
+    var done = function () { ywSwapUserCache(outUid, null); location.reload(); };
+    try { if (sb) { sb.auth.signOut().then(done, done); setTimeout(done, 2500); } else done(); } catch (e) { done(); }
+    return;
     window.authUser = null;
     try { localStorage.removeItem(PKEY); } catch (e) {}
     try { localStorage.removeItem('yw-registered'); } catch (e) {}
@@ -16724,6 +16742,17 @@ window.addEventListener('pageshow', function (e) {
       authResolved = true; AUTH_SETTLED = true;
       if (!session || !session.user) { showWelcome(); return; }
       if (window.__mfaGate && window.__mfaGate(session, function (ns) { if (ns) handleSession(ns, isFresh); })) return;
+      /* [عزل الحسابات] لو الجهاز كان عليه حساب ثاني، نحفظ بياناته باسمه ونبدأ صفحة نظيفة تماماً لهذا الحساب */
+      try {
+        var prevUid = localStorage.getItem('yw-uid');
+        if ((prevUid && prevUid !== session.user.id) || (window.__loadedUid && window.__loadedUid !== session.user.id)) {
+          ywSwapUserCache(prevUid || window.__loadedUid, session.user.id); location.reload(); return;
+        }
+        if (!prevUid) { var hasStash = false; USER_KEYS.forEach(function (k) { if (localStorage.getItem(k + '@' + session.user.id) != null) hasStash = true; }); var hasLegacy = false; USER_KEYS.forEach(function (k) { if (k !== 'zawiya-rates' && localStorage.getItem(k) != null) hasLegacy = true; });
+          /* أول مرة بعد التحديث: البيانات القديمة بالجهاز ما نعرف لأي حساب، فنحفظها جانب (ما تنحذف) ونحمّل بيانات هذا الحساب من السيرفر */
+          if (hasStash || hasLegacy) { ywSwapUserCache(hasLegacy ? 'legacy' : null, session.user.id); location.reload(); return; } localStorage.setItem('yw-uid', session.user.id); }
+        window.__loadedUid = session.user.id;
+      } catch (e) {}
       if (authUser && authUser.id && authUser.id !== session.user.id) {
         ACCT_GEN++;
         CHATS.length = 0; REAL_PEOPLE = []; WORLD_STORIES = []; __rtSub = false; __rtGroupSub = false; __rtNotifSub = false; __rtMentionSub = false; REAL_GROUPS_LOADED = false;
