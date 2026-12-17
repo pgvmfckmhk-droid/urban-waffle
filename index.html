@@ -4616,7 +4616,7 @@ body.guest .tabbar .tab[data-view="me"] span::after { content: 'دخول'; font-
 
         <label class="field"><span>الاسم</span><input id="i-name" type="text" maxlength="40" autocomplete="off"></label>
         <label class="field"><span>اسم المستخدم</span><input id="i-user" class="ltr" type="text" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        <div class="field">
+        <div class="field" hidden>
           <label for="i-id">ID</label>
           <div class="id-row">
             <input id="i-id" class="ltr" type="text" readonly aria-describedby="id-note" autocomplete="off">
@@ -5856,7 +5856,7 @@ window.addEventListener('pageshow', function (e) {
          ما نصفّر القيمة المحفوظة بقاعدة البيانات من قبل بالغلط. نرسلها بس لو عندنا رابط
          فعلي (رفع ناجح) أو الصورة أصلاً ما كانت تحتاج رفع (رابط https جاهز من قبل). */
       if (avatarRes.ok) row.avatar_url = avatarRes.url || null;
-      if (coverRes.ok) row.cover_url = coverRes.url || null;
+      if (coverRes.ok) { row.cover_url = coverRes.url || null; row.cover_x = state.coverX == null ? 50 : +state.coverX; row.cover_y = state.coverY == null ? 50 : +state.coverY; row.cover_z = +state.coverZ || 1; }
       sb.from('profiles').upsert(row).then(function (r) {
         if (r.error) {
           if (r.error.code === '23505' || /duplicate|unique/i.test(r.error.message || '')) toast('اسم المستخدم "@' + state.user + '" مستخدم من حساب ثاني. غيّره من تعديل الملف الشخصي.');
@@ -15628,7 +15628,20 @@ window.addEventListener('pageshow', function (e) {
     nm.querySelector('b').textContent = c.n;
     var cv = el('header', 'cover upf-cv', (c.coverUrl ? '' : '<svg class="art" viewBox="0 0 400 176" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle class="w" cx="60" cy="40" r="92" opacity="0.08"/><circle class="w" cx="350" cy="170" r="120" opacity="0.07"/></svg>') +
       '<div class="inner topbar"><button class="theme upf-bk" type="button" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><span class="uname"></span><button class="theme upf-bell" type="button"></button></div>');
-    if (c.coverUrl) { cv.style.backgroundImage = 'url(\'' + c.coverUrl.replace(/'/g, '') + '\')'; cv.style.backgroundSize = 'cover'; cv.style.backgroundPosition = 'center'; }
+    /* [إصلاح] الغلاف يطلع للكل وبنفس المكان والتكبير اللي اختاره صاحبه (قبل كان يعتمد على بيانات ناقصة فما يطلع عند غيره) */
+    function upfCover(url, x, y, z) {
+      if (!url) return;
+      var art = cv.querySelector('svg.art'); if (art) art.remove();
+      cv.style.backgroundImage = '';
+      var im = cv.querySelector('img.photo'); if (!im) { im = document.createElement('img'); im.className = 'photo'; im.alt = ''; cv.insertBefore(im, cv.firstChild); }
+      im.onload = function () { placeCover(im, cv, x, y, z); setTimeout(function () { placeCover(im, cv, x, y, z); }, 60); };
+      im.src = url;
+    }
+    if (c.coverUrl) upfCover(c.coverUrl, c.coverX, c.coverY, c.coverZ);
+    if (sb && uid) sb.from('profiles').select('cover_url,cover_x,cover_y,cover_z').eq('id', uid).maybeSingle().then(function (rc) {
+      var d = rc && rc.data; if (!d || !d.cover_url) return;
+      upfCover(d.cover_url, d.cover_x == null ? 50 : d.cover_x, d.cover_y == null ? 50 : d.cover_y, d.cover_z || 1);
+    }, function () {});
     cv.querySelector('.uname').textContent = c.h || c.n;
     cv.querySelector('.upf-bk').addEventListener('click', function () { $('upf-back').click(); });
     var rbell = cv.querySelector('.upf-bell'), rbellOn = false;
@@ -16731,7 +16744,7 @@ window.addEventListener('pageshow', function (e) {
         try { renderMyVideos(); } catch (e) {}
       }
       authUser = session.user; window.authUser = authUser; document.body.classList.remove('guest');
-      sb.from('profiles').select('name,username,verified,avatar_url,cover_url').eq('id', authUser.id).maybeSingle().then(function (r) {
+      sb.from('profiles').select('name,username,verified,avatar_url,cover_url,cover_x,cover_y,cover_z').eq('id', authUser.id).maybeSingle().then(function (r) {
         if (r.data && r.data.username) {
           state.name = r.data.name || state.name;
           state.user = r.data.username || state.user;
@@ -16742,6 +16755,7 @@ window.addEventListener('pageshow', function (e) {
              لما تكون موجودة، ونرجع للمحلي بس إذا ماكو شي بقاعدة البيانات أصلاً. */
           state.avatar = r.data.avatar_url || state.avatar;
           state.cover = r.data.cover_url || state.cover;
+          if (r.data.cover_url && r.data.cover_x != null) { state.coverX = r.data.cover_x; state.coverY = r.data.cover_y == null ? 50 : r.data.cover_y; state.coverZ = r.data.cover_z || 1; }
           try { render(); renderAll(true); } catch (e) {}
           persist();
           try { localStorage.setItem(RK, '1'); } catch (e) {}
